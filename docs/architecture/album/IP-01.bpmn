@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Defs_IP" targetNamespace="urn:alina:ip:v1"><process id="IP" isExecutable="false"><startEvent id="S" name="Задание"><outgoing>F0</outgoing></startEvent>
+<task id="I01" name="Requirements and contracts"><incoming>F0</incoming><outgoing>F1</outgoing></task>
+<task id="I02" name="Role and task decomposition"><incoming>F1</incoming><outgoing>F2</outgoing></task>
+<task id="I03" name="Prompt baseline"><incoming>F2</incoming><outgoing>F3</outgoing></task>
+<task id="I04" name="Knowledge scope and source registry"><incoming>F3</incoming><outgoing>F4</outgoing></task>
+<task id="I05" name="Knowledge normalization and provenance"><incoming>F4</incoming><outgoing>F5</outgoing></task>
+<task id="I06" name="RAG baseline and corpus snapshot"><incoming>F5</incoming><outgoing>F6</outgoing></task>
+<task id="I07" name="Evaluation dataset split"><incoming>F6</incoming><outgoing>F7</outgoing></task>
+<task id="I08" name="Prompt controlled experiments"><incoming>F7</incoming><outgoing>F8</outgoing></task>
+<task id="I09" name="RAG controlled experiments"><incoming>F8</incoming><outgoing>F9</outgoing></task>
+<task id="I10" name="KB quality and contradiction tests"><incoming>F9</incoming><outgoing>F10</outgoing></task>
+<task id="I11" name="Held-out evaluation"><incoming>F10</incoming><outgoing>F11</outgoing></task>
+<task id="I12" name="Adversarial and security evaluation"><incoming>F11</incoming><outgoing>F12</outgoing></task>
+<task id="I13" name="Regression evaluation"><incoming>F12</incoming><outgoing>F13</outgoing></task>
+<task id="I14" name="Evidence and development passport update"><incoming>F13</incoming><outgoing>F14</outgoing></task>
+<task id="I15" name="INTELLIGENCE_PACKAGE_VERIFIED gate"><incoming>F14</incoming><outgoing>F15</outgoing></task>
+<exclusiveGateway id="G" name="Gate verified?"><incoming>F15</incoming><outgoing>F16</outgoing><outgoing>F17</outgoing></exclusiveGateway>
+<task id="I16" name="Agent Factory handoff"><incoming>F16</incoming><outgoing>F18</outgoing></task>
+<endEvent id="D" name="DONE"><incoming>F18</incoming></endEvent>
+<endEvent id="R" name="REVIEW_REQUIRED"><incoming>F17</incoming></endEvent><sequenceFlow id="F0" sourceRef="S" targetRef="I01"/>
+<sequenceFlow id="F1" sourceRef="I01" targetRef="I02"/>
+<sequenceFlow id="F2" sourceRef="I02" targetRef="I03"/>
+<sequenceFlow id="F3" sourceRef="I03" targetRef="I04"/>
+<sequenceFlow id="F4" sourceRef="I04" targetRef="I05"/>
+<sequenceFlow id="F5" sourceRef="I05" targetRef="I06"/>
+<sequenceFlow id="F6" sourceRef="I06" targetRef="I07"/>
+<sequenceFlow id="F7" sourceRef="I07" targetRef="I08"/>
+<sequenceFlow id="F8" sourceRef="I08" targetRef="I09"/>
+<sequenceFlow id="F9" sourceRef="I09" targetRef="I10"/>
+<sequenceFlow id="F10" sourceRef="I10" targetRef="I11"/>
+<sequenceFlow id="F11" sourceRef="I11" targetRef="I12"/>
+<sequenceFlow id="F12" sourceRef="I12" targetRef="I13"/>
+<sequenceFlow id="F13" sourceRef="I13" targetRef="I14"/>
+<sequenceFlow id="F14" sourceRef="I14" targetRef="I15"/>
+<sequenceFlow id="F15" sourceRef="I15" targetRef="G"/>
+<sequenceFlow id="F16" sourceRef="G" targetRef="I16" name="Да"/>
+<sequenceFlow id="F17" sourceRef="G" targetRef="R" name="Нет"/>
+<sequenceFlow id="F18" sourceRef="I16" targetRef="D"/></process></definitions>
