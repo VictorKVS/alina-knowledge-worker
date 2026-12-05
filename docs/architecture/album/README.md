@@ -32,3 +32,5 @@
 - [IP-01 BPMN semantic draft](IP-01.bpmn)
 
 - [ALB-04A — Компиляция источников и доказательства](ALB-04A_SOURCE_SYNTHESIS.md)
+
+- [ALB-05 — Детальные бизнес-процессы и инженерная трассировка](ALB-05_DETAILED_BUSINESS_PROCESSES.md): 12 паспортов BP, 22 сценария, системные контракты-кандидаты, BA→SA→Architecture→QA→Code. DRAFT; формальная валидация ещё не выполнена.
