@@ -59,3 +59,6 @@ return DONE(versioned_conditional_recommendation(result))
 
 ## DIARY-004 — 05.12.2026
 ALINA additionally owns Prompt/RAG/KB intelligence package engineering. Existing I01–I16 contract preserved. [ALB-04](ALB-04_INTELLIGENCE_PACKAGE.md), commit a1100760; six BDR, draft RTM, method sources and roadmap. [IP-01.bpmn](IP-01.bpmn): semantic draft, success and gate refusal only; other exceptions, lanes, DI and formal validation pending. Runtime untouched; tests NOT_RUN; status PROPOSED.
+
+## DIARY-005 — 05.12.2026
+Компиляция четырёх предоставленных PDF: [ALB-04A](ALB-04A_SOURCE_SYNTHESIS.md), commit e7bb8e5. 12 кандидатных знаний с локаторами, 6 BDR, 6 новых AT, 3 предложения экспериментов. Реестр SHA-256 проверен по файлам. Chip Huyen — только предисловие (21 стр.), не полный текст. Сравнительные результаты Lewis — внешние, не наши измерения. Альтернатива: немедленно выбрать GraphRAG/DSPy; отклонена до сравнений. Доказательство: документ и commit; независимое ревью, формальная нотация и испытания ещё OPEN. Код не изменялся.
