@@ -56,3 +56,6 @@ return DONE(versioned_conditional_recommendation(result))
 | AT-CMP-07 | Нерелевантный вопрос | NOT_APPLICABLE | NOT_RUN |
 | AT-CMP-08 | Повтор после terminal-state | новый run_id, старый evidence сохранён | NOT_RUN |
 Эксперимент EXP-EKE-001 из ALB-03A не проводился. Сравнения A→B и B→C отдельными парными экспериментами; меняется один фактор, прочие условия фиксированы, по AGENTS.md. Пилот синтетический, отдельный held-out по семействам источников. Следующее: BPMN DI, XSD/семантическая проверка, DMN XML, согласование критериев и RTM перед архитектурой.
+
+## DIARY-004 — 05.12.2026
+ALINA additionally owns Prompt/RAG/KB intelligence package engineering. Existing I01–I16 contract preserved. [ALB-04](ALB-04_INTELLIGENCE_PACKAGE.md), commit a1100760; six BDR, draft RTM, method sources and roadmap. [IP-01.bpmn](IP-01.bpmn): semantic draft, success and gate refusal only; other exceptions, lanes, DI and formal validation pending. Runtime untouched; tests NOT_RUN; status PROPOSED.
