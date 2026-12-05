@@ -7,13 +7,13 @@
 ## Реестр источников
 | ID | Источник и локатор | Что подтверждает | Ограничение |
 |---|---|---|---|
-| S01 | [FIPS 183, IDEF0, историческая публикация](https://www.govinfo.gov/app/details/GOVPUB-C13-ba43579ec72306f00c01305771ffdf3b), §8 Objectives | Функциональная модель, независимая от физической реализации | Историческая методика, не заявление действующего нормативного соответствия |
-| S02 | [OMG BPMN 2.0.2](https://www.omg.org/spec/BPMN/About-BPMN/) | Нотация процессов | Формальная проверка XML ещё не проведена |
-| S03 | [OMG DMN](https://www.omg.org/dmn/) | Моделирование бизнес-решений и правил | Таблица пока концептуальная |
-| S04 | [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html), User Permissions, Content-Type Validation, File Signature Validation, Filename Safety, Upload and Download Limits | Авторизация, сочетание проверок формата и ограничения | Адаптация рекомендаций веб-загрузки к локальному intake; проверка не гарантирует безвредности |
-| S05 | [NIST FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/final), SHA-256; [NIST Hash Functions](https://csrc.nist.gov/projects/hash-functions) | Определение SHA-256 как алгоритма хеширования | Не предписывает CAS, дедупликацию или российское нормативное соответствие |
-| S06 | [W3C PROV-DM](https://www.w3.org/TR/prov-dm/), компоненты Entity, Activity, Agent | Модель происхождения данных | Конкретные поля реестра — проектное решение |
-| S07 | [AWS Builders' Library, Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/), Reducing client complexity with idempotent API design | Идемпотентность повторных запросов | Не требует AWS; перенос принципа на локальный реестр |
+| S01 | [FIPS 183, IDEF0, историческая публикация](https://www.govinfo.gov/app/details/GOVPUB-C13-ba43579ec72306f00c01305771ffdf3b), §8 Objectives | Функциональная модель, независимая от физической реализации | Историческая методика, не заявление действующего нормативного соответствия [^SRC01] |
+| S02 | [OMG BPMN 2.0.2](https://www.omg.org/spec/BPMN/About-BPMN/) | Нотация процессов | Формальная проверка XML ещё не проведена [^SRC02] |
+| S03 | [OMG DMN](https://www.omg.org/dmn/) | Моделирование бизнес-решений и правил | Таблица пока концептуальная [^SRC03] |
+| S04 | [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html), User Permissions, Content-Type Validation, File Signature Validation, Filename Safety, Upload and Download Limits | Авторизация, сочетание проверок формата и ограничения | Адаптация рекомендаций веб-загрузки к локальному intake; проверка не гарантирует безвредности [^SRC04] |
+| S05 | [NIST FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/final), SHA-256; [NIST Hash Functions](https://csrc.nist.gov/projects/hash-functions) | Определение SHA-256 как алгоритма хеширования | Не предписывает CAS, дедупликацию или российское нормативное соответствие [^SRC05] |
+| S06 | [W3C PROV-DM](https://www.w3.org/TR/prov-dm/), компоненты Entity, Activity, Agent | Модель происхождения данных | Конкретные поля реестра — проектное решение [^SRC06] |
+| S07 | [AWS Builders' Library, Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/), Reducing client complexity with idempotent API design | Идемпотентность повторных запросов | Не требует AWS; перенос принципа на локальный реестр [^SRC07] |
 | S08 | [Контракт процессов](../../knowledge/process-contract.v1.json), runtime/rules/traceability | Терминальные состояния и evidence | Внутренний контракт, не внешняя норма |
 | S09 | [Мета-процесс проектирования](../../../processes/alina_process_design.v1.json), PD-00–PD-15 | Цель, роли, границы, тесты, evidence | Внутренний источник |
 | S10 | ALINA_LIBRARY_UNIFIED, представленный пользователем итог инвентаризации (598 файлов, 589 хешей, 9 копий) | Практическая мотивация отделить объект от поступления | Исторический отчёт, не независимый повторный прогон |
@@ -55,10 +55,26 @@
 | S11 | Karl Wiegers, Joy Beatty. Разработка требований к программному обеспечению, 3-е изд., 2014, ISBN 978-5-9775-3348-5. Гл.5, печ. с.104 (PDF 123) | Контекст и границы, внешние участники и потоки; BDR-M01 | Изучена указанная страница |
 | S12 | Та же книга, гл.12, печ. с.272 (PDF 291), 281 (PDF 300) | Дорожки ответственности, ветвления, таблицы решений; BDR-M02/M03, BDR-108 | Изучены указанные страницы |
 | S13 | Та же книга, гл.17, печ. с.410 (PDF 429) | Критерии приёмки совместно с заказчиком до реализации; BDR-107 и тесты T01–T12 | Изучена указанная страница |
-| S14 | [IIBA The Business Analysis Standard, Introducing Business Analysis Tasks](https://www.iiba.org/knowledgehub/business-analysis-standard/4-tasks-and-knowledge-areas/introducing-business-analysis-tasks) | Планирование анализа, управление требованиями и решениями | Проверен официальный перечень задач; полный BABOK не изучен |
-| S15 | [ГОСТ Р 59793-2021](https://protect.gost.ru/gost/details/2899faee-25e2-4cd1-9f30-e7e01a4b9b8d) | Стадии создания АС | Проверена карточка Росстандарта; пункты полного текста требуют изучения |
-| S16 | [ГОСТ 34.602-2020](https://protect.gost.ru/gost/details/5876f733-ee91-431a-8cb6-9e02ea2436ac) | Последующее ТЗ на создание АС | Проверена карточка; точная нормативная трассировка впереди |
-| S17 | [ГОСТ Р ИСО 19439-2022](https://protect.gost.ru/gost/details/1966963f-cd78-4bc6-810a-283043c75988) | Кандидат основы моделирования предприятия; проверить применимость к ALINA | Проверена официальная карточка; полный текст не изучен |
+| S14 | [IIBA The Business Analysis Standard, Introducing Business Analysis Tasks](https://www.iiba.org/knowledgehub/business-analysis-standard/4-tasks-and-knowledge-areas/introducing-business-analysis-tasks) | Планирование анализа, управление требованиями и решениями | Проверен официальный перечень задач; полный BABOK не изучен [^SRC08] |
+| S15 | [ГОСТ Р 59793-2021](https://protect.gost.ru/gost/details/2899faee-25e2-4cd1-9f30-e7e01a4b9b8d) | Стадии создания АС | Проверена карточка Росстандарта; пункты полного текста требуют изучения [^SRC09] |
+| S16 | [ГОСТ 34.602-2020](https://protect.gost.ru/gost/details/5876f733-ee91-431a-8cb6-9e02ea2436ac) | Последующее ТЗ на создание АС | Проверена карточка; точная нормативная трассировка впереди [^SRC10] |
+| S17 | [ГОСТ Р ИСО 19439-2022](https://protect.gost.ru/gost/details/1966963f-cd78-4bc6-810a-283043c75988) | Кандидат основы моделирования предприятия; проверить применимость к ALINA | Проверена официальная карточка; полный текст не изучен [^SRC11] |
 
 ### Метод проектирования
 Сформулировать проблему и целевой результат; определить границы и участников; разложить деятельность по ролям; выделить правила решений и исключения; согласовать измеримые критерии; выполнить walkthrough; затем перейти к требованиям. Это синтез для ALINA, а не дословный авторский алгоритм. Нотации обосновываются S01–S03, методика моделирования и приёмки — S11–S14, техническая логика intake — S04–S10. Не считать ГОСТ источником конкретного алгоритма, пока не установлен соответствующий пункт. Не публиковать книги или выдержки из них в публичный репозиторий.
+
+
+## Сноски к источникам (ретроспективное оформление, 06.12.2026)
+Сноска указывает на источник, уже названный в соответствующей строке; издание, локатор, степень изученности и ограничения сохраняются в основном тексте. Это перенос библиографии к месту утверждения, не новая проверка полного текста или подтверждение соответствия. Цитаты без доступного первотекста не добавлялись.
+
+[^SRC01]: <https://www.govinfo.gov/app/details/GOVPUB-C13-ba43579ec72306f00c01305771ffdf3b>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC02]: <https://www.omg.org/spec/BPMN/About-BPMN/>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC03]: <https://www.omg.org/dmn/>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC04]: <https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC05]: <https://csrc.nist.gov/pubs/fips/180-4/final>; <https://csrc.nist.gov/projects/hash-functions>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC06]: <https://www.w3.org/TR/prov-dm/>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC07]: <https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC08]: <https://www.iiba.org/knowledgehub/business-analysis-standard/4-tasks-and-knowledge-areas/introducing-business-analysis-tasks>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC09]: <https://protect.gost.ru/gost/details/2899faee-25e2-4cd1-9f30-e7e01a4b9b8d>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC10]: <https://protect.gost.ru/gost/details/5876f733-ee91-431a-8cb6-9e02ea2436ac>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC11]: <https://protect.gost.ru/gost/details/1966963f-cd78-4bc6-810a-283043c75988>. См. библиографические сведения и локатор в строке ссылки.

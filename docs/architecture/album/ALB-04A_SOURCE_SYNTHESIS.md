@@ -3,10 +3,10 @@
 ## Реестр исходников
 | ID | Издание, объём локального файла | SHA-256 |
 |---|---|---|
-| IP-S01 | Chip Huyen, AI Engineering: Building Applications with Foundation Models, O'Reilly, первое издание декабрь 2024, copyright 2025, ISBN 9781098166304; PDF 21 стр., только предисловие и издательские сведения | 6ad54f2365a05a58e98f9e36bdc5cf8cab0c6ae77744fee5ffe63f86d9d0bf1e |
+| IP-S01 | Chip Huyen, AI Engineering: Building Applications with Foundation Models, O'Reilly, первое издание декабрь 2024, copyright 2025, ISBN 9781098166304; PDF 21 стр., только предисловие и издательские сведения | 6ad54f2365a05a58e98f9e36bdc5cf8cab0c6ae77744fee5ffe63f86d9d0bf1e Цитата: “Instead, it offers a framework for selecting tools.” (Предлагается методическая рамка для выбора инструментов.) [^BOOK03] |
 | IP-S02 | Chip Huyen, From ML Engineering to AI Engineering, ACM TechTalk, июнь 2024, 23 слайда | 7c92f5f5e13b330d8673cc7eed4d1967efc0b8ceb8e4b92056aafa3b32e5525e |
-| IP-S03 | Lewis et al., Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, NeurIPS 33, 2020, PDF 16 стр.; [публикация](https://papers.nips.cc/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf) | 720f67eb41aa49995d5fcf3d24ac7efe431fbe08ce109b14b5a9fa4d4ebe2f8b |
-| IP-S04 | NIST AI 600-1, Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile, 2024, DOI 10.6028/NIST.AI.600-1, 64 PDF стр.; [издание](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf) | 6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a |
+| IP-S03 | Lewis et al., Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, NeurIPS 33, 2020, PDF 16 стр.; [публикация](https://papers.nips.cc/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf) | 720f67eb41aa49995d5fcf3d24ac7efe431fbe08ce109b14b5a9fa4d4ebe2f8b [^SRC01] |
+| IP-S04 | NIST AI 600-1, Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile, 2024, DOI 10.6028/NIST.AI.600-1, 64 PDF стр.; [издание](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf) | 6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a [^SRC02] |
 Оригиналы и выдержки не коммитируются. Нумерация PDF физическая, с единицы; для Lewis также совпадает с нумерацией статьи. Предыдущие BA-S01–05, E-S01–07, C-S01–04 остаются действующими методическими ссылками. NIST добровольная методика, не замена российским требованиям.
 ## Карта извлечённых знаний и операций
 | KEC | Смысл (собственная формулировка) | Локатор | Внедрение в ALINA / проверка |
@@ -62,3 +62,12 @@ IP-S03, с.6, табл.1: NQ exact match DPR 41.5, RAG-Token 44.1, RAG-Sequence 
 AT-IP-07: простой вариант проходит цели → нет обязательного усложнения. 08: judge расходится с экспертом → зафиксировать и не использовать как единственный gate. 09: запрос к таблице → разрешённый табличный поиск, никаких произвольных записей. 10: retrieval нашёл фрагмент, ответ неверен → отдельно дефект генерации. 11: корпус не подтверждает тезис → insufficient evidence. 12: исследование в иных условиях → ограниченная рекомендация/эксперимент; различия split не скрывать. Все NOT_RUN.
 ## Ограничения и дальнейшая работа
 Полный текст Chip Huyen отсутствует: не приписывать главам содержание по предисловию. DSPy из ALB-04 остаётся кандидатом; нужен полный разбор статьи и API перед реализацией. Требуется формализация BPMN DI/DMN, согласование RTM, метрик и экспериментального плана; независимая проверка карточек. Не заявлять квалификацию.
+
+
+## Сноски к источникам (ретроспективное оформление, 06.12.2026)
+Сноска указывает на источник, уже названный в соответствующей строке; издание, локатор, степень изученности и ограничения сохраняются в основном тексте. Это перенос библиографии к месту утверждения, не новая проверка полного текста или подтверждение соответствия. Цитаты без доступного первотекста не добавлялись.
+
+[^SRC01]: <https://papers.nips.cc/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC02]: <https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf>. См. библиографические сведения и локатор в строке ссылки.
+
+[^BOOK03]: Huyen C. AI Engineering. O’Reilly, copyright 2025, предисловие What This Book Is Not, PDF 18/21. Сверено 06.12.2026; полный текст отсутствует.

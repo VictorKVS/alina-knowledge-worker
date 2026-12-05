@@ -52,10 +52,10 @@ flowchart TD
 | ID | Выбор вместо альтернативы | Основание и проверка |
 |---|---|---|
 | IP-BDR-01 | единый пакет вместо отдельного текста prompt | действующий [протокол](../../knowledge/SCIENTIFIC_PROMPT_RAG_KB_ENGINEERING_V1.md), [контракт](../../knowledge/intelligence-package-contract.v1.json); проверить комплектность |
-| IP-BDR-02 | модульная измеримая оптимизация вместо интуитивного промптинга | Khattab et al., DSPy, ICLR 2024, с.1 (аннотация), [PDF](https://proceedings.iclr.cc/paper_files/paper/2024/file/f1cf02ce09757f57c3b93c0db83181e0-Paper-Conference.pdf); выбор конкретного оптимизатора не утверждён |
-| IP-BDR-03 | сравнивать retrieval с baseline вместо обязательного GraphRAG | Lewis et al., Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, NeurIPS 2020, с.1, [PDF](https://papers.nips.cc/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf); не переносить результаты автоматически |
+| IP-BDR-02 | модульная измеримая оптимизация вместо интуитивного промптинга | Khattab et al., DSPy, ICLR 2024, с.1 (аннотация), [PDF](https://proceedings.iclr.cc/paper_files/paper/2024/file/f1cf02ce09757f57c3b93c0db83181e0-Paper-Conference.pdf); выбор конкретного оптимизатора не утверждён [^SRC01] |
+| IP-BDR-03 | сравнивать retrieval с baseline вместо обязательного GraphRAG | Lewis et al., Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, NeurIPS 2020, с.1, [PDF](https://papers.nips.cc/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf); не переносить результаты автоматически [^SRC02] |
 | IP-BDR-04 | контролируемое сравнение вместо изменения всех факторов | ALB-03A C-S01–03; проверить идентичность прочих конфигураций |
-| IP-BDR-05 | проверка рисков и независимая приёмка вместо единичного score | NIST AI 600-1, 2024, MEASURE 2.5 (PDF 35), 2.9 (PDF 39), [PDF](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf); адаптация, не сертификация |
+| IP-BDR-05 | проверка рисков и независимая приёмка вместо единичного score | NIST AI 600-1, 2024, MEASURE 2.5 (PDF 35), 2.9 (PDF 39), [PDF](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf); адаптация, не сертификация [^SRC03] |
 | IP-BDR-06 | отдельные бизнес, системные, архитектурные модели | ALB-02 BA-S01–05, ГОСТ 34.602-2020 §4.9, Silver 2-е изд. с.67,69; трассировка до испытаний |
 Источники DSPy/RAG проверены по аннотациям, не заявляется полный разбор алгоритмов. Все решения PROPOSED.
 ## Матрица требований и доказательств (черновая RTM)
@@ -81,3 +81,11 @@ flowchart TD
 
 ## Методическая компиляция v0.1
 Обязательное дополнение [ALB-04A](ALB-04A_SOURCE_SYNTHESIS.md): 12 KEC, шесть BDR, алгоритм выбора сложности, пример сравнительных результатов Lewis и расширение RTM. Принцип start-simple, раздельные метрики retrieval/generation, независимая оценка, отказ при недостатке доказательств, NIST security gates применяются к I01–I16. Все PROPOSED; тесты NOT_RUN.
+
+
+## Сноски к источникам (ретроспективное оформление, 06.12.2026)
+Сноска указывает на источник, уже названный в соответствующей строке; издание, локатор, степень изученности и ограничения сохраняются в основном тексте. Это перенос библиографии к месту утверждения, не новая проверка полного текста или подтверждение соответствия. Цитаты без доступного первотекста не добавлялись.
+
+[^SRC01]: <https://proceedings.iclr.cc/paper_files/paper/2024/file/f1cf02ce09757f57c3b93c0db83181e0-Paper-Conference.pdf>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC02]: <https://papers.nips.cc/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC03]: <https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf>. См. библиографические сведения и локатор в строке ссылки.

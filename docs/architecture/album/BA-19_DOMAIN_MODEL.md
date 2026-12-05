@@ -139,9 +139,9 @@ stateDiagram-v2
 ## 6. Обоснования
 | BDR | Выбор вместо альтернативы | Основание |
 |---|---|---|
-| DM01 | WEMI отдельно от байтов вместо единой карточки файла | IFLA LRM 2017-08, табл.4.2 [PDF](https://ifla.org/wp-content/uploads/2019/05/assets/cataloguing/frbr-lrm/ifla-lrm-august-2017.pdf), BP-01.02 |
-| DM02 | Entity/activity/actor и derivation вместо только URL | W3C PROV-DM Recommendation 2013, §2.1.2, §5.2 [спецификация](https://www.w3.org/TR/prov-dm/) |
-| DM03 | Понятие, метка и связи вместо строки ключевого слова | W3C SKOS Reference 2009, synopsis, [спецификация](https://www.w3.org/TR/skos-reference/); модель идей, не обязательный RDF |
+| DM01 | WEMI отдельно от байтов вместо единой карточки файла | IFLA LRM 2017-08, табл.4.2 [PDF](https://ifla.org/wp-content/uploads/2019/05/assets/cataloguing/frbr-lrm/ifla-lrm-august-2017.pdf), BP-01.02 [^SRC01] |
+| DM02 | Entity/activity/actor и derivation вместо только URL | W3C PROV-DM Recommendation 2013, §2.1.2, §5.2 [спецификация](https://www.w3.org/TR/prov-dm/) [^SRC02] Цитата: “A derivation is a transformation of an entity into another” (Происхождение — преобразование одной сущности в другую; фрагмент определения). [^PROV01] |
+| DM03 | Понятие, метка и связи вместо строки ключевого слова | W3C SKOS Reference 2009, synopsis, [спецификация](https://www.w3.org/TR/skos-reference/); модель идей, не обязательный RDF [^SRC03] |
 | DM04 | EvidenceLink с контекстом вместо глобального truth flag | BP-01.07/08, ALB-03/03A: поддержка, противоречие, условия |
 | DM05 | Отдельные оси принятия, квалификации и выдачи вместо одного status | BP-01.10–12, BA-18.3 |
 | DM06 | Версионные зависимости вместо перезаписи и бессрочной квалификации | PROV-DM §5.2, BP-01.10–12 |
@@ -171,3 +171,13 @@ stateDiagram-v2
 | 17 | отсутствующая квитанция → не считать выдачу завершённой | receipt |
 | 18 | два разных scope → не сливать оценки поддержки | context |
 Метрики проекта: 100% обязательных понятий имеют определение и процесс; 100% активных evidence имеют проверяемое происхождение; ноль необъяснённых обязательных связей и нарушений доступа на утверждённых тестах. Нулевой знаменатель N/A. Реальные испытания и экспертное согласование не проведены. SA: identity/version keys, типизированные локаторы/связи, constraints, state machine, ACL, event/receipt contracts, logical data model; не выбирать PostgreSQL/RDF/GraphDB до архитектурного сравнения.
+
+
+## Сноски к источникам (ретроспективное оформление, 06.12.2026)
+Сноска указывает на источник, уже названный в соответствующей строке; издание, локатор, степень изученности и ограничения сохраняются в основном тексте. Это перенос библиографии к месту утверждения, не новая проверка полного текста или подтверждение соответствия. Цитаты без доступного первотекста не добавлялись.
+
+[^SRC01]: <https://ifla.org/wp-content/uploads/2019/05/assets/cataloguing/frbr-lrm/ifla-lrm-august-2017.pdf>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC02]: <https://www.w3.org/TR/prov-dm/>. См. библиографические сведения и локатор в строке ссылки.
+[^SRC03]: <https://www.w3.org/TR/skos-reference/>. См. библиографические сведения и локатор в строке ссылки.
+
+[^PROV01]: W3C PROV-DM, Recommendation 2013, §5.2.1. [Первотекст](https://www.w3.org/TR/prov-dm/#term-Derivation).
