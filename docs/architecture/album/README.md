@@ -30,3 +30,5 @@
 
 - [ALB-04 — Prompt/RAG/KB engineering](ALB-04_INTELLIGENCE_PACKAGE.md)
 - [IP-01 BPMN semantic draft](IP-01.bpmn)
+
+- [ALB-04A — Компиляция источников и доказательства](ALB-04A_SOURCE_SYNTHESIS.md)
