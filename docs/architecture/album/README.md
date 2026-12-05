@@ -27,3 +27,6 @@
 - [Извлечение доказательных знаний](ALB-03_EVIDENCE_KNOWLEDGE_EXTRACTION.md)
 - [Сравнительная аналитика](ALB-03A_COMPARATIVE_EVIDENCE.md)
 - [BPMN CMP (семантический черновик)](CMP-01.bpmn)
+
+- [ALB-04 — Prompt/RAG/KB engineering](ALB-04_INTELLIGENCE_PACKAGE.md)
+- [IP-01 BPMN semantic draft](IP-01.bpmn)
