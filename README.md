@@ -11,6 +11,30 @@
 
 ---
 
+## Architecture album / Альбом бизнес-процессов
+
+[![Business analysis](https://img.shields.io/badge/Business%20analysis-13%20processes-2563eb)](docs/architecture/album/README.md)
+[![Formal models](https://img.shields.io/badge/BPMN%20%2B%20DMN-design-0f766e)](docs/architecture/album/FORMAL_MODELS_ALBUM.html)
+
+**[Открыть инженерный альбом со схемами и паспортами процессов](docs/architecture/album/README.md)** · [Автономный HTML-просмотрщик](docs/architecture/album/FORMAL_MODELS_ALBUM.html) · [План и статусы](docs/architecture/album/DEVELOPMENT_PLAN.md)
+
+```mermaid
+flowchart TD
+    A["Источники"] --> B["Библиотекарь · BP-01.01–06"]
+    B --> C["Доказательные знания · BP-01.07–10"]
+    C --> D{"Независимая приёмка"}
+    D -->|Принято| E["Контролируемый выпуск"]
+    D -->|Не принято| F["Доработка / блокировка"]
+    E --> G["IP-01 · Prompt / RAG / KB"]
+    G --> H{"Квалификация пакета"}
+    H -->|Пройдена| I["Agent Factory · внешний контур"]
+    H -->|Не пройдена| F
+```
+
+13 детальных BPMN/DMN-пар, обзорные Mermaid-схемы, методические обоснования, приёмочные сценарии и инженерный дневник. Это проект бизнес-анализа; BA-GATE, FEEL и независимый walkthrough открыты. Не означает готовность к эксплуатации.
+
+---
+
 ## Why ALINA exists
 
 Most AI knowledge systems still follow a simplified pattern:
