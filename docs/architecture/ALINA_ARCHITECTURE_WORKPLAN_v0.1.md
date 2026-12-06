@@ -91,6 +91,25 @@ Start with **AR-00 / AR-01**: `SYSTEM_CHARTER.md` + `CAPABILITY_MAP.md` + **C4 L
 **Approval gate:** This plan is a proposal, not owner-signed architecture or certification evidence.
 
 
+## 7A. Обязательная профильная литература по C4 и критерии ревью схем
+
+**На каждом из этапов AR-01, AR-03, AR-04, AR-10 и AR-13** используем не только ссылку на сайт C4, но и верифицированные книжные первоисточники с короткими цитатами непосредственно возле архитектурных решений. Подробные локаторы/цитаты/ограничения и тесты см. [ALINA-C4-001](ALINA_C4_LITERATURE_AND_QUALITY_v0.1.md).
+
+| Этап | Источник и точный проверенный фрагмент | Архитектурное решение и тест |
+|---|---|---|
+| **AR-01 C4 L1** | Brown S., *The C4 Model*, O'Reilly, 2026, Chapter 2 *The Basics*, открытый фрагмент [^C4P1]; Gough/Bryant/Auburn, *Mastering API Architecture*, Chapter 1, PDF пользователя стр. 15–16, Fig. 1-1 [^C4P2] | Системный контекст как самостоятельное представление; TEST C4-T01 |
+| **AR-03 C4 L2** | Gough et al., Chapter 1, PDF стр. 16–17, Fig. 1-2 [^C4P3]; Brown, Chapter 2 [^C4P1] | Контейнер как выполняемый сервис или хранилище (не синоним Docker), FULL vs MVP; C4-T02/T04 |
+| **AR-04 C4 L3–L4** | Gough et al., PDF стр. 18–20, Fig. 1-3 [^C4P4]; Brown, главы 5–6 только TOC [^C4P5] | Границы компонентов и связь с кодом; C4-T03/T05 |
+| **AR-10 Deployment/Dynamic** | Structurizr, official *Deployment view* и *Dynamic view* [^C4P6] | Узлы физического развёртывания и взаимодействия отдельно от статичной C4; C4-T07/T08 |
+| **AR-13 экспертиза** | Brown, оглавление *Diagram Review Checklist* [^C4P5]; Structurizr DSL [^C4P6] | Соответствие межвидовой модели, локальных сносок, IDEF0/REQ и контракта; C4-T09/T10 |
+
+[^C4P1]: Simon Brown. *The C4 Model: Visualizing Software Architecture*. O'Reilly, июнь 2026, ISBN 9798341660113, Chapter 2 *The Basics*, [официальный открытый фрагмент](https://www.oreilly.com/library/view/the-c4-model/9798341660113/ch02.html), старт раздела. Цитата (оригинал): “the set of hierarchical abstractions”. Статус: прочитан доступный фрагмент, не полная книга.
+[^C4P2]: Gough J., Bryant D., Auburn M. *Mastering API Architecture*, ранний PDF пользователя, Chapter 1, PDF стр. 15–16, Fig. 1-1, [издание O'Reilly](https://www.oreilly.com/library/view/mastering-api-architecture/9781492090625/). Проверенная цитата: “set context for both a technical and non technical audience”. Статус: раздел прочитан.
+[^C4P3]: Там же, PDF стр. 16–17, Fig. 1-2, цитата: “something that needs to be running”. Это граница контейнера C4, а не требование развёртывать отдельный Docker.
+[^C4P4]: Там же, Chapter 1, PDF стр. 18–20, Fig. 1-3, объяснение компонентной диаграммы. Статус SECTION_READ (ранняя редакция PDF).
+[^C4P5]: Brown S., *The C4 Model*, [оглавление издателя](https://www.oreilly.com/library/view/the-c4-model/9798341660113/), главы 5/6 и приложение *Diagram Review Checklist*. Статус PUBLISHER_TOC_ONLY; полного текста ещё нет, цитаты из глав не добавлять.
+[^C4P6]: Официальная документация Structurizr: [DSL](https://docs.structurizr.com/dsl), [Dynamic](https://docs.structurizr.com/dsl/cookbook/dynamic-view/), [Deployment](https://docs.structurizr.com/dsl/cookbook/deployment-view/), просмотр 2026-12-06. Статус DOC_READ; это инструментальная методика, не стандарт и не доказательство deployment ALINA.
+
 ## 8. Обязательные схемы для каждой ступени AR-00–AR-14 (расширение плана)
 
 Схемы входят в **результат соответствующей ступени**, а не являются необязательным оформлением. Файлы исходных моделей, их визуализации, версии, ID, связи с требованиями и тестами входят в комплект сдачи.
