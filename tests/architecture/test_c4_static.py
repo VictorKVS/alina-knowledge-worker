@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DSL = ROOT / "docs/architecture/c4/alina.dsl"
 VIEW_KEYS = {"ALINA-C4-L1-FULL", "ALINA-C4-L1-MVP", "ALINA-C4-L2-FULL", "ALINA-C4-L2-MVP"}
 MVP_IDS = {"web", "api", "iam", "ingest", "evidence", "retrieval", "orchestrator",
-           "quality", "serving", "metadata", "blobs", "vectors", "graph", "telemetry"}
+           "quality", "serving", "metadata", "blobs", "vectors", "graph", "telemetry", "kb"}
 FUTURE_IDS = {"profiles", "commissions", "experiments", "packages"}
 REQUIRED_EDGES = {
     ("alina.api", "alina.iam"),
@@ -25,6 +25,10 @@ REQUIRED_EDGES = {
     ("alina.retrieval", "alina.graph"),
     ("alina.retrieval", "alina.vectors"),
     ("alina.quality", "alina.iam"),
+    ("alina.quality", "alina.kb"),
+    ("alina.evidence", "alina.kb"),
+    ("alina.kb", "alina.iam"),
+    ("alina.retrieval", "alina.kb"),
 }
 class TestC4Static(unittest.TestCase):
     @classmethod
