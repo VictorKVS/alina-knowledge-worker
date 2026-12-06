@@ -2,31 +2,37 @@
 06.12.2026 | DRAFT | BA-GATE NOT_PASSED. Не утверждённая SRS, не разрешение на реализацию.
 Вход: BRD_ALINA_v0.1, BA-21.2, BA-19, BA-20. Для всех записей владелец O (BA-20), исполнитель A, проверяющие E/S/Q по области; результат NOT_RUN. Сохраняем 149 родительских ID, 389 условий VC; это не 389 окончательно атомарных SHALL. 
 ## Системные обязательства по группам
+
+Методическое основание раздела: [^SA-G][^SA-I]. Конкретные правила ALINA являются проектной адаптацией и проверяются по исходным паспортам и RTM.
+
 | ID | Родитель | Система должна | Результат |
 |---|---|---|---|
-| SYS-G01 | BR-21-01 | До чтения проверять мандат и область; идентифицировать стабильные байты и поступление независимо | ContentObject, IntakeEvent, StepReceipt |
-| SYS-G02 | BR-21-02 | Идентифицировать издание с локаторами первых трёх доступных страниц, неизвестное сохранять явно | SourcePassport, SourceVersion |
-| SYS-G03 | BR-21-03 | Выбирать только допущенные инструменты по возможностям и бюджету; сохранять план | ProcessingPlan |
-| SYS-G04 | BR-21-04 | Сохранять восстановленное представление отдельно от оригинала, с адресуемыми блоками | Representation, ContentBlock |
-| SYS-G05 | BR-21-05 | Связывать переводные сегменты с оригиналом, фиксировать сомнения | TranslationAlignment |
-| SYS-G06 | BR-21-06 | Разделять наблюдение над визуальным объектом и интерпретацию | VisualEvidence |
-| SYS-G07 | BR-21-07 | Сохранять атомарный тезис, атрибуцию, локатор и связи поддержки/возражения | Claim, EvidenceLink |
-| SYS-G08 | BR-21-08 | Отделять аргументы автора от реконструкции и фиксировать основания | ArgumentRecord |
-| SYS-G09 | BR-21-09 | Раздельно оценивать гипотезы на общей доказательной базе | Hypothesis, Perspective |
-| SYS-G10 | BR-21-10 | Фиксировать версию контекста и пересматривать зависимые выводы | ContextRecord |
-| SYS-G11 | BR-21-11 | Сохранять альтернативные школы и границы сопоставимости | SchoolTheory |
-| SYS-G12 | BR-21-12 | Формировать мандаты с проверкой компетенций, независимости и конфликтов | ExpertMandate, ExpertOpinion |
-| SYS-G13 | BR-21-13 | Версионировать смену профилей и методов; переоценивать зависимые результаты | ExpertMandate, ProcessRun |
-| SYS-G14 | BR-21-14 | Различать план, запуск и измеренный результат; фиксировать все попытки | ExperimentProtocol, ExperimentResult |
-| SYS-G15 | BR-21-15 | Выдавать производные знания с происхождением, областями и отзывом | DerivedArtifact |
-| SYS-G16 | BR-21-16 | Раздельно фиксировать экспертную приёмку и квалификацию, блокировать критический дефект | ReviewDecision, QualificationReceipt |
-| SYS-G17 | BR-21-17 | Проверять текущую политику и все зависимости перед выдачей; фиксировать квитанцию | ReleaseManifest, DeliveryReceipt |
-| SYS-G18 | BR-21-18 | Версионировать профили по задачам, знаниям, навыкам, критериям | RoleProfile |
-| SYS-G19 | BR-21-19 | Версионировать prompt, corpus, retrieval и конфигурацию; обучать без TEST | PromptVersion, CorpusSnapshot, RetrievalManifest |
-| SYS-G20 | BR-21-20 | Квалифицировать точный отпечаток конфигурации по независимому эталону | ConfigurationFingerprint, EvidencePassport |
-| SYS-G21 | BR-21-21 | Хранить идентичность, provenance и жизненные циклы раздельно | ProvenanceRecord |
-| SYS-G22 | BR-21-22 | Проверять полномочия отдельно от роли; исключать самоаттестацию | Actor, AccessPolicy |
+| SYS-G01 | BR-21-01 | До чтения проверять мандат и область; идентифицировать стабильные байты и поступление независимо | ContentObject, IntakeEvent, StepReceipt [^SA-G][^SA-K] |
+| SYS-G02 | BR-21-02 | Идентифицировать издание с локаторами первых трёх доступных страниц, неизвестное сохранять явно | SourcePassport, SourceVersion [^SA-G][^SA-P] |
+| SYS-G03 | BR-21-03 | Выбирать только допущенные инструменты по возможностям и бюджету; сохранять план | ProcessingPlan [^SA-Y][^SA-A] |
+| SYS-G04 | BR-21-04 | Сохранять восстановленное представление отдельно от оригинала, с адресуемыми блоками | Representation, ContentBlock [^SA-G][^SA-P] |
+| SYS-G05 | BR-21-05 | Связывать переводные сегменты с оригиналом, фиксировать сомнения | TranslationAlignment [^SA-P][^SA-G] |
+| SYS-G06 | BR-21-06 | Разделять наблюдение над визуальным объектом и интерпретацию | VisualEvidence [^SA-P][^SA-G] |
+| SYS-G07 | BR-21-07 | Сохранять атомарный тезис, атрибуцию, локатор и связи поддержки/возражения | Claim, EvidenceLink [^SA-P][^SA-R] |
+| SYS-G08 | BR-21-08 | Отделять аргументы автора от реконструкции и фиксировать основания | ArgumentRecord [^SA-P] |
+| SYS-G09 | BR-21-09 | Раздельно оценивать гипотезы на общей доказательной базе | Hypothesis, Perspective [^SA-A] |
+| SYS-G10 | BR-21-10 | Фиксировать версию контекста и пересматривать зависимые выводы | ContextRecord [^SA-A][^SA-P] |
+| SYS-G11 | BR-21-11 | Сохранять альтернативные школы и границы сопоставимости | SchoolTheory [^SA-T] |
+| SYS-G12 | BR-21-12 | Формировать мандаты с проверкой компетенций, независимости и конфликтов | ExpertMandate, ExpertOpinion [^SA-A] |
+| SYS-G13 | BR-21-13 | Версионировать смену профилей и методов; переоценивать зависимые результаты | ExpertMandate, ProcessRun [^SA-P][^SA-A] |
+| SYS-G14 | BR-21-14 | Различать план, запуск и измеренный результат; фиксировать все попытки | ExperimentProtocol, ExperimentResult [^SA-T][^SA-H] |
+| SYS-G15 | BR-21-15 | Выдавать производные знания с происхождением, областями и отзывом | DerivedArtifact [^SA-P] |
+| SYS-G16 | BR-21-16 | Раздельно фиксировать экспертную приёмку и квалификацию, блокировать критический дефект | ReviewDecision, QualificationReceipt [^SA-N][^SA-A] |
+| SYS-G17 | BR-21-17 | Проверять текущую политику и все зависимости перед выдачей; фиксировать квитанцию | ReleaseManifest, DeliveryReceipt [^SA-A][^SA-P] |
+| SYS-G18 | BR-21-18 | Версионировать профили по задачам, знаниям, навыкам, критериям | RoleProfile [^SA-G] |
+| SYS-G19 | BR-21-19 | Версионировать prompt, corpus, retrieval и конфигурацию; обучать без TEST | PromptVersion, CorpusSnapshot, RetrievalManifest [^SA-R][^SA-E][^SA-D][^SA-H] |
+| SYS-G20 | BR-21-20 | Квалифицировать точный отпечаток конфигурации по независимому эталону | ConfigurationFingerprint, EvidencePassport [^SA-N][^SA-H][^SA-T] |
+| SYS-G21 | BR-21-21 | Хранить идентичность, provenance и жизненные циклы раздельно | ProvenanceRecord [^SA-K][^SA-P] |
+| SYS-G22 | BR-21-22 | Проверять полномочия отдельно от роли; исключать самоаттестацию | Actor, AccessPolicy [^SA-A] |
 ## Каталог условий поведения (снимок RTM)
+
+Методическое основание раздела: [^SA-N][^SA-I]. Конкретные правила ALINA являются проектной адаптацией и проверяются по исходным паспортам и RTM.
+
 Каждая запись SYS-VC — проект системного условия: при указанной предпосылке система обязана обеспечить исходный оракул. Многосоставные оракулы остаются кандидатами декомпозиции; точные узлы BPMN/DMN, отдельные входы и отрицательные предикаты уточнить перед freeze. SOURCE/PROPOSED — статус исходной связи, не статус реализации.
 | Системный ID | BR | Исходный AT | FR/NFR/SEC | Тип связи | Условие и ожидаемый результат |
 |---|---|---|---|---|---|
@@ -420,4 +426,34 @@
 | SYS-VC-22-19 | BR-21-22 | 19 | NFR-ORG03 | SOURCE | отрицательное решение не удаляется при смене комиссии · NFR-ORG03 audit |
 | SYS-VC-22-20 | BR-21-22 | 20 | NFR-ORG01 | SOURCE | RACI присвоена, ACL отсутствует → действие не разрешено · NFR-ORG01 |
 ## Проверка
+
+Методическое основание раздела: [^SA-N]. Конкретные правила ALINA являются проектной адаптацией и проверяются по исходным паспортам и RTM.
+
 389 уникальных VC, 22 группы, 149 различных родительских ID; прямой источник — BA-21.2. Обратная трассировка через исходный ID и VC; сверка механическая, семантика и точный маппинг узлов OPEN. Источники: ГОСТ 34.602-2020 п.4.6.2 PDF5–6, Вигерс/Битти 2014 гл.5 (оглавление PDF7), NASA Handbook §2.4; подробности SA-00.
+
+## Библиографические сноски к тексту
+Ссылки означают методическое основание, не подтверждение реализации или дословное требование источника. Локаторы проверенных фрагментов указаны отдельно; результаты ALINA не выводятся из опубликованных результатов других систем.
+
+[^SA-G]: ГОСТ 34.602-2020. Техническое задание на создание автоматизированной системы. П. 4.4, 4.6.1–4.6.3.2, печ. с. 3–4, PDF с. 5–6 (текст проверен). [Росстандарт](https://protect.gost.ru/gost/details/5876f733-ee91-431a-8cb6-9e02ea2436ac); [экземпляр](https://chatgpt.com/library?file_id=libfile_a3620db1f84c8191b11fc860d78cd311&account_id=personal).
+
+[^SA-I]: ISO/IEC/IEEE 29148:2018. Requirements engineering. §1/официальная аннотация, [ISO](https://www.iso.org/standard/72089.html); полный текст не проверен.
+
+[^SA-K]: Kleppmann M. Designing Data-Intensive Applications. O’Reilly, 2017. [Гл. 2, Data Models and Query Languages](https://www.oreilly.com/library/view/designing-data-intensive-applications/9781491903063/ch02.html), [гл. 7, Transactions](https://www.oreilly.com/library/view/designing-data-intensive-applications/9781491903063/ch07.html). Проверены доступные фрагменты/оглавления; не полный текст. Конкретные инварианты ALINA — проектные.
+
+[^SA-P]: W3C. PROV-DM: The PROV Data Model, 2013, [§2.1.2 Derivation](https://www.w3.org/TR/prov-dm/#concept-derivation). Происхождение производных сущностей, не истинность утверждений.
+
+[^SA-Y]: Yao S. et al. ReAct: Synergizing Reasoning and Acting in Language Models. ICLR 2023, [arXiv:2210.03629, Abstract](https://arxiv.org/abs/2210.03629). Исследование сочетания планирования и действий, не основание предоставлять инструментам лишние права.
+
+[^SA-A]: NIST AI 100-1. AI RMF 1.0, 2023, §5, печ. с.20, [PDF](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf). NIST AI 600-1, 2024, PDF с.7/печ.3, сноска 5, [PDF](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf). Классификация и управление рисками; не сертификат.
+
+[^SA-R]: Lewis P. et al. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. NeurIPS, 2020. Abstract, §1, рис.1, PDF с.1–2 (текст проверен). [arXiv:2005.11401](https://arxiv.org/abs/2005.11401). Результаты исходного исследования не переносятся автоматически.
+
+[^SA-T]: Wohlin C. et al. Experimentation in Software Engineering. Springer, 2024. [DOI 10.1007/978-3-662-69306-3](https://link.springer.com/book/10.1007/978-3-662-69306-3), аннотация издателя; страницы не проверены.
+
+[^SA-H]: Huyen C. AI Engineering. O’Reilly. Предоставленный 21-страничный фрагмент, PDF с. 12, предисловие: необходимость экспериментов, оценки и оптимизации. [Экземпляр](https://chatgpt.com/library?file_id=libfile_2ff88c58af408191ba7de83c6bece8bc&account_id=personal). Не полный текст книги.
+
+[^SA-N]: NASA Systems Engineering Handbook. SP-2016-6105 Rev. 2, 2016, [§2.4](https://science.nasa.gov/wp-content/uploads/2023/04/nasa_systems_engineering_handbook_0.pdf#page=21), [Appendix C, Requirement Verification Matrix](https://www.nasa.gov/reference/system-engineering-handbook-appendix/). Различие V&V; трассировка проверки.
+
+[^SA-E]: Edge D. et al. From Local to Global: A Graph RAG Approach to Query-Focused Summarization. 2024, [arXiv:2404.16130, Abstract](https://arxiv.org/abs/2404.16130). Проверена аннотация; преимущество для класса глобальных запросов, не для всех задач.
+
+[^SA-D]: Khattab O. et al. DSPy: Compiling Declarative Language Model Calls into Self-Improving Pipelines. 2023, [arXiv:2310.03714, Abstract](https://arxiv.org/abs/2310.03714). Декларативные модули, не доказательство качества ALINA.
