@@ -1,6 +1,6 @@
 # ALINA-C4-BASELINE-001 — System Context L1 и Container L2 для FULL и MVP
 
-**Версия:** 0.1 · **Дата:** 2026-12-06 · **Статус:** DRAFT / NOT_QUALIFIED · **Источник диаграмм:** [c4/alina.dsl](c4/alina.dsl) · **Предмет:** полный продукт ALINA и вертикальный MVP GraphRAG для OTUS.
+**Версия:** 0.1 · **Дата:** 2026-12-06 · **Статус:** DRAFT / STATIC STRUCTURAL CHECK PASSED / NOT_QUALIFIED · **Источник диаграмм:** [c4/alina.dsl](c4/alina.dsl) · **Предмет:** полный продукт ALINA и вертикальный MVP GraphRAG для OTUS.
 
 ## 0. Научное основание прямо по месту решения
 
@@ -108,3 +108,12 @@
 [^GOUGH]: James Gough, Daniel Bryant, Matthew Auburn. *Mastering API Architecture*. O'Reilly, пользовательский PDF ранней редакции, Chapter 1, Figure 1-1–1-3, PDF страницы 15–20, издательская ссылка https://www.oreilly.com/library/view/mastering-api-architecture/9781492090625/ . Цитата взята из пользовательского PDF и относится к нему; пагинация других изданий может различаться.
 
 [^DSL]: Structurizr. *DSL Tutorial*, §§1–4, https://docs.structurizr.com/dsl/tutorial; *Container view*, https://docs.structurizr.com/dsl/cookbook/container-view/ . Проверено 2026-12-06, используется для формы исходного workspace и представлений, не доказывает развертывание/валидность архитектуры.
+
+
+## 8. Результат первой структурной проверки (2026-12-06)
+
+- 18 уникальных container ID, 45 явно записанных отношений, 4 именованных C4 views — **структурно подтверждены** по исходному DSL.
+- MVP L2 включает все 14 перечисленных в паспорте ключевых контейнеров, без Future контейнеров.
+- Баланс открывающих и закрывающих фигурных скобок — 0; маршрут retrieval → iam (policy) явно присутствует.
+- Проверка выполнена на извлечённом исходном DSL; **не является** разбором официального языка Structurizr, проверкой изображений или runtime-тестом.
+- Добавлен воспроизводимый статический тест [tests/architecture/test_c4_static.py](../../tests/architecture/test_c4_static.py). Его выполнение в GitHub CI пока **NOT_RUN**. Следующий gate — официальный DSL CLI validate + export с сохранёнными evidence и версиями toolchain.
