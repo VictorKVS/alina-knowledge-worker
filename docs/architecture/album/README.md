@@ -8,11 +8,15 @@
 [![DMN](https://img.shields.io/badge/DMN-1.5-0f766e)](FORMAL_MODELS_ALBUM.html)
 [![Status](https://img.shields.io/badge/BA--GATE-OPEN-d97706)](DEVELOPMENT_PLAN.md)
 
+## Полный инженерный альбом в Markdown
+
+**[Открыть инженерный альбом — 22 схемы Mermaid, описания и научные основания](ENGINEERING_ALBUM.md)**. Схемы отображаются непосредственно в GitHub, без скачивания HTML. Включены бизнес-процессы, системный анализ, экспертная комиссия, квалификация ИИ, экономика и переход к архитектуре.
+
 ## Навигация
 
 | Для кого | Открыть |
 |---|---|
-| Инвестор / заказчик | [Обзорный альбом](index.html) |
+| Инвестор / заказчик | [Markdown-альбом](ENGINEERING_ALBUM.md) · [Обзорный HTML-альбом](index.html) |
 | Бизнес-аналитик | [Визуальный альбом BPMN/DMN](FORMAL_MODELS_ALBUM.html) · [Паспорта](ALB-05_DETAILED_BUSINESS_PROCESSES.md) |
 | Системный аналитик | [Базовая модель и RTM](ALB-07_12_BUSINESS_BASELINE.md) · [План](DEVELOPMENT_PLAN.md) |
 | Архитектор / QA / ИБ | [Реестр обоснований BDR](BDR_REGISTER.md) · [Дневник](DEVELOPMENT_DIARY.md) · [Проверка IP-01](BA-18.4_FORMAL_MODEL_EVIDENCE.md) |
