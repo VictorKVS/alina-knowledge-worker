@@ -47,3 +47,7 @@ AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, дет�
 [Контекст A-0 / родитель A0](ALINA_IDEF0_A-0_A0_SPEC_v0.1.md) → [реестр дочерних A1–A4](ALINA_IDEF0_CHILDREN_A1_A4_v0.1.json) → [A1](diagrams/IDEF0_A1_ALINA_FULL_v0.1.svg) · [A2](diagrams/IDEF0_A2_ALINA_FULL_v0.1.svg) · [A3](diagrams/IDEF0_A3_ALINA_FULL_v0.1.svg) · [A4](diagrams/IDEF0_A4_ALINA_FULL_v0.1.svg).
 
 **Статус:** ICOM field-set parent/child matched in automated structural check; syntax, semantics, arrow routing and process completeness are not independently validated. CAP-A1–CAP-A8 remain stable business capabilities, distinct from IDEF0 A1–A4.
+
+
+### ALINA KB Producer / Security — новое архитектурное ограничение
+Добавлен [ALINA-KB-SEC-001](ALINA_KNOWLEDGE_BASE_SECURITY_ARCHITECTURE_v0.1.md): ALINA выступает как **инженер и издатель баз знаний для агентов**, а не только пользователь GraphRAG. Обязательны модель жизненного цикла KB, ACL на производные сущности, versioned KB manifests, binding агентов к scoped KB, отзыв доступа и negative tests. Для C4 нового логического контейнера `kb` необходимо довести до валидированных схем L2/L3, DFD trust zones, ER, API и ПМИ. Все эти представления сохраняют статус TODO/NOT_QUALIFIED до проверки.
