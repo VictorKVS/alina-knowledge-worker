@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | ADD-01 | Системный контекст | C4 L1 | FULL + MVP overlay | TODO |
 | ADD-02 | Контейнерная архитектура, Control/Data Plane | C4 L2 | FULL + MVP | TODO |
-| ADD-03 | Функциональная декомпозиция A-0, A0, A1–A8 | IDEF0 ICOM, обзорная Mermaid-карта | FULL | DRAFT, ALINA_FUNCTIONAL_DECOMPOSITION_v0.1.md |
+| ADD-03 | Функциональная декомпозиция A-0, A0 и формальные узлы A1–A4 (включающие CAP-A1–CAP-A8) | SVG IDEF0-candidate + JSON ICOM + обзорная Mermaid-карта | FULL | DRAFT: 6 SVG (A-0/A0 + 4 child), структурные ICOM совпадают; visual/semantic validation TODO |
 | ADD-04 | Бизнес-процессы | BPMN 2.0 XML | FULL | PR #8 DRAFT, NOT_QUALIFIED |
 | ADD-05 | Таблицы решений | DMN/FEEL | FULL | PR #8 DRAFT, NOT_QUALIFIED |
 | ADD-06 | Архитектура компонентов | C4 L3, UML Component | FULL/MVP | TODO |
@@ -41,3 +41,9 @@ AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, дет�
 ## Критерий готовности
 
 Каждый важный блок прослеживается по цепочке: OTUS/Product-REQ → бизнес-процесс → функциональный узел → компонент C4 → схема данных/API → ADR и методы → TEST → EVIDENCE → решение человека. Все не созданные или непроверенные файлы остаются TODO/NOT_QUALIFIED.
+
+### Дополнение AR-01: дочерние листы и контроль интерфейсов
+
+[Контекст A-0 / родитель A0](ALINA_IDEF0_A-0_A0_SPEC_v0.1.md) → [реестр дочерних A1–A4](ALINA_IDEF0_CHILDREN_A1_A4_v0.1.json) → [A1](diagrams/IDEF0_A1_ALINA_FULL_v0.1.svg) · [A2](diagrams/IDEF0_A2_ALINA_FULL_v0.1.svg) · [A3](diagrams/IDEF0_A3_ALINA_FULL_v0.1.svg) · [A4](diagrams/IDEF0_A4_ALINA_FULL_v0.1.svg).
+
+**Статус:** ICOM field-set parent/child matched in automated structural check; syntax, semantics, arrow routing and process completeness are not independently validated. CAP-A1–CAP-A8 remain stable business capabilities, distinct from IDEF0 A1–A4.
