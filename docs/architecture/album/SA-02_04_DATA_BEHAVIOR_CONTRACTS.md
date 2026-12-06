@@ -1,6 +1,9 @@
 # SA-02–04 — Логические данные, поведение и системные контракты
 06.12.2026 | DRAFT; не физическая архитектура, не утверждённый API.
 ## SA-02. Логическая модель
+
+Методическое основание раздела: [^SA-G][^SA-K][^SA-P]. Конкретные правила ALINA являются проектной адаптацией и проверяются по исходным паспортам и RTM.
+
 Все 64 понятия BA-19 сохраняются; ниже их системные ограничения, не выбор СУБД. Общие поля сущностей: id (opaque string, nonempty), revision (positive integer), scope_id (nonempty), created_at (UTC timestamp), actor_id, policy_revision, provenance_id (обязателен у производных результатов); неизменяемая версия после фиксации. Связи указывают id+revision, не имя. Неизвестное поле имеет explicit unknown_reason; обязательные gate-поля не могут быть unknown при выпуске. Digest SHA-256 в hex 64, размер int ≥0. Составные локаторы: source_version, kind, page/section/span/region по типу, сверяемая привязка к оригиналу.
 | ID | Термин | Семантика | Источник |
 |---|---|---|---|
@@ -69,6 +72,9 @@
 | D63 | Критерий / AcceptanceCriterion | заранее установленное правило проверки с оракулом | все |
 | D64 | Участник / Actor | человек, организация или программный исполнитель; полномочия отдельно | все |
 ### Поля и ограничения ключевых записей
+
+Методическое основание раздела: [^SA-K][^SA-P]. Конкретные правила ALINA являются проектной адаптацией и проверяются по исходным паспортам и RTM.
+
 | Запись | Специфичные поля | Инвариант |
 |---|---|---|
 | ContentObject | digest, size_bytes, byte_ref | исходные байты неизменны; сравнение байтов при коллизии, дедуп только внутри допустимой области |
@@ -84,6 +90,9 @@
 | AccessPolicy | subject, action, scope, validity, constraints | deny/unknown блокируют чтение и выдачу |
 | ExpertMandate | actor_ref, role, method_ref, scope, expiry, conflict | persona не квалификация |
 ### Связи
+
+Методическое основание раздела: [^SA-K][^SA-P]. Конкретные правила ALINA являются проектной адаптацией и проверяются по исходным паспортам и RTM.
+
 ```mermaid
 erDiagram
  INTAKE_EVENT }o--|| CONTENT_OBJECT : refers
@@ -97,6 +106,9 @@ erDiagram
 ```
 Полная концептуальная модель и WEMI — BA-19. Неизвестные библиографические связи не заполнять предполагаемыми значениями.
 ## SA-03. Поведение
+
+Методическое основание раздела: [^SA-F][^SA-N]. Конкретные правила ALINA являются проектной адаптацией и проверяются по исходным паспортам и RTM.
+
 ```mermaid
 stateDiagram-v2
  [*] --> QUEUED
@@ -132,6 +144,9 @@ sequenceDiagram
  end
 ```
 ## SA-04. Логические интерфейсы
+
+Методическое основание раздела: [^SA-G][^SA-K]. Конкретные правила ALINA являются проектной адаптацией и проверяются по исходным паспортам и RTM.
+
 Операции ниже задают семантику, не выбор HTTP/очереди; при реализации API зафиксировать OpenAPI/JSON Schema и версии. Запрос: operation, schema_version, request_id, idempotency_key, actor_id (проверенный контекст вне пользовательского payload), scope_id, purpose, input_refs[], config_ref, budget, deadline. Ответ: run_id, status, result_refs[], receipt_ref (обязателен для DONE), error_code, retryable, correlation_id. Запрещённые метаданные не включаются в ответ. 
 | Operation | Вход → выход | Ошибки / правило |
 |---|---|---|
@@ -149,4 +164,20 @@ sequenceDiagram
 | engineer_package | profile+corpus+config → candidate package | не выдавать квалификацию самостоятельно |
 Повтор одной операции с тем же ключом и эквивалентным запросом возвращает исходную запись; изменение payload — конфликт; повтор исполнения после сбоя — новая попытка с причинной ссылкой. Лимиты и таймауты обязательны, численные значения SA-06. 
 ## Обоснование
+
+Методическое основание раздела: [^SA-G][^SA-K][^SA-P]. Конкретные правила ALINA являются проектной адаптацией и проверяются по исходным паспортам и RTM.
+
 ГОСТ 34.602-2020 п.4.6.1–4.6.3.2, PDF5–6/печ.3–4 (проверено); W3C PROV-DM §2.1.2 (SA-00). Альтернативы плоский JSON без ссылок и единственный статус отвергнуты из-за утраты доказательств и смешения полномочий. Проверки: SYS-VC в SA-01; точные схемы всех 64 типов и полный transition table остаются OPEN.
+
+## Библиографические сноски к тексту
+Ссылки означают методическое основание, не подтверждение реализации или дословное требование источника. Локаторы проверенных фрагментов указаны отдельно; результаты ALINA не выводятся из опубликованных результатов других систем.
+
+[^SA-G]: ГОСТ 34.602-2020. Техническое задание на создание автоматизированной системы. П. 4.4, 4.6.1–4.6.3.2, печ. с. 3–4, PDF с. 5–6 (текст проверен). [Росстандарт](https://protect.gost.ru/gost/details/5876f733-ee91-431a-8cb6-9e02ea2436ac); [экземпляр](https://chatgpt.com/library?file_id=libfile_a3620db1f84c8191b11fc860d78cd311&account_id=personal).
+
+[^SA-K]: Kleppmann M. Designing Data-Intensive Applications. O’Reilly, 2017. [Гл. 2, Data Models and Query Languages](https://www.oreilly.com/library/view/designing-data-intensive-applications/9781491903063/ch02.html), [гл. 7, Transactions](https://www.oreilly.com/library/view/designing-data-intensive-applications/9781491903063/ch07.html). Проверены доступные фрагменты/оглавления; не полный текст. Конкретные инварианты ALINA — проектные.
+
+[^SA-P]: W3C. PROV-DM: The PROV Data Model, 2013, [§2.1.2 Derivation](https://www.w3.org/TR/prov-dm/#concept-derivation). Происхождение производных сущностей, не истинность утверждений.
+
+[^SA-F]: Fowler M. UML Distilled. 3rd ed., Addison-Wesley, 2003. [Страница автора](https://martinfowler.com/books/uml.html), [раздел о диаграммах последовательности у издателя](https://www.informit.com/articles/article.aspx?p=169507). Проверены описание и доступный раздел; номера страниц не установлены; Mermaid не формальная UML.
+
+[^SA-N]: NASA Systems Engineering Handbook. SP-2016-6105 Rev. 2, 2016, [§2.4](https://science.nasa.gov/wp-content/uploads/2023/04/nasa_systems_engineering_handbook_0.pdf#page=21), [Appendix C, Requirement Verification Matrix](https://www.nasa.gov/reference/system-engineering-handbook-appendix/). Различие V&V; трассировка проверки.
