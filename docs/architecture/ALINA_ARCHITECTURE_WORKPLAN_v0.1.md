@@ -89,3 +89,49 @@ Authoritative source and edition + exact checked page/section + permitted short 
 Start with **AR-00 / AR-01**: `SYSTEM_CHARTER.md` + `CAPABILITY_MAP.md` + **C4 Level 1 FULL** and its **MVP overlay**. Existing PR #8 is input, not automatically accepted; link exact docs and review open contradictions. Only then C4 L2 and ADR-001.
 
 **Approval gate:** This plan is a proposal, not owner-signed architecture or certification evidence.
+
+
+## 8. Обязательные схемы для каждой ступени AR-00–AR-14 (расширение плана)
+
+Схемы входят в **результат соответствующей ступени**, а не являются необязательным оформлением. Файлы исходных моделей, их визуализации, версии, ID, связи с требованиями и тестами входят в комплект сдачи.
+
+| Ступень | Обязательные схемы / нотация | Охват | Как проверяем |
+|---|---|---|---|
+| AR-00 | Карта заинтересованных сторон, AS-IS контекст, контекст источников и требований, начальная RTM | FULL, текущее состояние отдельно | Источник каждого требования, граница обследования |
+| AR-01 | C4 L1, Use Case, Capability Map FULL/MVP/FUTURE, IDEF0 A-0/A0 | FULL + MVP overlay | Полнота акторов и ICOM, покрытие функций |
+| AR-02 | Quality Attribute Scenario diagrams, контекст trust boundaries, матрица качественных атрибутов к компонентам | FULL + MVP | Стимул–среда–реакция–измеримая мера и test oracle |
+| AR-03 | C4 L2, Component responsibility map, Control/Data Plane, DFD L0 | FULL + MVP | Соответствие функциям, угрозам и областям ответственности |
+| AR-04 | C4 L3/L4, UML Component, Sequence, Activity/State Machine, схемы I/O каждого блока | FULL; подробно MVP | Нет входов/выходов без producer/consumer; контракт типов |
+| AR-05 | Conceptual/Logical/Physical ER, Graph Schema, provenance/lineage, lifecycle/state | FULL; схема MVP отдельно | Версии, локаторы, политики, связи и каскад отзыва |
+| AR-06 | IDEF0 A2.x, BPMN/UML Activity OCR pipeline, Sequence document ingestion, DFD обработки | FULL + MVP | Страница/область/таблица и обработка дефектов |
+| AR-07 | IDEF0 A4.x, Graph traversal, query Sequence, retrieval state/decision DMN, data flow | FULL + MVP | Реальное использование рёбер графа, ACL, тестовые вопросы |
+| AR-08 | C4 L3/L4 Agent, UML State, Sequence с tool calls, Memory lifecycle, BPMN HITL | FULL + MVP | Checkpoint, timeout, retry, bounds, approval |
+| AR-09 | DFD с границами доверия, threat tree/STRIDE, ACL decision flow, deployment segmentation | FULL + MVP, ГИС — профиль | Запретный User B; fail closed; негативные испытания |
+| AR-10 | UML Deployment FULL/MVP, network/data zones, GPU/model-serving topology, capacity flow | FULL + MVP | Реальные VRAM/CPU/RAM; отсутствие внешних API |
+| AR-11 | CI/CD pipeline, runtime observability/trace flow, backup/recovery state, rollback Sequence | FULL + MVP | Reproducibility, SLO, integrity, incident path |
+| AR-12 | Test coverage graph, E2E test Sequence, benchmark scenarios, economics dependency/data flow | MVP evidence; FULL qualification design | Оракулы, независимый TEST, фактические замеры |
+| AR-13 | Architecture review map, dependency/RTM graph, ADR decision graph, model-validation status | FULL + MVP | Нет неподтверждённых APPROVED, критические findings |
+| AR-14 | MVP implementation allocation, API contracts, integration Sequence, roadmap dependency graph | MVP + evolution to FULL | Девелопер способен реализовать функции по спецификациям |
+
+**Контроль документации:** для каждого чертежа обязательны Model ID, имя исходного файла, версия/нотация, ссылка на REQ/CAP/ADR, статус валидации, ответственный и связанные TEST. Mermaid допустим для просмотра, но не выдаётся за формальную IDEF0/BPMN/UML-модель. Для формальных BPMN/DMN нужны XML-схемы и проверка исполнимой семантики. Метод C4: Simon Brown, https://c4model.com/; BPMN/DMN: OMG BPMN 2.0.2 и DMN с версией, соответствующей исходному XML; источники и ограничения описываются в [правилах цитирования](ALINA_CITATION_POLICY_v0.1.md).
+
+## 9. Полное покрытие A1–A8 отдельными комплектами схем
+
+Каждому A-блоку требуется: чёрный ящик ICOM, функциональная декомпозиция A*.x, поведение и исключения, диаграмма обмена, схема данных/графовых отношений, схема угроз и доступов, машинопроверяемый контракт, тесты. Разделение FULL vs MVP указывается в паспорте, но блок не исключается из полной архитектуры.
+
+| Блок | Функциональные схемы | Обязательные структурные и поведенческие схемы | Контракты / тесты |
+|---|---|---|---|
+| A1 Приём/учёт | IDEF0 A1.1–A1.3 | BPMN admission, UML Sequence регистрации, DFD intake | SourcePassport, IntakeReceipt; rights/dedup/race/retry |
+| A2 Мультимодальность | IDEF0 A2.1–A2.3 | Activity OCR/layout/table, Sequence parser, DFD untrusted content | StructuredDocument, ContentBlock, ExtractionDefect; scan/table |
+| A3 Доказательная модель | IDEF0 A3.1–A3.4 | Activity extraction, ER/Graph claim/evidence, Sequence index handoff | ClaimCandidate, EvidenceLink, GraphDelta; locator/contradiction/ACL |
+| A4 GraphRAG | IDEF0 A4.1–A4.4 | Query Sequence, Graph traversal, DFD retrieval, DMN routing | RetrievalResult, EvidenceContext; graph influence/ACL/recall |
+| A5 Stateful-агент | IDEF0 A5.1–A5.4 | C4 L3/L4, UML State, agent-tool Sequence, memory lifecycle | AgentRun, ToolCall, DraftAnswer; checkpoints/denials |
+| A6 Экспертная проверка | IDEF0 A6.1–A6.4 | BPMN approval, DMN decision, Sequence controlled release | ReviewDecision, ReleaseReceipt; citation/abstain |
+| A7 Профили и исследования | IDEF0 A7.1–A7.4 | UML activity research, expert commission BPMN, hypothesis/experiment model | DomainProfile, ExpertMandate, MethodEvidence; FULL-only |
+| A8 Контроль и эксплуатация | IDEF0 A8.1–A8.4 | ACL decision flow, DFD trust, Deployment, CI/CD & incident state | PolicyDecision, AuditEvent, QualityMetric; fail closed |
+
+**Начальный обзор восьми блоков со входами и выходами:** [ALINA_BLOCK_DIAGRAMS_A1_A8_v0.1.md](ALINA_BLOCK_DIAGRAMS_A1_A8_v0.1.md). Это *исходные семантические схемы*, не готовые сертифицированные формальные диаграммы.
+
+## 10. Контроль полноты при выпуске каждой ступени
+
+Ступень AR-xx не получает статус REVIEWED/APPROVED без сверки: 1) схем с описанием; 2) всех входящих/исходящих стрелок с I/O контрак­тами; 3) версий данных и прав; 4) хотя бы одного негативного пути; 5) сносок по месту для нормативных и алгоритмических тезисов; 6) критериев испытаний и связей RTM; 7) невыполненных TBD, оформленных как открытые риски. Готовый рисунок без схемы данных, алгоритма и oracle — не комплект для реализации.
