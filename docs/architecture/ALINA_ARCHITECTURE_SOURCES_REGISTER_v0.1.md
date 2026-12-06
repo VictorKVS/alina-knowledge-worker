@@ -94,3 +94,15 @@ reviewed_by: null
 `source_id + edition + local fragment + citation` → `requirement_id` → `adr_id` → `architecture_view` → `test_id` → `evidence_bundle_sha256` → `human_approval`.
 
 **Решение на сегодня:** сформирован библиографический shortlist по официальным записям и первичным публикациям; **не заявляем прочтение полных книг, нормативную сертификацию или завершённую проверку ADR**.
+
+
+## 8. Дополнение: профильная литература для C4 — проверенные фрагменты (06.12.2026)
+
+| ID | Точный источник | Проверенный фрагмент / статус | Применение в ALINA |
+|---|---|---|---|
+| C4-BOOK-01 | **Simon Brown. The C4 Model: Visualizing Software Architecture.** O'Reilly Media, июнь 2026, ISBN 9798341660113. [Издатель](https://www.oreilly.com/library/view/the-c4-model/9798341660113/). | **SECTION_READ:** Preface и открытый фрагмент Chapter 2: *The Basics*; названия Chapter 3–8 и Appendix известны по издательскому TOC, но содержание соответствующих глав **не прочитано полностью**. | Принципы «карта архитектуры», уровни L1–L4; дополнительные Dynamic и Deployment; входной чек-лист ревью. |
+| C4-BOOK-02 | **James Gough, Daniel Bryant, Matthew Auburn. Mastering API Architecture: Design, Operate, and Evolve API-Based Systems.** O'Reilly Media, 2022, ISBN 9781492090625. [Издатель](https://www.oreilly.com/library/view/mastering-api-architecture/9781492090625/). | **SECTION_READ (пользовательский PDF, early release):** Chapter 1, *API Architecture Case Study* и *A Brief Introduction to APIs*, PDF стр. 15–18 и 20; Figure 1-1 (Context), 1-2 (Container), 1-3 (Component). Поскольку early-release и книжная редакция могут различаться, локаторы **не переносить автоматически** в печатную 2022. | Реальный пример C4 от контекста к контейнерам и компонентам, граница API, связь схем и тестируемых интерфейсов. |
+| C4-TOOLS-01 | **Structurizr. DSL Documentation**, https://docs.structurizr.com/dsl; разделы *Basics*, *Cookbook*, *Dynamic view*, *Deployment view*. | **OFFICIAL_DOCUMENTATION_READ**: DSL описывает модель и разные представления; средство моделирования, не самостоятельный стандарт C4. | Единый исходный workspace для C4 L1–L3 + dynamic/deployment; не плодить несовместимые рисунки. |
+| C4-PRIMARY-01 | **Simon Brown. C4 Model for Visualising Software Architecture.** https://c4model.com/faq | **PRIMARY_AUTHOR_SITE_READ**: цели C4 — коммуникация и снижение разрыва между моделью и кодом. | Независимое определение Container vs deployment; риски ложного микросервисного дробления. |
+
+**Обязательная оговорка:** C4-BOOK-02 реально найден в библиотеке пользователя; мы проверили конкретные страницы Chapter 1. C4-BOOK-01 проверен по доступным фрагментам сайта издателя, **не** полным платным текстом. Сноски и короткие цитаты по месту находятся в [C4 методической модели](ALINA_C4_LITERATURE_AND_QUALITY_v0.1.md).
