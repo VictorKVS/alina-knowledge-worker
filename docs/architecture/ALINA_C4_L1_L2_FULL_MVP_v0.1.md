@@ -133,3 +133,11 @@
 | Knowledge packages | Пакет профиля/методов/знаний для агентов | FUTURE, не требование MVP | KB-SEC-07 (план) |
 
 Количество контейнеров в первоначальном разделе «18» относится к предыдущему commit; после введения `kb` **19 логических контейнеров в FULL и 15 в предложенном MVP**. Исходный `alina.dsl` является источником истины о текущем составе. Не смешивать значения старого замера с новым.
+
+## 10. ALINA проектирует Prompt и RAG под конкретного агента (06.12.2026)
+
+Отдельно от извлечения и публикации знаний ALINA формирует **управляемые профили поведения агента**: `PromptTemplateVersion`, `RAGProfileVersion`, `AgentRequirement` и проверенный `AgentDesignManifest`. Эти артефакты связаны с `KnowledgeBaseVersion` и `AgentPolicy`, с отдельным правом review/publish. Создан логический C4 контейнер `agentdesign` — **Agent Prompt and RAG Design**. В FULL проектируем конфигурации множества агентов, в MVP одну целевую конфигурацию и проверяем альтернативы retrieval. Подробный паспорт: [ALINA-AGENT-DESIGN-001](ALINA_AGENT_PROMPT_RAG_DESIGN_v0.1.md).
+
+Новые связи C4: `agentdesign→kb`, `agentdesign→iam`, `agentdesign→quality`, `agentdesign→metadata`, `quality→agentdesign`, `orchestrator→agentdesign`, `retrieval→agentdesign`, `packages→agentdesign`. Они проектные, а не свидетельство запущенных API. Теперь текущая модель содержит **20 логических контейнеров FULL, 16 в предлагаемом MVP** (исторические 18/14, 19/15 в прежних секциях являются замерами прошлых commits). Для фактической MVP реализации число физических процессов уточняется ADR.
+
+Выбор retrieval следует проверять на сопоставимых тестах, а не по названию алгоритма: Lewis et al., *Retrieval-Augmented Generation*, NeurIPS 2020, [abstract](https://papers.nips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html); Edge et al., *From Local to Global: A Graph RAG Approach...*, arXiv:2404.16130, [abstract](https://arxiv.org/abs/2404.16130). Основание ограничено прочитанными аннотациями. Параметры качества, latency и действительные выводы — будущие эксперименты ALINA. 
