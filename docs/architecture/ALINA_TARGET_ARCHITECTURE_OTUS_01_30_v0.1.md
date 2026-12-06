@@ -36,6 +36,16 @@
 
 **Архитектурное ограничение:** GraphRAG нельзя реализовать «рисунком Neo4j». Работа Edge и соавт. исследует графовый подход для *глобальных* запросов по корпусу, но не доказывает его превосходство в каждой задаче; для ALINA требуется эксперимент на собственном корпусе [^G01]. Обязателен рабочий query path, который фактически использует graph relationships. Источник/доказательство и сгенерированный вывод хранятся раздельно. ACL проверяется до retrieval/graph traversal, при включении контекста в LLM и перед выдачей, включая производные знания и cache.
 
+## 2A. Методическое основание C4 непосредственно в проекте
+
+Для C4 L1/L2/L3/L4 принимаем подход прогрессивной детализации и единую модель элементов. Simon Brown, *The C4 Model: Visualizing Software Architecture*, O'Reilly, июнь 2026, открытый фрагмент Chapter 2 *The Basics*, рассматривает иерархические абстракции архитектуры [^C4-B1]. В доступном пользователю PDF Gough/Bryant/Auburn, *Mastering API Architecture*, Chapter 1, Fig. 1-1 (PDF стр. 15–16) подтверждён пример Context, Fig. 1-2 (стр. 16–17) — Container, Fig. 1-3 (стр. 18–20) — Component [^C4-G1]. Цитата, проверенная по PDF у определения Container: “something that needs to be running” [^C4-G1]. Поэтому **C4 Container не следует смешивать с Docker-контейнером**, а IDEF0 A1–A8 с физическим разбиением. Сопоставление FULL/MVP и детализация L4 только реализуемых компонентов — наши проектные решения.
+
+Dynamic/Deployment моделируются отдельно. Выбор текстового источника Structurizr DSL, чтобы не допустить расхождений Context/Container/Component/Deployment, обоснован инструментальной спецификацией Structurizr [^C4-S1]. Это ещё только предлагаемый способ ведения схем (ADR-001 PROPOSED). Формат качества C4 и 10 архитектурных проверок: [ALINA-C4-001](ALINA_C4_LITERATURE_AND_QUALITY_v0.1.md).
+
+[^C4-B1]: Simon Brown. *The C4 Model: Visualizing Software Architecture*. O'Reilly, 2026, ISBN 9798341660113, Chapter 2 *The Basics*, открытый фрагмент издателя, https://www.oreilly.com/library/view/the-c4-model/9798341660113/ch02.html . Краткая проверенная цитата: “the set of hierarchical abstractions”. Полная книга не прочитана.
+[^C4-G1]: James Gough, Daniel Bryant, Matthew Auburn. *Mastering API Architecture*, доступный в библиотеке пользователя ранний PDF, Chapter 1, PDF стр. 15–20, Figures 1-1–1-3. Краткая цитата из описания Container: “something that needs to be running”. Издательская карточка 2022: https://www.oreilly.com/library/view/mastering-api-architecture/9781492090625/ . Номера страниц раннего PDF не переносить на другое издание.
+[^C4-S1]: Structurizr, официальная документация DSL, https://docs.structurizr.com/dsl , разделы *DSL*, *Cookbook* и *Deployment view*, просмотр 2026-12-06. Сведение модели к одному DSL — предложение ALINA, не требование автора C4.
+
 ## 3. C4 и специализированные модели
 | ID | Модель | Обязательное содержание | Приёмка |
 |---|---|---|---|
