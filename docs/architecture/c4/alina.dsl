@@ -30,6 +30,7 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
             profiles = container "Method and Profile Registry" "Versioned professional profiles, algorithms and methodology approval." "Python / SQL (future)" { tags "Future,ControlPlane" }
             commissions = container "Expert Commission Service" "Configurable expert panels, independent review and conflict management." "Workflow service (future)" { tags "Future,ControlPlane" }
             experiments = container "Research and Backtesting Lab" "Hypotheses, simulations, predictions, measurements and comparisons." "Research service (future)" { tags "Future,DataPlane" }
+            agentdesign = container "Agent Prompt and RAG Design" "Builds versioned task-specific prompt templates, retrieval profiles, evaluation protocols and agent configuration candidates from approved evidence; no direct uncontrolled deployment." "Python evaluation/configuration service (proposal)" { tags "MVP,ControlPlane,Security" }
             kb = container "Knowledge Base Registry and Publication" "Versioned KB manifests, approved corpus snapshots, per-agent permitted retrieval scope, publication/revocation lifecycle; no direct unrestricted graph exposure." "Policy-gated knowledge registry (proposal)" { tags "MVP,ControlPlane,Security" }
             packages = container "Knowledge Package Publisher" "Approved prompt/RAG/knowledge bundles for specialist agents." "Publishing service (future)" { tags "Future,ControlPlane" }
         }
@@ -79,6 +80,14 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
         alina.kb -> alina.metadata "Сохраняет KBVersion, policy refs, signatures and status" "SQL"
         alina.retrieval -> alina.kb "Получает только разрешённую версию KB и её scope" "Knowledge scope API"
         alina.packages -> alina.kb "Получает утверждённый knowledge manifest (FUTURE)" "Signed package manifest"
+        alina.agentdesign -> alina.kb "Запрашивает approved KBVersion и допустимую область" "Scoped KB API"
+        alina.agentdesign -> alina.iam "Проверяет полномочия на дизайн и конфигурацию" "Policy API"
+        alina.agentdesign -> alina.quality "Передаёт Prompt/RAG кандидаты и результаты eval на утверждение" "Review API"
+        alina.quality -> alina.agentdesign "Возвращает approved/rejected decision" "Review decision"
+        alina.agentdesign -> alina.metadata "Версионирует PromptTemplate и RAGProfile" "SQL"
+        alina.orchestrator -> alina.agentdesign "Получает утверждённую конфигурацию агента" "Read-only approved config"
+        alina.retrieval -> alina.agentdesign "Получает одобренный retrieval profile" "Read-only retrieval config"
+        alina.packages -> alina.agentdesign "Формирует пакет только из утверждённого prompt/RAG профиля (FULL)" "Versioned artifact"
         alina.orchestrator -> alina.telemetry "Отправляет трассы без секретов" "OTLP"
         alina.api -> alina.telemetry "Отправляет метрики и события" "OTLP"
         alina.profiles -> alina.evidence "Задаёт профиль извлечения (FULL)" "Versioned profile"
@@ -103,7 +112,7 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
         }
         container alina "ALINA-C4-L2-MVP" "Only containers planned for the OTUS MVP; not a claim they are deployed." {
             include analyst reviewer executive admin documents
-            include alina.web alina.api alina.iam alina.ingest alina.evidence alina.retrieval alina.orchestrator alina.quality alina.serving alina.metadata alina.blobs alina.vectors alina.graph alina.telemetry alina.kb
+            include alina.web alina.api alina.iam alina.ingest alina.evidence alina.retrieval alina.orchestrator alina.quality alina.serving alina.metadata alina.blobs alina.vectors alina.graph alina.telemetry alina.kb alina.agentdesign
             autoLayout lr
         }
         styles {
