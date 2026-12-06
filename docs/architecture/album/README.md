@@ -576,3 +576,7 @@ flowchart TD
 - [SA-05–07](SA-05_07_SECURITY_NFR_ACCEPTANCE.md) — ИБ, NFR, приёмка.
 - [SA-08](SA-08_ARCHITECT_HANDOFF.md) — аудит и пакет архитектору.
 BA-GATE и SA-GATE NOT_PASSED; все документы DRAFT, runtime не менялся.
+
+
+## Научное оформление системного анализа — 06.12.2026
+[SA_SOURCE_CITATION_AUDIT.md](SA_SOURCE_CITATION_AUDIT.md): в BRD и пяти документах SA добавлено 118 ссылок по месту, 56 локальных библиографических записей, 0 неразрешённых ссылок. Проверенные локаторы и ограничения доступа указаны в сносках. Следующие ARCH/DEV/QA/QUAL оформлять аналогично. Статусы gates не изменены.
