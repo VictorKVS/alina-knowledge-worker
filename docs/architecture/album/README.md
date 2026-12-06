@@ -567,3 +567,12 @@ flowchart TD
 - [Экономическая квалификация](BA-22.3_ECONOMIC_QUALIFICATION.md) — структурная проверка, измерения открыты.
 - [Итоговая проверка BA-23](BA-23_BUSINESS_ANALYSIS_GATE.md) — 31 модель, открытые условия допуска.
 - [SA-00: доказательная методология системного анализа](SA-00_EVIDENCE_BASED_SYSTEMS_ANALYSIS.md) — черновик, библиотека источников и инженерная трассировка. BA-GATE NOT_PASSED.
+
+
+## Системный анализ — предварительный пакет архитектору (06.12.2026)
+- [BRD](BRD_ALINA_v0.1.md) — 22 группы.
+- [SA-01 SRS](SA-01_SRS.md) — 389 условий, 149 родительских ID.
+- [SA-02–04](SA-02_04_DATA_BEHAVIOR_CONTRACTS.md) — данные, поведение, интерфейсы.
+- [SA-05–07](SA-05_07_SECURITY_NFR_ACCEPTANCE.md) — ИБ, NFR, приёмка.
+- [SA-08](SA-08_ARCHITECT_HANDOFF.md) — аудит и пакет архитектору.
+BA-GATE и SA-GATE NOT_PASSED; все документы DRAFT, runtime не менялся.
