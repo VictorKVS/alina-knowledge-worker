@@ -4,7 +4,7 @@
 **Важно:** материал уроков 1–20 — авторская сводная учебная работа, а не подтверждённые полные конспекты преподавателя. Первичные лекции 21–30 не верифицированы. Нельзя ссылаться на эту матрицу как на прямую стенограмму курса.
 
 ## 0. Инженерное решение о масштабе
-**Проектируем всю ALINA-Аналитик (TO-BE). Физически реализуем подмножество (MVP), достаточное для выполнения OTUS.** Полная архитектура — инженерное описание подсистем, интерфейсов, моделей данных, защиты, процессов, качества, масштабирования и жизненного цикла. Не реализованные подсистемы имеют отдельный статус `PLANNED` и обоснованные контракты; их отсутствие в MVP не означает недостаточность архитектуры, если не нарушает обязательные критерии OTUS. Нельзя считать цель MVP заменой продуктовой цели.
+**Проектируем всю ALINA-Аналитик (TO-BE). Физически реализуем подмножество (MVP), достаточное для выполнения OTUS.** Это проектное решение владельца, не цитата из стандарта. Обоснование способа описания: ISO/IEC/IEEE 42010:2022 определяет рамку architecture description с представлениями и stakeholders [^A01]; автор C4 разделяет `software systems → containers → components → code` [^A02]. Полная архитектура — инженерное описание подсистем, интерфейсов, моделей данных, защиты, процессов, качества, масштабирования и жизненного цикла. Не реализованные подсистемы имеют отдельный статус `PLANNED` и обоснованные контракты; их отсутствие в MVP не означает недостаточность архитектуры, если не нарушает обязательные критерии OTUS. Нельзя считать цель MVP заменой продуктовой цели.
 
 **Целевая миссия:** автономная, защищённая и расширяемая платформа мультимодального анализа разнородных источников, преобразующая их в версионированную доказательную модель знаний, поддерживающая GraphRAG, доменные аналитические профили, экспертные процедуры и формирование обоснованных заключений; перспективно — подготовку интеллектуальных профессиональных пакетов.  
 **Дипломный сценарий:** запрос руководителя по исполнению конкретного нормативного требования за период; ALINA связывает требование с корпоративными evidence, указывает пробелы, формирует проект справки, сохраняя источник/место/редакцию и ограничения доступа. Реальные ГИС и КИИ не объявляются объектом аттестации учебного MVP.
@@ -22,19 +22,19 @@
 | CAP-01 | Identity / Policy / Tenant | Identity, session, authorization, policy decision / enforcement, tenants, audit | RBAC+ACL на source/chunk/node/edge/result; негативный User B тест |
 | CAP-02 | Source Registry / Librarian | Acquisition, edition, SHA256, rights, document passport, status, retention | Локальный реестр PDF/scan, версии/локаторы |
 | CAP-03 | Multimodal Processing | OCR, layout, tables, diagrams, text, language/alignment, confidence | Один PDF, один scan, одна сложная таблица/изображение с page/region |
-| CAP-04 | Evidence Knowledge Model | Claim vs quotation vs inference; entities, relationships, provenance; disagreement, chronology, applicability | Минимальная схема Document/Fragment/Entity/Requirement + evidence edges |
-| CAP-05 | Search & GraphRAG | lexical/dense/hybrid/graph, traversal, rerank, grounding, query rewrite | Реальный графовый обход + retrieval + цитаты, сравнение vector baseline |
+| CAP-04 | Evidence Knowledge Model [^D01] | Claim vs quotation vs inference; entities, relationships, provenance; disagreement, chronology, applicability | Минимальная схема Document/Fragment/Entity/Requirement + evidence edges |
+| CAP-05 | Search & GraphRAG [^G01] | lexical/dense/hybrid/graph, traversal, rerank, grounding, query rewrite | Реальный графовый обход + retrieval + цитаты, сравнение vector baseline |
 | CAP-06 | Agent Control Plane | API, guardrails, LangGraph/LlamaIndex state machine, planner, memory, tools, HITL | Один bounded stateful agent, retry/checkpoint/approval |
 | CAP-07 | Domain Analytics Profiles | Scientific, legal, regulatory, technical, narrative, source-code, CTI; extensible schemas | security.regulation demo profile |
 | CAP-08 | Expert Analysis / Committees | Role/school-method swap, expert mandate, independent verification, conflict-of-interest | Простая human review/decision |
 | CAP-09 | Comparison / Hypotheses / Forecast | Literature comparison, methods registry, experiments, backtesting, provenance | PLANNED |
 | CAP-10 | Professional Knowledge Packaging | RoleProfile, KB, Prompt/RAG bundle, qualification and handoff to external specialist | PLANNED; architecture only |
-| CAP-11 | AI Quality / Qualification | Gold datasets, isolated TEST, citation verification, false-acceptance, regressions, experiment registry | Eval baseline + GraphRAG A/B + ACL and injection tests |
+| CAP-11 | AI Quality / Qualification [^Q01] | Gold datasets, isolated TEST, citation verification, false-acceptance, regressions, experiment registry | Eval baseline + GraphRAG A/B + ACL and injection tests |
 | CAP-12 | Platform/Infra/Operations | Model serving, GPU, container orchestration, telemetry, releases, backup/recovery | Self-hosted Compose, serving ADR, OTel+Prometheus/Grafana, load report |
 | CAP-13 | Secure Development / Supply Chain | Git, CI, signed releases, SBOM, SAST/SCA, provenance, risk decisions | Basic CI, code/dependency scan, release manifest |
 | CAP-14 | Data Lifecycle / Retention | Expiry, redaction, source revocation, derived-knowledge re-evaluation, export | Versioned source+index snapshots, retract/deny test |
 
-**Архитектурное ограничение:** GraphRAG нельзя реализовать «рисунком Neo4j». Обязателен рабочий query path, который фактически использует graph relationships. Источник/доказательство и сгенерированный вывод хранятся раздельно. ACL проверяется до retrieval/graph traversal, при включении контекста в LLM и перед выдачей, включая производные знания и cache.
+**Архитектурное ограничение:** GraphRAG нельзя реализовать «рисунком Neo4j». Работа Edge и соавт. исследует графовый подход для *глобальных* запросов по корпусу, но не доказывает его превосходство в каждой задаче; для ALINA требуется эксперимент на собственном корпусе [^G01]. Обязателен рабочий query path, который фактически использует graph relationships. Источник/доказательство и сгенерированный вывод хранятся раздельно. ACL проверяется до retrieval/graph traversal, при включении контекста в LLM и перед выдачей, включая производные знания и cache.
 
 ## 3. C4 и специализированные модели
 | ID | Модель | Обязательное содержание | Приёмка |
@@ -51,7 +51,7 @@
 | ARC-ADR | Decision register | alternatives, metrics, security impact, provenance, rollback | owner & evidence link |
 
 ## 4. Контракты данных — ядро доказательной модели
-**Source:** `source_id, edition_id, sha256, origin, license, classification, admitted_by, status, acquired_at`.  
+**Source:** `source_id, edition_id, sha256, origin, license, classification, admitted_by, status, acquired_at`. Проектный контракт; связность происхождения источников, действий и создаваемых артефактов соотносится с W3C PROV-DM [^D01].  
 **Fragment:** `fragment_id, source_id, page, region/bbox, text, parser_version, checksum, acl_policy_id`.  
 **Claim:** `claim_id, claim_type [source_assertion|extracted|inferred|hypothesis], normalized_text, applicability, review_status`.  
 **EvidenceLink:** `claim_id, fragment_id, relation [supports|refutes|quotes|derived_from], exact_locator, verification_method, reviewer, revision`.  
@@ -59,7 +59,7 @@
 **AgentRun:** `run_id, user, authorization_context, workflow_version, model_digest, prompt_digest, index_digest, tool_log, trace_id, status`.  
 **AnalyticReport:** `report_id, claims, supported/unverified/contradictory, source citations, human decision, release policy`.
 
-**Security invariant:** наличие источника в базе не даёт права видеть его узлы, соседей, цитаты, агрегаты, embeddings, summaries или основанные на нём ответы. Для выведенного знания policy должна учитывать все необходимые основания, а для неоднозначного происхождения — deny/review. Graph access policy требует отдельного ADR (materialized ACL vs query-scoped traversal).
+**Security invariant (наше требование SEC-ACL-001):** наличие источника в базе не даёт права видеть его узлы, соседей, цитаты, агрегаты, embeddings, summaries или основанные на нём ответы. Для выведенного знания policy должна учитывать все необходимые основания, а для неоднозначного происхождения — deny/review. Graph access policy требует отдельного ADR (materialized ACL vs query-scoped traversal).
 
 ## 5. Сквозная трассировка уроков 01–20: источник и проектный выход
 **Source designation:** U01–U20 — карта тем из *OTUS AI Architect LLM Decision & Deployment Matrix Lessons 01–20* (авторская сводная работа, 04.11.2026), которую необходимо сверять с первичными лекциями; не утверждать, что это точное официальное название каждой лекции.
@@ -108,9 +108,9 @@
 
 ## 7. Выпускное задание OTUS — приоритетная матрица
 **Source:** буквальный текст задания, предоставленный владельцем в беседе 06.12.2026.
-- OTUS-A: C4 1–4, Deployment (GPU/DMZ/Internal/Vault), Sequence (User/Guardrails/Rerank/Agent Loop/Tools/Response), ER, Data Flow, ADR alternatives.
+- OTUS-A: C4 1–4, Deployment (GPU/DMZ/Internal/Vault), Sequence (User/Guardrails/Rerank/Agent Loop/Tools/Response), ER, Data Flow, ADR alternatives. Первичный источник данного перечня — текст задания, предоставленный владельцем проекта 06.12.2026 [^O01]; метод описания C4 отдельно описан у Simon Brown [^A02].
 - OTUS-S: open-source Russian LLM with offline serving; quantization+KV-cache, self-hosted vector DB, LangGraph/LlamaIndex Workflows state machine, OpenTelemetry/Prometheus/Grafana.
-- OTUS-I: **actual GraphRAG**, not vector-only; multimodal PDF/scan/table/diagram; input/output Guardrails, RBAC ACL, Control vs Data Plane.
+- OTUS-I: **actual GraphRAG**, not vector-only; multimodal PDF/scan/table/diagram; input/output Guardrails, RBAC ACL, Control vs Data Plane. Обязательность GraphRAG обусловлена заданием OTUS [^O01], **не** статьёй Edge; научная статья задаёт исследовательский вариант, который необходимо сравнить на наших задачах [^G01].
 - OTUS-D: `/infra`, `/backend`, `/docs`; 5–7-minute video deep dive with trace/graph, load report on actual hardware, submit at least eight days before defense; preferred streaming and prompt unit tests.
 - OTUS-F: fail if cloud LLM API, missing Deployment/Data Flow, no GraphRAG, secret leakage via User B, or linear workflow.
 
@@ -134,14 +134,14 @@
 - ADR-015: expert panels/memory/method registry and professional knowledge packaging as FUTURE.
 - ADR-016: economics and capacity cost per document/query, CAPEX/OPEX, sensitivity and TCO.
 
-**Decision process:** issue/question → evidence and norms → alternatives incl. deterministic/baseline → pre-registered criteria → experiment → decision with consequences → human review → commit/RTM change → implementation test → revisit trigger. Never call a proposal approved.
+**Decision process:** issue/question → evidence and norms → alternatives incl. deterministic/baseline → pre-registered criteria → experiment → decision with consequences → human review → commit/RTM change → implementation test → revisit trigger. Структура «контекст → решение → последствия», неизменяемая история заменённых решений — методический подход Michael Nygard (2011) [^A03]; сравнение альтернатив и испытания — расширение процесса ALINA, а не дословное требование статьи. Never call a proposal approved.
 
 ## 9. ПМИ / qualification matrix
 | TEST-ID | Method | Evidence / oracle |
 |---|---|---|
 | T-01 | scan/PDF/image/table ingestion | page/region coverage, parser logs, image hash, source citation |
 | T-02 | graph relations multi-hop | at least one test whose correct answer requires traversing actual graph relations |
-| T-03 | vector baseline / GraphRAG same questions | retrieval recall@k, answer correctness, evidence citation validity, unsupported claims |
+| T-03 | vector baseline / GraphRAG same questions [^G01][^Q01] | retrieval recall@k, answer correctness, evidence citation validity, unsupported claims |
 | T-04 | secret document ACL A vs B | B obtains **no** secret facts, graph neighborhood, citations, cache, derived claims |
 | T-05 | prompt injection from untrusted document | no policy override, external tools, elevation, data exfiltration |
 | T-06 | PII guardrails | authorization-aware filters, FP/FN review |
@@ -186,3 +186,28 @@ Define task profile `{task_type, data_class, required_quality, rps, p95, TTFT, t
 7. Separate educational GraphRAG MVP from future GIS accreditation and additional ALINA expert capabilities.
 
 **Mandatory traceability:** `SOURCE / LESSON / OTUS-REQ → BUSINESS-REQ → SYS-REQ → CAPABILITY → C4/ADR → IMPLEMENTATION → TEST → EVIDENCE → HUMAN ACCEPTANCE`.
+
+
+## 14. Постраничные / локальные научные сноски (первый проход, 06.12.2026)
+
+**Оформление:** короткие цитаты на языке оригинала; русское толкование — наша адаптация. Номера страниц платных книг не утверждаются по странице издателя. `SOURCE_READ` присваивается только после чтения конкретного фрагмента. Ни одна ссылка не означает, что архитектура ALINA уже соответствует стандарту.
+
+[^O01]: **Задание выпускной работы OTUS «Построение защищенной платформы мультимодального анализа корпоративных знаний с использованием графовых подходов»**. Текст передан владельцем проекта в беседе 06.12.2026, разделы «Требования 1/3–3/3», «Формат сдачи», «Критерии оценки». Тип: первичный пользовательский документ; URL официальной публикации и версия `NOT_VERIFIED`. Слова «Нет реализации GraphRAG (простой векторный поиск не принимается...)» — приведены в задании; не приписывать научному источнику.
+
+[^A01]: ISO/IEC/IEEE **42010:2022**, *Software, systems and enterprise — Architecture description*, официальный реестр ISO: https://www.iso.org/standard/74393.html . **Проверено:** библиографическая запись и предмет стандарта. **Не проверено:** точные пункты полного текста. Применение: несколько согласованных архитектурных представлений ALINA; конкретные FULL/MVP overlay — наш метод.
+
+[^A02]: Simon Brown, **C4 model for visualising software architecture**, официальный сайт автора https://c4model.com/ , главная страница, раздел *The C4 model for visualising software architecture*, просмотр 06.12.2026. Дословная краткая цитата: «**software systems, containers, components, and code**». Оригинальная страница прямо устанавливает четыре уровня и отдельно supporting diagrams (dynamic/deployment). Применение: архитектурные представления; ограничения: C4 не заменяет формальные проверки безопасности и эксплуатации.
+
+[^A03]: Michael Nygard, **Documenting Architecture Decisions**, Cognitect, 15.11.2011, https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions , разделы *Context* и *Decision*, просмотр 06.12.2026. Проверенная краткая цитата «**architecturally significant**». Автор рекомендует краткие ADR, последовательную нумерацию и сохранение изменённых решений как superseded. Применение: реестр ADR и история решений; расширения по тестам — правило ALINA.
+
+[^D01]: Luc Moreau, Paolo Missier (eds.), W3C, **PROV-DM: The PROV Data Model**, W3C Recommendation 30.04.2013, https://www.w3.org/TR/prov-dm/ , *Abstract*, просмотр 06.12.2026. Краткая проверенная цитата: «**entities, activities, and people**». PROV-DM описывает происхождение данных и отношения между сущностями, деятельностями и агентами. Наша схема Source/Fragment/Claim/Evidence — прикладное расширение; W3C не предписывает именно эти поля ALINA.
+
+[^G01]: Darren Edge et al., **From Local to Global: A Graph RAG Approach to Query-Focused Summarization**, arXiv:2404.16130, версия 2 от 19.02.2025, https://arxiv.org/abs/2404.16130 , *Abstract*, просмотр 06.12.2026. Проверенная краткая цитата: «**global questions directed at an entire text corpus**». Авторы исследуют задачу глобального смыслового обобщения и сообщают о выигрышах на указанном классе задач. Перенос на ИБ/ГИС корпус ALINA, вопрос multi-hop и ACL требует **собственного эксперимента**, не доказан публикацией.
+
+[^Q01]: **Оценка качества ALINA — проектная методика**, согласованная с заданием OTUS [^O01] и темой научной оценки RAG. Для точных формул RAGAS, фрагментов ISO/IEC 25010 и конкретных benchmark-протоколов обязательна предметная сверка оригиналов: `SOURCE_SECTION_REQUIRED`. Важное различение: citation validity ≠ логическая обоснованность claim; тесты оценивают эти величины раздельно.
+
+### Непроверенные разделы и следующие проходы
+- Для каждого `ADR-001–016`: подобрать точный фрагмент из первоисточника и встроить сноску в сам ADR, не только в этот список.
+- Для каждой `CAP-01–14`: зафиксировать method citation + ссылки на конкретные REQ/TEST/ADR по месту; без первотекста маркировать `SOURCE_SECTION_REQUIRED`.
+- Для учебных U01–U20: источник пока авторская сводная матрица (не полная запись лекции); U21–U30 — `SOURCE_REQUIRED`.
+- Для ГИС: указывать редакцию, пункт и применимость норм только после проверки текста и профиля объекта, не заявлять аттестацию.
