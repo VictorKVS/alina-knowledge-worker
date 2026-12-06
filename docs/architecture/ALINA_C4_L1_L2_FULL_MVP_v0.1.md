@@ -117,3 +117,19 @@
 - Баланс открывающих и закрывающих фигурных скобок — 0; маршрут retrieval → iam (policy) явно присутствует.
 - Проверка выполнена на извлечённом исходном DSL; **не является** разбором официального языка Structurizr, проверкой изображений или runtime-тестом.
 - Добавлен воспроизводимый статический тест [tests/architecture/test_c4_static.py](../../tests/architecture/test_c4_static.py). Его выполнение в GitHub CI пока **NOT_RUN**. Следующий gate — официальный DSL CLI validate + export с сохранёнными evidence и версиями toolchain.
+
+
+## 9. Исправление KB lifecycle и границ безопасности (06.12.2026)
+
+**Обязательный смысловой результат ALINA — не только сгенерированный ответ, но и отдельная, контролируемая база знаний для собственных и профессиональных агентов.** Добавлен самостоятельный логический C4 контейнер `kb` — *Knowledge Base Registry and Publication* (проектная часть MVP): кандидат KB → независимый review → immutable KBVersion → разрешённый scoped retrieval → отзыв. Фабрика расширенных Knowledge Packages (`packages`) остаётся FULL/FUTURE. Это разграничивает **извлечение**, **проверку**, **публикацию** и **потребление**. Полная схема и threat boundaries: [ALINA-KB-SEC-001](ALINA_KNOWLEDGE_BASE_SECURITY_ARCHITECTURE_v0.1.md).
+
+Обязательные связи C4 (продуктовые решения, не подтверждённый runtime): `evidence → kb` (candidate), `quality → kb` (approve/revoke), `kb → iam` (policy), `kb → metadata` (versions), `retrieval → kb` (scoped KBVersion), `packages → kb` (FULL package manifest). **GraphRAG не должен выдавать необработанные или неразрешённые KB фрагменты.** C4 показывает зоны ответственности, но не является доказательством ACL: запретные сценарии тестируются отдельно.
+
+| Изменение | FULL | MVP OTUS | Проверка |
+|---|---|---|---|
+| Контейнер `kb` | Управление доменными наборами и версиями | Одна управляемая KB для security.regulation | KB-QUAL-01/02 |
+| Scoped KB access | Per tenant/agent/edition/purpose | User A/B denied + scoped agent query | KB-SEC-02/04/05 |
+| Review/publication | Стандартный approval/rollback/revocation | Ручное утверждение и отзыв | KB-SEC-03/06 |
+| Knowledge packages | Пакет профиля/методов/знаний для агентов | FUTURE, не требование MVP | KB-SEC-07 (план) |
+
+Количество контейнеров в первоначальном разделе «18» относится к предыдущему commit; после введения `kb` **19 логических контейнеров в FULL и 15 в предложенном MVP**. Исходный `alina.dsl` является источником истины о текущем составе. Не смешивать значения старого замера с новым.
