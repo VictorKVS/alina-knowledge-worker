@@ -10,9 +10,9 @@
 <path class="line" d="M930 368 H994 V497 H1030"/><text x="936" y="349" class="small">Знания / граф</text>
 <path class="line" d="M1170 565 V605 H865 V650"/><text x="1022" y="595" class="small">Черновик ответа и evidence</text>
 <path class="line" d="M1010 710 H1415"/><text x="1060" y="691" class="small">O1/O2: знания, справка, протокол</text>
-<path class="line" d="M410 109 V180"/><path class="line" d="M790 109 V300"/><path class="line" d="M1170 109 V430"/><path class="line" d="M865 109 V650"/>
+<path class="line" d="M410 109 V180"/><path class="line" d="M790 109 V300"/><path class="line" d="M1170 109 V430"/><path class="line" d="M1370 109 V620 H865 V650"/>
 <text x="45" y="104" class="small">C1/C2: требования, policy, ACL, ограничения, качество (разветвление)</text>
-<path class="line" d="M410 875 V315"/><path class="line" d="M790 875 V435"/><path class="line" d="M1170 875 V565"/><path class="line" d="M865 875 V775"/>
+<path class="line" d="M410 875 V315"/><path class="line" d="M630 875 V460 H790 V435"/><path class="line" d="M1170 875 V565"/><path class="line" d="M865 875 V775"/>
 <text x="45" y="902" class="small">M1/M2: защищённая локальная платформа, модели, инструменты, эксперты (внутреннее разветвление)</text>
 <text x="1415" y="902" text-anchor="end" class="tiny">A0 · v0.1 · 2026-12-06</text>
 </svg>
