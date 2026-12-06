@@ -1,0 +1,43 @@
+# ALINA-ADD-INDEX-001 — Реестр архитектурных схем, контрактов и испытаний
+
+Дата 2026-12-06 · v0.1 · DRAFT. Проектируем всю ALINA-Аналитик FULL, реализуем MVP OTUS как часть полной архитектуры. Наличие файла не подтверждает проверку нотации, реализацию или квалификацию.
+
+## Комплект выдачи
+
+| ID | Артефакт | Нотация / формат | FULL / MVP | Статус |
+|---|---|---|---|---|
+| ADD-01 | Системный контекст | C4 L1 | FULL + MVP overlay | TODO |
+| ADD-02 | Контейнерная архитектура, Control/Data Plane | C4 L2 | FULL + MVP | TODO |
+| ADD-03 | Функциональная декомпозиция A-0, A0, A1–A8 | IDEF0 ICOM, обзорная Mermaid-карта | FULL | DRAFT, ALINA_FUNCTIONAL_DECOMPOSITION_v0.1.md |
+| ADD-04 | Бизнес-процессы | BPMN 2.0 XML | FULL | PR #8 DRAFT, NOT_QUALIFIED |
+| ADD-05 | Таблицы решений | DMN/FEEL | FULL | PR #8 DRAFT, NOT_QUALIFIED |
+| ADD-06 | Архитектура компонентов | C4 L3, UML Component | FULL/MVP | TODO |
+| ADD-07 | Интерфейсы реализации | C4 L4, UML Class, OpenAPI/JSON Schema | MVP detailed | TODO |
+| ADD-08 | Диаграммы взаимодействия, success/deny/error | UML Sequence | FULL/MVP | TODO |
+| ADD-09 | Потоки данных, внешние и внутренние границы доверия | DFD L0/L1 | FULL/MVP | TODO |
+| ADD-10 | Доказательная модель, граф, права, история | ER + Graph Schema | FULL/MVP | TODO |
+| ADD-11 | Состояния агента, retry, checkpoint | UML State Machine/Activity | MVP | TODO |
+| ADD-12 | Развёртывание, GPU, DMZ/Internal, секреты | Deployment | FULL/MVP | TODO |
+| ADD-13 | Межблочные взаимодействия и ошибки | OpenAPI, JSON Schema, Event Schema | FULL/MVP | TODO |
+| ADD-14 | Безопасность и нормативные требования | DFD/STRIDE, ACL, GIS applicability | FULL/MVP | TODO |
+| ADD-15 | Архитектурные решения | ADR + сравнение альтернатив | FULL/MVP | REGISTER PROPOSED |
+| ADD-16 | Паспорт каждого блока, I/O и приёмка | паспорт + контракт + TEST | FULL/MVP | TEMPLATE DRAFT |
+| ADD-17 | Программа и методика испытаний | ПМИ / test fixtures / evidence | MVP | TODO |
+| ADD-18 | Нагрузка и экономические расчёты | Benchmark protocol / TCO | FULL/MVP | TODO |
+| ADD-19 | Матрица прослеживаемости и audit | RTM + citation/evidence register | FULL/MVP | TODO |
+
+## Обязательные свойства каждого блока
+
+Для любого блока обязаны быть определены: (1) функция, владелец и ID; (2) I — вход, C — управляющие правила, O — выход, M — исполнительные механизмы; (3) producer/consumer; (4) формат и версия контракта данных; (5) порядок алгоритма с научными сносками непосредственно по месту; (6) состояния, ошибки, повторения и запреты; (7) контроль доступа, provenance, аудит; (8) тест и ожидаемый oracle; (9) дата/версия и статус review.
+
+## Порядок выпуска
+
+AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, детальные блоки C4 L3/L4, ER/DFD/Graph Schema, UML Sequence/State, Deployment, OpenAPI, угрозы/ГИС, ADR, ПМИ/нагрузка, полный RTM и архитектурная экспертиза. Предыдущие схемы PR #8 используются как исходные DRAFT, а не как автоматически согласованные.
+
+## Правила научных сносок
+
+[Реестр литературы](ALINA_ARCHITECTURE_SOURCES_REGISTER_v0.1.md), [Регламент цитирования](ALINA_CITATION_POLICY_v0.1.md). Ссылка должна стоять рядом с конкретным решением, алгоритмом, формулой или мерой. Проверенная короткая цитата — только из прочитанного первоисточника с точным локатором. Для C4 применяем метод [Simon Brown](https://c4model.com/); BPMN/DMN проверяем по официальным версиям [OMG BPMN](https://www.omg.org/spec/BPMN/2.0.2/) и [OMG DMN](https://www.omg.org/spec/DMN/1.5/). Mermaid-flowchart НЕ считается формальной IDEF0, BPMN или UML моделью.
+
+## Критерий готовности
+
+Каждый важный блок прослеживается по цепочке: OTUS/Product-REQ → бизнес-процесс → функциональный узел → компонент C4 → схема данных/API → ADR и методы → TEST → EVIDENCE → решение человека. Все не созданные или непроверенные файлы остаются TODO/NOT_QUALIFIED.
