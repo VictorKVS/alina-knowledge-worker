@@ -457,3 +457,9 @@
 [^SA-E]: Edge D. et al. From Local to Global: A Graph RAG Approach to Query-Focused Summarization. 2024, [arXiv:2404.16130, Abstract](https://arxiv.org/abs/2404.16130). Проверена аннотация; преимущество для класса глобальных запросов, не для всех задач.
 
 [^SA-D]: Khattab O. et al. DSPy: Compiling Declarative Language Model Calls into Self-Improving Pipelines. 2023, [arXiv:2310.03714, Abstract](https://arxiv.org/abs/2310.03714). Декларативные модули, не доказательство качества ALINA.
+
+
+## SA-AI — специализированные требования интеллектуальных компонентов (06.12.2026)
+- [Спецификация SA-AI-01–10](SA-AI_INTELLIGENT_REQUIREMENTS.md): 40 уникальных кандидатов и 40 оракулов, родительские SYS-G/BR-21, научные сноски по месту.
+- [Протокол оценивания](SA-AI_EVALUATION_PROTOCOL.md): 20 метрик, 10 сравнительных экспериментов; все NOT_RUN.
+Структурный readback: 40 ID, 18 различных родительских групп, 0 неразрешённых родительских ссылок, 131 вхождений сносок, 0 неразрешённых. Не проверены семантическая атомарность, утверждение порогов и натурное качество. BA-GATE и SA-GATE остаются открыты.
