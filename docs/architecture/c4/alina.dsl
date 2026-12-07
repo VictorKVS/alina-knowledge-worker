@@ -13,8 +13,12 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
         experts = softwareSystem "Внешние профессиональные агенты" "Будущие потребители проверенных пакетов знаний." "Future"
 
         alina = softwareSystem "ALINA-Аналитик" "On-premises платформа доказательного мультимодального анализа корпоративных знаний; FULL architecture with MVP slice." {
-            web = container "Web UI" "Ввод запросов, просмотр источников и отчётов, human review." "Web application" { tags "MVP,ControlPlane" }
-            api = container "API Gateway" "Авторизация, API, rate limits, tenancy context, response shaping." "FastAPI / reverse proxy (proposal)" { tags "MVP,ControlPlane" }
+            web = container "Web UI" "Ввод запросов, просмотр источников и отчётов, human review." "Web application" {
+                tags "MVP,ControlPlane"
+            }
+            api = container "API Gateway" "Авторизация, API, rate limits, tenancy context, response shaping." "FastAPI / reverse proxy (proposal)" {
+                tags "MVP,ControlPlane"
+            }
             iam = container "Identity and Policy Service" "PEP/PDP, RBAC/ABAC, deny by default; permissions on evidence-derived data." "Policy service (proposal)" {
                 tags "MVP,ControlPlane,Security"
                 auth_context = component "Identity Context Resolver" "Verifies principal, tenant and purpose; rejects unknown principal." "Python module"
@@ -23,7 +27,9 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
                 revocation = component "Revocation Guard" "Checks source/KB and principal revocation epoch at read." "Python module"
                 policy_audit = component "Security Audit Adapter" "Emits redacted policy decisions." "OpenTelemetry adapter"
             }
-            ingest = container "Ingestion and Document Processing" "Source registry, hashing, parsing/OCR, page/region locators." "Python / OCR pipeline (proposal)" { tags "MVP,DataPlane" }
+            ingest = container "Ingestion and Document Processing" "Source registry, hashing, parsing/OCR, page/region locators." "Python / OCR pipeline (proposal)" {
+                tags "MVP,DataPlane"
+            }
             evidence = container "Evidence and Graph Builder" "Extracts candidates, entities, relations, provenance, revisions and contradictions." "Python worker (proposal)" {
                 tags "MVP,DataPlane"
                 claim_extractor = component "Claim Candidate Extractor" "Extract claims with source locators; no automatic verified status." "Python / local model"
@@ -39,7 +45,9 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
                 evidence_filter = component "Evidence and Graph ACL Filter" "Filters every node, edge, citation and derived result." "Python module"
                 context_pack = component "Evidence Context Composer" "Returns source-located and budgeted EvidenceContext; abstains if unsupported." "Python module"
             }
-            orchestrator = container "Stateful Agent Orchestrator" "Planner, tools, state and checkpoint, bounded research workflow." "LangGraph or alternative (ADR pending)" { tags "MVP,ControlPlane" }
+            orchestrator = container "Stateful Agent Orchestrator" "Planner, tools, state and checkpoint, bounded research workflow." "LangGraph or alternative (ADR pending)" {
+                tags "MVP,ControlPlane"
+            }
             quality = container "Review and Evaluation Service" "Citation checks, human approval, release receipts and test scoring." "Python service (proposal)" {
                 tags "MVP,ControlPlane,Security"
                 citation_checker = component "Citation Verifier" "Checks source locators, claims and evidence conflicts." "Python validator"
@@ -47,15 +55,33 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
                 reviewer_gate = component "Human Review Gate" "Requires authorised reviewer decision and release scope." "Workflow module"
                 release_receipt = component "Release Evidence Recorder" "Versioned status, decision, trace, evidence, signer." "Python module"
             }
-            serving = container "Local LLM Serving" "Offline generation and inference; model selection depends on GPU benchmark." "Ollama/llama.cpp/vLLM candidate" { tags "MVP,DataPlane" }
-            metadata = container "Metadata / Workflow Store" "Document editions, ACL references, agent state and audit metadata." "PostgreSQL (proposed)" { tags "MVP,DataPlane,Database" }
-            blobs = container "Source Object Store" "Versioned source binaries and extracted artifacts with retention controls." "Local encrypted volume / object store (proposal)" { tags "MVP,DataPlane,Database" }
-            vectors = container "Vector Store" "Embeddings and chunk references subject to authorization." "Qdrant (candidate)" { tags "MVP,DataPlane,Database" }
-            graph = container "Knowledge Graph Store" "Typed nodes/edges, source provenance, policy references and revisions." "Graph DB (ADR pending)" { tags "MVP,DataPlane,Database" }
-            telemetry = container "Observability and Audit" "Traces/metrics/audit events with log redaction and release evidence." "OpenTelemetry / Prometheus / Grafana (proposal)" { tags "MVP,ControlPlane" }
-            profiles = container "Method and Profile Registry" "Versioned professional profiles, algorithms and methodology approval." "Python / SQL (future)" { tags "Future,ControlPlane" }
-            commissions = container "Expert Commission Service" "Configurable expert panels, independent review and conflict management." "Workflow service (future)" { tags "Future,ControlPlane" }
-            experiments = container "Research and Backtesting Lab" "Hypotheses, simulations, predictions, measurements and comparisons." "Research service (future)" { tags "Future,DataPlane" }
+            serving = container "Local LLM Serving" "Offline generation and inference; model selection depends on GPU benchmark." "Ollama/llama.cpp/vLLM candidate" {
+                tags "MVP,DataPlane"
+            }
+            metadata = container "Metadata / Workflow Store" "Document editions, ACL references, agent state and audit metadata." "PostgreSQL (proposed)" {
+                tags "MVP,DataPlane,Database"
+            }
+            blobs = container "Source Object Store" "Versioned source binaries and extracted artifacts with retention controls." "Local encrypted volume / object store (proposal)" {
+                tags "MVP,DataPlane,Database"
+            }
+            vectors = container "Vector Store" "Embeddings and chunk references subject to authorization." "Qdrant (candidate)" {
+                tags "MVP,DataPlane,Database"
+            }
+            graph = container "Knowledge Graph Store" "Typed nodes/edges, source provenance, policy references and revisions." "Graph DB (ADR pending)" {
+                tags "MVP,DataPlane,Database"
+            }
+            telemetry = container "Observability and Audit" "Traces/metrics/audit events with log redaction and release evidence." "OpenTelemetry / Prometheus / Grafana (proposal)" {
+                tags "MVP,ControlPlane"
+            }
+            profiles = container "Method and Profile Registry" "Versioned professional profiles, algorithms and methodology approval." "Python / SQL (future)" {
+                tags "Future,ControlPlane"
+            }
+            commissions = container "Expert Commission Service" "Configurable expert panels, independent review and conflict management." "Workflow service (future)" {
+                tags "Future,ControlPlane"
+            }
+            experiments = container "Research and Backtesting Lab" "Hypotheses, simulations, predictions, measurements and comparisons." "Research service (future)" {
+                tags "Future,DataPlane"
+            }
             agentdesign = container "Agent Prompt and RAG Design" "Builds versioned task-specific prompt templates, retrieval profiles, evaluation protocols and agent configuration candidates from approved evidence; no direct uncontrolled deployment." "Python evaluation/configuration service (proposal)" {
                 tags "MVP,ControlPlane,Security"
                 requirement_compiler = component "Agent Requirement Compiler" "Turns approved agent goal and scope into typed constraints." "Python module"
@@ -72,7 +98,9 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
                 agent_binding = component "Agent KB Binding" "Scoped service principal to approved KBVersion." "Python module"
                 kb_revoke = component "KB Revocation Coordinator" "Bumps revocation epoch and denies read before reindex." "Python module"
             }
-            packages = container "Knowledge Package Publisher" "Approved prompt/RAG/knowledge bundles for specialist agents." "Publishing service (future)" { tags "Future,ControlPlane" }
+            packages = container "Knowledge Package Publisher" "Approved prompt/RAG/knowledge bundles for specialist agents." "Publishing service (future)" {
+                tags "Future,ControlPlane"
+            }
         }
 
         analyst -> alina "Запрашивает анализ и сверяет доказательства" "HTTPS"
