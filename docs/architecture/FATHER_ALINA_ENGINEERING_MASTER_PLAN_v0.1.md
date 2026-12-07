@@ -123,3 +123,14 @@ flowchart TB
 Все паспорта содержат фактическую цепочку предпроектных обоснований и **проектную** историю; ссылки и краткие ограничения источников, альтернативы, спецификацию I/O, CALC-ID, рост по DEP, финансовые статьи и позитивные/негативные сценарии. Система ещё не реализована, измерения не проводились.
 
 Документальный структурный gate: [test_father_design_dossiers.py](../../tests/architecture/test_father_design_dossiers.py) — проверка наличия основных разделов, вариантов, тестов и статуса; **не равна** проверке истинности выводов и **не запускалась в CI**. Открыт ретроспективный [аудит](FATHER_DOCUMENT_HISTORY_AUDIT_v0.1.md).
+
+
+## 10. Архитектурный комплект для PRE-REVIEW (07.12.2026)
+
+- [Одна C4 модель](c4/alina.dsl) теперь включает 6 C4 L3 views и 28 отдельных компонентов сверх ранее созданных L1/L2; они концептуальные и подлежат официальной DSL validation/export.
+- [UML Sequence / Security DFD / ER / Deployment](FATHER_ALINA_L3_SEQUENCE_DFD_ER_DEPLOYMENT_v0.1.md): публикация KB, agent scoped retrieval, отзыв до reindex и режимы размещения.
+- [Контракты JSON Schema 2020-12](contracts/alina-core-draft.schema.json): 14 дефиниций; [OpenAPI 3.1](contracts/alina-architecture.openapi.yaml): 7 предлагаемых endpoints, ссылки на единый schema-source; [контрактные тесты](../../tests/architecture/test_father_arch_contracts.py) как код, CI NOT_RUN.
+- [Восемь ADR](FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md): границы, безопасное распространение знаний, разбиение, выбор RAG, версия KB, экономика и нормативные профили — всё PROPOSED.
+- [Architecture Review & Handoff](FATHER_ALINA_ARCHITECTURE_REVIEW_HANDOFF_v0.1.md): матрица требование→компонент→контракт→тест, десять критических замечаний, критерии G-A…G-F для утверждения.
+
+**Статус:** PRE-REVIEW PACKAGE PREPARED; не полноценный APPROVED/QUALIFIED. До формального закрытия блока архитектора требуются исходные материалы, точные нормативные пункты, official C4 validate/render, схемные+runtime tests, независимое архитектурное согласование и измеренный sizing/экономика.
