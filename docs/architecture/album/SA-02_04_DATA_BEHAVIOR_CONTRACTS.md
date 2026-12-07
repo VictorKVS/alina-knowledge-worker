@@ -181,3 +181,24 @@ sequenceDiagram
 [^SA-F]: Fowler M. UML Distilled. 3rd ed., Addison-Wesley, 2003. [Страница автора](https://martinfowler.com/books/uml.html), [раздел о диаграммах последовательности у издателя](https://www.informit.com/articles/article.aspx?p=169507). Проверены описание и доступный раздел; номера страниц не установлены; Mermaid не формальная UML.
 
 [^SA-N]: NASA Systems Engineering Handbook. SP-2016-6105 Rev. 2, 2016, [§2.4](https://science.nasa.gov/wp-content/uploads/2023/04/nasa_systems_engineering_handbook_0.pdf#page=21), [Appendix C, Requirement Verification Matrix](https://www.nasa.gov/reference/system-engineering-handbook-appendix/). Различие V&V; трассировка проверки.
+
+
+## SA-KB-02 — Логическая модель KBVersion, AgentBinding, Prompt/RAG и интерфейсы (07.12.2026)
+
+**Существующие D52–D59 остаются неизменными.** Добавляем проектные логические типы, не утверждая физическую DDL:
+
+| Тип | Обязательные поля | Отношения / ограничения |
+|---|---|---|
+| KB | kb_id, tenant, owner, purpose | 1:N KBVersion |
+| KBVersion | kb_id, version, manifest_hash, corpus_revision, graph_revision, index_revision, status, policy_ref, reviewed_by, revoked_at | Только approved manifest доступен через scoped retrieval |
+| KBSourceMember | kb_version, source_id, edition, fragment_refs, rights_snapshot | версии источников не сливаются |
+| ClaimEvidenceLink | claim_id, source_fragment_id, locator, verification_status, acl_lineage | claim без источника не получает VERIFIED |
+| AgentBinding | agent_id, principal_id, tenant, kb_version, authorized_scope, purpose, valid_until | principal+scope+version checked at query |
+| AgentDesignManifest | agent_id, kb_version, D52 PromptVersion, D54 RetrievalManifest, model_revision, D59 AccessPolicy, D57 EvidencePassport | все версии и хеши совместимы |
+| RevocationRecord | kb_version/source_id, actor, reason, revoked_at, affected_artifacts | revoke prevents read before reindex |
+
+**Логические интерфейсы (предложения, не реализованные API):** create candidate → review → publish → bind Agent → query scoped KB → revoke. В каждом вызове: trace_id, principal, policy revision, schema_version, precondition and standardized denial. Auth от пользователя/агента проверяется отдельно от документа/промпта.
+
+**Поведение:** CANDIDATE → REVIEW_REQUIRED → APPROVED → PUBLISHED → DEPRECATED/REVOKED. Запрещены автоматические CANDIDATE→PUBLISHED и REVOKED→PUBLISHED. Новая версия публикуется отдельным manifest и evidence; частично доступный граф не раскрывает закрытые смежные узлы. Метрики и exact error codes согласовываются при OpenAPI.
+
+**Ссылки на основания:** W3C PROV-DM, [§2–5](https://www.w3.org/TR/prov-dm/) — метод отслеживания сущностей/действий/агентов; актуальные поля и кардинальности — ALINA design proposal. [RTM и полный пакет](ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md).
