@@ -53,3 +53,19 @@ G1 BA-23: XSD/FEEL, независимый walkthrough; G2 экономика с
 - [Спецификация SA-AI-01–10](SA-AI_INTELLIGENT_REQUIREMENTS.md): 40 уникальных кандидатов и 40 оракулов, родительские SYS-G/BR-21, научные сноски по месту.
 - [Протокол оценивания](SA-AI_EVALUATION_PROTOCOL.md): 20 метрик, 10 сравнительных экспериментов; все NOT_RUN.
 Структурный readback: 40 ID, 18 различных родительских групп, 0 неразрешённых родительских ссылок, 131 вхождений сносок, 0 неразрешённых. Не проверены семантическая атомарность, утверждение порогов и натурное качество. BA-GATE и SA-GATE остаются открыты.
+
+
+## SA-KB-08 — Дополнение пакета передачи архитектору (07.12.2026)
+
+**Архитектор должен получить не только описания GraphRAG/AgentRuntime, но и требования к отдельному результату ALINA — создаваемой базе знаний для других агентов.** При проектировании строго разделяются:
+- evidence candidates и внутренний Source/Fragment/Claim/Graph;
+- KBVersion, прошедшая review и разрешённая к выдаче;
+- PromptVersion и RetrievalManifest под конкретный AgentRequirement;
+- AgentDesignManifest и конфигурация политики;
+- независимые TEST, review, handoff, revoke/supersession.
+
+**Проверить C4/IDEF0/DFD:** Knowledge Base Registry/Publication, Agent Prompt+RAG Design, IAM Policy, Review/Eval, scoped Retrieval и Agent Runtime; все producer/consumer и границы доверия. Формальные C4 L3, ER, Sequence/DFD, JSON Schema/OpenAPI, ADR о derived ACL и механизме отзыва — блокеры передачи к реализации. Сравнить модульный вариант и отдельные сервисы; не принуждать создавать двадцать Docker-контейнеров только потому, что на C4 двадцать логических контейнеров.
+
+**Результаты:** [сквозная матрица](ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md) → RTM → паспорта Block I/O → schema/API → TEST/evidence. В отдельной архитектурной ветке PR #10 уже представлены `ALINA_KNOWLEDGE_BASE_SECURITY_ARCHITECTURE_v0.1.md` и `ALINA_AGENT_PROMPT_RAG_DESIGN_v0.1.md`; они **DRAFT**, не приравниваются к утверждённому решению системного аналитика.
+
+**Методика C4:** Simon Brown, *The C4 Model*, O'Reilly 2026, открытая глава 2: https://www.oreilly.com/library/view/the-c4-model/9798341660113/ch02.html . Нормативность, точные параметры и право выдачи определяются не книгой C4, а SRS, security policy и тестами.
