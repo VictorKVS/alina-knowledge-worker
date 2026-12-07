@@ -181,3 +181,12 @@ stateDiagram-v2
 [^SRC03]: <https://www.w3.org/TR/skos-reference/>. См. библиографические сведения и локатор в строке ссылки.
 
 [^PROV01]: W3C PROV-DM, Recommendation 2013, §5.2.1. [Первотекст](https://www.w3.org/TR/prov-dm/#term-Derivation).
+
+
+## Дополнение словаря D50–D59: публикация KB и доступ агента (07.12.2026)
+
+Существующие D52 PromptVersion, D53 CorpusSnapshot, D54 RetrievalManifest, D55 EvaluationDataset, D56 ConfigurationFingerprint, D57 EvidencePassport, D58 IntelligencePackage, D59 AccessPolicy **сохраняются**. Дополнить концептуальными сущностями (кандидаты, без физических таблиц и без перенумерации D50–D59): `KnowledgeBase` (идентификатор и владелец набора); `KnowledgeBaseVersion` (immutable manifest, graph/index/data revisions, approval status); `AgentBinding` (service identity, scope, purpose, expiry); `RevocationRecord` (reason/time/actor, affected derived material); `AgentDesignManifest` (связка D52–D59 и KBVersion). Отличать внутреннее `CandidateKnowledge` от утверждённого `PublishedKnowledge`.
+
+**Инварианты:** published version ссылается только на разрешённый корпус и подтверждённый manifest; доступ агента ограничен одновременно его principal, tenant и ограничениями первичных и производных данных; отзыв источника отказывает при чтении до reindex. Кардинальности и политика наследования производных ACL — требования системного анализа, подлежащие уточнению в SA-02–04.
+
+**Обоснование:** [PROV-DM W3C, Moreau/Missier, 2013, §2–5](https://www.w3.org/TR/prov-dm/). Набор сущностей KB/AgentBinding и правила блокировки — проектные расширения ALINA, а не цитата стандарта. [Сквозной документ](ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md).
