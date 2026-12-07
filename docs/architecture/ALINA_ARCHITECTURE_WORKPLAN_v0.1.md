@@ -9,7 +9,7 @@
 4. Отдельный evidence trail: SOURCE → REQ → BP/SA → CAP → C4/ADR → CONTRACT → TEST → EVIDENCE → HUMAN APPROVAL.
 5. OTUS является обязательным baseline: локальный автономный GraphRAG, мультимодальность, stateful orchestration, Security-by-Design, Control/Data Planes, все требуемые C4/Deployment/Sequence/ER/DFD, локальная LLM, traces, нагрузка, видео. Профессиональные пакеты и Expert Factory относятся к целевой FULL, но не подменяют MVP.
 6. ГИС/КИИ/ПДн: отдельный applicability profile и варианты deployment; учебный MVP не объявляется аттестованным.
-7. Без первичных лекций OTUS U21–U30 не придумывать их темы. Уроки U01–U20 трассируются к нашей авторской сводной матрице 04.11.2026; сверка оригиналов остаётся обязательной.
+7. Есть проверенная **авторская сводная карта OTUS 01–31** (5 страниц) и фрагмент первичного PDF занятия 30; это не равнозначно проверке исходных лекций/ДЗ 01–31. Темы зарегистрированы в ALINA_OTUS_01_31_SOURCE_TRACE_v0.1.md, статус PRIMARY_SOURCE_REQUIRED до фактической сверки.
 8. Новые архитектурные артефакты не вносить в main без review; не смешивать PR #8 (альбом BA) и PR #10 (архитектурный baseline) без контроля версий и связей.
 
 ## 1. План-граф работ, зависимостей и gate
@@ -82,7 +82,7 @@ Authoritative source and edition + exact checked page/section + permitted short 
 - [ ] Every ADR explains alternative, decision, risks, assumptions, applicability, evidence and change trigger.
 - [ ] Diagram source files and rendered views match; BPMN/DMN semantic validation explicit.
 - [ ] No invented measurements or completion statuses.
-- [ ] Validated lesson coverage 01–20 and open U21–U30 evidence register.
+- [ ] Coverage **всех 31 занятий** по первичным лекциям/ДЗ и сверка с авторской картой 01–31; непроверенные занятия остаются PRIMARY_SOURCE_REQUIRED.
 - [ ] Approval: owner, architect, independent reviewer/IB where relevant; no false APPROVED.
 
 ## 7. First practical deliverable
@@ -163,3 +163,22 @@ Start with **AR-00 / AR-01**: `SYSTEM_CHARTER.md` + `CAPABILITY_MAP.md` + **C4 L
 **Нормативная трассировка проекта (проектная версия, без изменения исходных BR):** BR-21-19, SYS-G19, процессы I03–I10, I11–I16 → предложенные детализации BR-KB-01–09 и SYS-KB-01–09 → C4 logical containers kb/agentdesign/iam/quality/retrieval → KB-T01–KB-T11. Подробный документ: [ALINA-KB-BA-SA-ARCH-001](ALINA_KB_BA_SA_ARCH_TRACE_v0.1.md); первичный документ бизнес/системного альбома — [ALINA-KB-TRACE-001](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md).
 
 На AR-04/05/07/08/09/12 обязательны отдельные ER/Graph, lifecycle State, Sequence create/publish/revoke и agent retrieval, DFD trust boundaries, C4 L3 block kb и agentdesign, тесты ACL, version/policy, prompt injection, графовых производных и независимого TEST. Без них архитектурный gate не закрывать.
+
+
+## AR-00-SRC — ОБЯЗАТЕЛЬНЫЙ СКВОЗНОЙ ЭТАП: источники OTUS, литература, ГОСТ, ГИС/КИИ/ПДн (07.12.2026)
+
+**Уточнение заказчика:** этап создания и проверки инженерной базы источников теперь выполняется **до утверждения любой архитектурной ступени**, параллельно с бизнес- и системным анализом. Не путать с KB самой ALINA для агентов: здесь создаётся **источниковая доказательная база архитектуры продукта**, содержащая требования OTUS, литературу и нормативно-правовые требования.
+
+**Четыре первичных трека:**
+1. [OTUS U01–U31](ALINA_OTUS_01_31_SOURCE_TRACE_v0.1.md) — входные лекции/ДЗ, карта архитектурных результатов, первичные ссылки и проверка точного содержания.
+2. [Книги, алгоритмы и научные работы](ALINA_LITERATURE_ALGORITHM_TRACE_v0.1.md) + [библиографический реестр](ALINA_ARCHITECTURE_SOURCES_REGISTER_v0.1.md) — конкретные методы/альтернативы по месту, verified citations и ограничения.
+3. [ГОСТ и стандарты инженерии ПО](ALINA_RU_GIS_KII_PDN_GOST_REQUIREMENTS_v0.1.md) — ТЗ, этапы, ПМИ, безопасная разработка, требования к процессам.
+4. [НПА и меры для ГИС, КИИ, ПДн](ALINA_RU_GIS_KII_PDN_GOST_REQUIREMENTS_v0.1.md) — корректные редакции и даты действия, отдельная юридическая применимость по фактам системы и контексту оператора.
+
+**Единый маршрут:** `source original/revision → verified excerpt & locator → applicability → REQ/NFR/SEC → BA/SRS/RTM → AR/C4/DFD/ER/ADR → code/data contract → TEST/PMI → EVIDENCE`.
+
+**Source gate:** для каждого существенного решения 1) источники реально проверены; 2) определена область применимости и статус mandatory/recommended; 3) указаны архитектурные узлы/контракты; 4) есть негативные/положительные испытания; 5) статус решения подтверждён владельцем и экспертом. Если пункт недоступен, ставим SOURCE_REQUIRED и не присваиваем APPROVED.
+
+**Важное нормативное изменение:** для текущего профиля ГИС использовать ФСТЭК № 117 от 11.04.2025, действующий с 01.03.2026, с разнесением изменений №137 от 08.05.2026 по датам 01.09.2026 и 01.03.2027. Исторический №17 не является общей действующей базой на 07.12.2026. Конкретный перечень мер согласуется по verified clauses и фактам применимости. Источник: [действующий приказ](https://base.garant.ru/483426442/), [изменения №137](https://base.garant.ru/414739103/). Проекты поправок к другим приказам отделять от действующих норм.
+
+**Результат текущей итерации:** реестры источников и первичная карта трассировки созданы, не являются полным извлечением всех лекций, ГОСТ и норм. До завершения первичной проверки статусы AR-01/AR-03 остаются DRAFT; следующим процессом является **SOURCE→REQ matrix extraction**, а не утверждение C4 как готового архитектурного baseline.
