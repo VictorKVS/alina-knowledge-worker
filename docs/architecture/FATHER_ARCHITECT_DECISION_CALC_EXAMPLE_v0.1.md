@@ -31,15 +31,15 @@
 ## 4. CALC-001 — конкурентность HTTP
 
 **Известная формула:** закон Литтла для стационарного устойчивого процесса:
-[
+$
  L=\lambda W
-]
+$
 где \(L\) — среднее число одновременно находящихся в системе запросов [requests], \(\lambda\) — средняя интенсивность [requests/s], \(W\) — среднее полное время [s/request]. 
 
 **Подстановка при дополнительном допущении, что 200ms — именно среднее время**, а не p95:
-[
+$
  L=10\,000\,\frac{requests}{s}\times0.2\,\frac{s}{request}=2000\ requests
-]
+$
 
 **Корректная интерпретация:** 2000 — средняя конкурентность для оговорённых средних значений. Это **не** число необходимых CPU/потоков или запущенных pod; 200 мс как нормативный p95 нельзя подставить в закон Литтла как среднее без отдельной оценки. Сведений об error budget, cache-hit и CPU service time нет.
 
@@ -48,35 +48,35 @@
 ## 5. CALC-002 — спрос на генерацию LLM
 
 **Наше аналитическое определение** требуемого количества выходных токенов в секунду с допущениями:
-[
+$
  G_{req}=\frac{A\cdot O\cdot K}{H\cdot3600\cdot U}
-]
+$
 где A [ответов/день], O [выходных токенов/ответ], K [коэффициент пика, безразмерный], H [часов/день], U [целевой коэффициент загрузки]. Единица результата [tokens/s].
 
 Выбор параметров **условный**: A=1000, O=400, K=5, H=8, U=0.7.
 
-[
+$
  G_{req}=\frac{1000\times400\times5}{8\times3600\times0.7}=99.206349...\ tokens/s
-]
+$
 
 Интерпретация: **системе нужно обеспечить спрос примерно 99.21 output tokens/s**, если допущения оправданы; это не измеренная скорость одной RTX 3060. Не включены входные токены/prefill, variable context, actual batching, scheduler, KV cache и p95 latency; GPU sizing только после измерения `sustainable_tps_per_gpu` именно в выбранном контексте. Формула реализации хранится в [Python-модели](../../tools/architecture/capacity_model.py) и [сценариях](models/capacity_scenarios_v0.1.json). Статус PROJECT_DERIVATION / INPUTS_ASSUMED / COMPUTED / HARDWARE_NOT_MEASURED.
 
 ## 6. CALC-003 — необходимое число GPU workers при наличии измерений
 
-[
+$
  N_{GPU}=\left\lceil\frac{G_{req}}{G_{measured,sustainable}}\right\rceil
-]
+$
 
 Единицы: [tokens/s] / [tokens/s/GPU] = GPU units. Дополнительный N+1 или резерв на отказ вводится по выбранному классу HA и измеренной деградации. При `G_measured,sustainable` = UNKNOWN **результат N_GPU = NOT_CALCULABLE**, не «1 GPU» или «3 GPU». Агрегированное суммирование throughput требует проверки bottleneck prefill, latency, GPU memory и сетевой архитектуры.
 
 ## 7. CALC-004 — TCO и цена принятого результата
 
-[
+$
  C_{month}= C_{opex,cash}+\frac{CAPEX}{DepreciationMonths}
-]
-[
+$
+$
  C_{accepted}=\frac{C_{month}}{AcceptedAnswers}
-]
+$
 
 Второе выражение допустимо, только если AcceptedAnswers > 0, иначе значение UNDEFINED. Это **проектная модель распределённой стоимости**; бухгалтерская амортизация, денежный поток и рисковый резерв должны учитываться раздельно. Входные цены/CAPEX/accepted answers в этом документе не заданы, поэтому **C_month и C_accepted не подсчитаны для действительной ALINA**. Ориентир на unit economics: [FinOps Foundation](https://www.finops.org/framework/capabilities/unit-economics/) — рамка метода, а наши бюджетные статьи и формула остаются выбором FATHER.
 
