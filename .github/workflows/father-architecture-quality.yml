@@ -1,0 +1,63 @@
+name: FATHER Architecture Quality Gate
+on:
+  pull_request:
+    paths:
+      - 'docs/architecture/**'
+      - 'tests/architecture/**'
+      - 'tools/architecture/**'
+      - '.github/workflows/father-architecture-quality.yml'
+  push:
+    branches:
+      - 'docs/alina-target-architecture-otus-01-30'
+    paths:
+      - 'docs/architecture/**'
+      - 'tests/architecture/**'
+      - 'tools/architecture/**'
+      - '.github/workflows/father-architecture-quality.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: father-arch-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  python-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned validation tools
+        run: |
+          python -m pip install --disable-pip-version-check "jsonschema==4.23.0" "PyYAML==6.0.2" "pytest==8.3.4" "openapi-spec-validator==0.7.2"
+      - name: Unit/static checks, not runtime qualification
+        run: |
+          python -m pytest -q tests/architecture/test_c4_static.py tests/architecture/test_father_arch_contracts.py tests/architecture/test_father_design_dossiers.py tests/architecture/test_capacity_model.py
+      - name: Check OpenAPI structure and external local schema references
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          from openapi_spec_validator import validate_spec
+          root=Path("docs/architecture/contracts")
+          f=root/"alina-architecture.openapi.yaml"
+          with f.open(encoding="utf8") as stream:
+            api=yaml.safe_load(stream)
+          # external refs require resolution through file URI
+          from openapi_spec_validator.readers import read_from_filename
+          spec,base=read_from_filename(str(f.resolve()))
+          validate_spec(spec,base_uri=base)
+          print("OpenAPI 3.1 and refs validated")
+          PY
+  structurizr-dsl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Official Structurizr validate
+        run: |
+          docker run --rm -v "$PWD:/usr/local/structurizr" -w /usr/local/structurizr \
+            structurizr/structurizr:2026.09.19-noble \
+            validate -workspace docs/architecture/c4/alina.dsl
