@@ -139,7 +139,8 @@
         "graph_revision",
         "index_revision",
         "policy_revision",
-        "candidate_sha256"
+        "candidate_sha256",
+        "status"
       ],
       "properties": {
         "kb_id": {
@@ -228,15 +229,56 @@
           "minimum": 0
         },
         "review_receipt_id": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "source_versions": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/SourceVersionRef"
+          },
+          "minItems": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "PUBLISHED"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "review_receipt_id",
+              "source_versions"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "REVOKED"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "revocation_epoch": {
+                "minimum": 1
+              }
+            }
           }
         }
-      }
+      ]
     },
     "AgentBinding": {
       "type": "object",
@@ -413,7 +455,8 @@
         "model_revision",
         "policy_revision",
         "evaluation_receipt_id",
-        "manifest_sha256"
+        "manifest_sha256",
+        "status"
       ],
       "properties": {
         "agent_id": {
@@ -451,7 +494,46 @@
             "REVOKED"
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "APPROVED"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kb_version": {
+                "properties": {
+                  "status": {
+                    "const": "PUBLISHED"
+                  }
+                }
+              },
+              "prompt_version": {
+                "properties": {
+                  "status": {
+                    "const": "APPROVED"
+                  }
+                }
+              },
+              "rag_profile_version": {
+                "properties": {
+                  "status": {
+                    "const": "APPROVED"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "ScopedRetrievalRequest": {
       "type": "object",
