@@ -96,3 +96,8 @@ AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, дет�
 [Матрица заданий для CMP-01…CMP-22](FATHER_ALL_22_COMPONENTS_DETAILED_EXECUTION_v0.1.md), отдельные подробные черновики [CMP-02 IAM](FATHER_CMP02_IAM_POLICY_ARCHITECT_DECISION_v0.1.md), [CMP-14 KB](FATHER_CMP14_KB_LIFECYCLE_ARCHITECT_DECISION_v0.1.md), [CMP-08/09 GraphRAG](FATHER_CMP08_09_GRAPHRAG_ARCHITECT_DECISION_v0.1.md), [CMP-11/12 Agent Designer](FATHER_CMP11_12_PROMPT_RAG_DESIGNER_ARCHITECT_DECISION_v0.1.md). Для остальных CMP полный блоковый паспорт остаётся TODO.
 
 Каждое досье подчиняется FATHER-DOC-HIST и имеет собственные принятые альтернативы (пока только PROPOSED), сценарии безопасности и ПМИ, формулы и расчётную спецификацию, но не содержит результатов выполнения тестов. [Проверка структуры](../../tests/architecture/test_father_design_dossiers.py) добавлена как код, CI NOT_RUN.
+
+
+### AR-04 / Review Handoff — документы сформированы для предварительной экспертизы
+
+[C4 L3 + DFD/UML/ER/Deployment](FATHER_ALINA_L3_SEQUENCE_DFD_ER_DEPLOYMENT_v0.1.md); [общие JSON Schema](contracts/alina-core-draft.schema.json); [OpenAPI 3.1](contracts/alina-architecture.openapi.yaml); [ADR package](FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md); [архитектурная матрица/блокеры](FATHER_ALINA_ARCHITECTURE_REVIEW_HANDOFF_v0.1.md). Сверка исходных данных: 28 L3 components, 6 C4 L3 views, 14 JSON definitions, 7 OpenAPI operations, 8 ADR — structural check via GitHub data. YAML/JSON Schema validator and Structurizr CLI NOT_RUN, security/benchmark/functional tests NOT_RUN. **Готовность — к предварительному архитектурному review, не к промышленной приёмке.**
