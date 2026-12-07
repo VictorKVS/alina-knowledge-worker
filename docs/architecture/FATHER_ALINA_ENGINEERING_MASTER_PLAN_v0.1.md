@@ -102,3 +102,10 @@ flowchart TB
 - Запустить калькулятор [capacity_model.py](../../tools/architecture/capacity_model.py) с [примером предположений](models/capacity_scenarios_v0.1.json), приложить stdout и CI evidence. Исходник есть; запуск CI пока **NOT_RUN**.
 - После реальных измерений заполнить численный GPU/node sizing и цены; до этого любые стоимости или числа серверов в коммерческом варианте запрещено выдавать за факт.
 - Зафиксировать решения по ГИС/КИИ/ПДн и ГОСТ по точно применимой редакции и классификации объекта; учебная ALINA не аттестована.
+
+
+## 8. Решения должны иметь хронологию, первоисточники и полную арифметику (07.12.2026)
+
+Каждый том 0–9 и каждый из 22 CMP регламентируется [FATHER-ARCH-DESIGN-HISTORY-001](FATHER_ARCHITECTURE_HISTORY_AND_EVIDENCE_STANDARD_v0.1.md). История разработки, голос архитектора и критика вариантов должны находиться **в самом документе**, не только в Git history и отдельном ADR. На всех ступенях: SOURCE/REQ → HISTORY → ALTERNATIVES → FORMULAS/MEASUREMENTS → ARCH_DECISION → C4/API/SECURITY → TCO → TEST → REVIEW. Все формулы без источника имеют статус PROJECT_DERIVATION с явным выводом и допущениями.
+
+**Эталон заполнения:** [FATHER-ADR-CALC-001](FATHER_ARCHITECT_DECISION_CALC_EXAMPLE_v0.1.md): OTUS 10k RPS/200ms, различие LLM и API, закон Литтла и условия его применения, output token demand, GPU replicas только после измерения, TCO/FinOps, 4 альтернативы и история вердикта. Старые документы с неполным изложением не объявлять переписанными; они должны пройти последовательный аудит DOC-HIST-001.
