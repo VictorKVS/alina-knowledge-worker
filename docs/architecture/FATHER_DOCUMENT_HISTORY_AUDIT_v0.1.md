@@ -38,3 +38,8 @@ BRD/SRS/RTM содержат новое правило истории и цит�
 ## Актуализация: комплект передан на PRE-REVIEW (07.12.2026)
 
 Созданы [шесть C4 L3 представлений и UML/DFD/ER/Deployment](FATHER_ALINA_L3_SEQUENCE_DFD_ER_DEPLOYMENT_v0.1.md), [14 JSON контрактов](contracts/alina-core-draft.schema.json), [OpenAPI](contracts/alina-architecture.openapi.yaml), [8 ADR](FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md), [ведомость приёмки](FATHER_ALINA_ARCHITECTURE_REVIEW_HANDOFF_v0.1.md). Выполнена только структурная сверка связности локальных ссылок и названий схем. Статус документации COMPONENT MODEL DRAFT / PRE-REVIEW, все нерешённые вопросы AR-BLOCK-01…10 остаются в силе. Для полного «завершено архитектором» не хватает оригинальных источников, machine rendering/schema validation, измерений и подписанного решения.
+
+
+## Первое квалифицированное изменение статуса части evidence (07.12.2026)
+
+Источник: [CI evidence](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207.md). C4 DSL получает `CLI_VALIDATED`, JSON Schema/OpenAPI `SYNTAX_VALIDATED`, 25 структурных/unit тестов — `PASS` для commit d9b2022a. Полная история ошибок сохранена: два failed, один successful workflow. Включение этих статусов не делает архитектуру APPROVED. Визуальная/семантическая проверка моделей, ACL runtime и расчёты оборудования по-прежнему заблокированы.
