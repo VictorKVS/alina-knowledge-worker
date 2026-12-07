@@ -154,3 +154,12 @@ Start with **AR-00 / AR-01**: `SYSTEM_CHARTER.md` + `CAPABILITY_MAP.md` + **C4 L
 ## 10. Контроль полноты при выпуске каждой ступени
 
 Ступень AR-xx не получает статус REVIEWED/APPROVED без сверки: 1) схем с описанием; 2) всех входящих/исходящих стрелок с I/O контрак­тами; 3) версий данных и прав; 4) хотя бы одного негативного пути; 5) сносок по месту для нормативных и алгоритмических тезисов; 6) критериев испытаний и связей RTM; 7) невыполненных TBD, оформленных как открытые риски. Готовый рисунок без схемы данных, алгоритма и oracle — не комплект для реализации.
+
+
+## Сквозное требование KB Producer — дополнение 07.12.2026
+
+**ALINA как производитель знаний для агента** включена во все ступени AR-00–AR-14: Problem Statement → BRD → BPMN/DMN → SRS/RTM → IDEF0/C4/DFD → JSON Schema/API → source provenance → GraphRAG/Prompt Designer → access/review/release → qualification → handoff.
+
+**Нормативная трассировка проекта (проектная версия, без изменения исходных BR):** BR-21-19, SYS-G19, процессы I03–I10, I11–I16 → предложенные детализации BR-KB-01–09 и SYS-KB-01–09 → C4 logical containers kb/agentdesign/iam/quality/retrieval → KB-T01–KB-T11. Подробный документ: [ALINA-KB-BA-SA-ARCH-001](ALINA_KB_BA_SA_ARCH_TRACE_v0.1.md); первичный документ бизнес/системного альбома — [ALINA-KB-TRACE-001](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md).
+
+На AR-04/05/07/08/09/12 обязательны отдельные ER/Graph, lifecycle State, Sequence create/publish/revoke и agent retrieval, DFD trust boundaries, C4 L3 block kb и agentdesign, тесты ACL, version/policy, prompt injection, графовых производных и независимого TEST. Без них архитектурный gate не закрывать.
