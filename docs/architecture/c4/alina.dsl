@@ -244,13 +244,34 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
             autoLayout lr
         }
         styles {
-            element "Person" { shape person background #374151 color #ffffff }
-            element "Software System" { background #075985 color #ffffff }
-            element "External" { background #64748b color #ffffff }
-            element "Future" { background #a1a1aa color #ffffff }
-            element "Container" { background #0369a1 color #ffffff }
-            element "Database" { shape cylinder }
-            element "Security" { background #9f1239 color #ffffff }
+            element "Person" {
+                shape person
+                background #374151
+                color #ffffff
+            }
+            element "Software System" {
+                background #075985
+                color #ffffff
+            }
+            element "External" {
+                background #64748b
+                color #ffffff
+            }
+            element "Future" {
+                background #a1a1aa
+                color #ffffff
+            }
+            element "Container" {
+                background #0369a1
+                color #ffffff
+            }
+            element "Database" {
+                shape cylinder
+            }
+            element "Security" {
+                background #9f1239
+                color #ffffff
+            }
         }
     }
 }
