@@ -106,3 +106,8 @@ AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, дет�
 ### Готовность архитектурных моделей к технической проверке: фактическое CI свидетельство
 
 [Результат CI 07.12.2026](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207.md): 25 Python-тестов прошли, схема OpenAPI 3.1 валидна с 14 JSON definitions, официальный Structurizr 2026.09.19-noble успешно проверил DSL. Выполнено на commit `d9b2022a34de1ac58e3d62b451fd98de9532970c` в [run 47846405142](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/47846405142). Это заменяет устаревшую отметку NOT_RUN **только для этих конкретных проверок**; визуальное согласование, runtime tests, российская нормативная применимость и capacity measurements остаются NOT_RUN/PENDING.
+
+
+### Проверка 07.12.2026 — экспорт всех C4 и семантика KB/Agent contracts
+
+[Протокол II](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207_02.md) — 10/10 экспортированных Mermaid схем, [артефакт GitHub](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/47847159476/artifacts/16070054182); [протокол III](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207_03.md) — 44/44 тестов, семантические ограничения KB/Prompt/RAG/AgentBinding, референсный контракт на Python и OpenAPI. Изменения находятся в [каноническом JSON Schema](contracts/alina-core-draft.schema.json), [эталонном валидаторе](../../tools/architecture/validate_agent_design_contract.py), [тестах](../../tests/architecture/test_agent_design_reference_contract.py) и CI. Всё ещё REQUIRED: визуальный review C4, проверки смыслового соответствия, настоящая реализация и независимая квалификация.
