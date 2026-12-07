@@ -92,3 +92,12 @@
 - AR-BLOCK-02,04–10 по-прежнему не закрыты. Ни декларация APPPROVED, ни QUALIFIED не выдается.
 
 Это уточняет прежние строки «CLI/schema not run»: по состоянию на текущий commit они уже запускались и дали PASS для названного baseline. Новые правки требуют нового CI подтверждения.
+
+
+## Дополнение 07.12.2026 — Export Gate + Semantic Contract Gate
+
+**C4 (AR-BLOCK-01):** Официальным Structurizr 2026.09.19-noble получены и просмотрены как файлы **10 Mermaid экспорта**, включая 6 C4 L3. Реальный CI run [47847159476](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/47847159476), [архив 10 схем](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/47847159476/artifacts/16070054182). Подробный [протокол](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207_02.md). Результат: `DSL_VALIDATED + EXPORT_VERIFIED`; остаются `VISUAL_LAYOUT_REVIEW` и `IDEF0/SRS_SEMANTIC_REVIEW`. Формальную архитектурную экспертизу это не заменяет.
+
+**Контракты (AR-BLOCK-03,04/05):** JSON Schema теперь запрещает нелегальные статусы KB, отсутствие review для Published и несовместимые статусы AgentDesign. Созданы [референсный валидатор](../../tools/architecture/validate_agent_design_contract.py) и [проверки](../../tests/architecture/test_agent_design_reference_contract.py) для равенства KB/RAG/Agent/Policy/Tenant/Principal/Purpose/Expiry. [CI run 47847801523](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/47847801523) — `44 passed`, OpenAPI valid, Structurizr/export success. Протокол: [VERIFY-003](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207_03.md). Это **эталон требований к будущему серверу**, но не security runtime и не акт приёмки.
+
+**Не закрывать:** `AR-BLOCK-04/05` до реальных PDP/PEP, ACL inheritance, revocation races, DB transactions и negative integration tests; `AR-BLOCK-02,06–10` остаются. Статус: `PRE-REVIEW / TESTABLE ARCHITECTURE CONTRACTS / NOT_APPROVED`.
