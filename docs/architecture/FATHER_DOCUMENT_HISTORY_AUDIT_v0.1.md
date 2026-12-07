@@ -1,0 +1,30 @@
+# FATHER-DOC-HIST-AUDIT-001 — Первичная ведомость документальной полноты
+**2026-12-07 · DRAFT / RETROSPECTIVE AUDIT REQUIRED.** Регламент: [FATHER-ARCH-DESIGN-HISTORY-001](FATHER_ARCHITECTURE_HISTORY_AND_EVIDENCE_STANDARD_v0.1.md). Наличие ссылки на стандарт не означает, что документ ему соответствует.
+
+| Документ | История решения | Источники и цитаты | Расчёты/экономика | Испытания | Итог |
+|---|---|---|---|---|---|
+| Workplan AR-00–14 | правило и история требований | частичные проверенные ссылки | в дочерних документах | independent review отсутствует | INCOMPLETE |
+| IDEF0 A-0/A0/A1–A4 | не у каждого блока | FIPS 183 исторический | условия N/A требуют оформления | formal validation pending | INCOMPLETE |
+| C4 L1/L2 DSL | мотивировка в паспорте | Brown/Gough фрагменты | модель resources/TCO отдельно | official CLI validation pending | INCOMPLETE |
+| Prompt/RAG/KB | постановка и альтернативы | abstracts/PROV частично | профили бюджета TBD | тесты NOT_RUN | INCOMPLETE |
+| CMP-01..22 | только реестр | точные локаторы TODO | бюджеты per-component TODO | schemas/TEST TODO | INCOMPLETE |
+| Capacity/Economics | гипотезы и альтернативы | курс — производная карта, научные ссылки | формулы и условные сценарии; цены неизвестны | benchmarks NOT_RUN | INCOMPLETE |
+| Worked CALC-001 | история предложения + 4 варианта | OTUS derived pack и Little (1961) | единицы и формулы присутствуют | проверена арифметика; нагрузка NOT_RUN | EXAMPLE DRAFT |
+
+## Дополнение бизнес- и системного анализа PR #8
+BRD/SRS/RTM содержат новое правило истории и цитирования. Каждый прежний BR/SYS ещё должен пройти ретроспективное восстановление подлинной аргументации. При недостатке сведений: RECONSTRUCTED_FROM_AVAILABLE_EVIDENCE и точный источник; запрещено имитировать прошлые решения.
+
+## Контрольные поля отдельного блока
+- HISTORY: UNRECORDED / PARTIAL / DOCUMENTED / REVIEWED; триггер, дата, автор и предыдущий ADR.
+- SOURCE: INVENTORIED / EXACT_LOCATOR_VERIFIED / APPLICABILITY_VERIFIED.
+- CALC: N_A_JUSTIFIED / DERIVED_UNTESTED / COMPUTED_TESTED / MEASURED.
+- DECISION: PROPOSED / REVIEW_REQUIRED / APPROVED / REJECTED / SUPERSEDED.
+- IMPLEMENTATION: NOT_STARTED / CODED / TESTED / QUALIFIED.
+- ECONOMICS: NO_INPUTS / PARAMETRIC / QUOTED / MEASURED / REVIEWED.
+
+## Последовательность аудита
+1. Получить оригиналы OTUS, книг и актуальных пунктов ГОСТ/ГИС/КИИ/ПДн.
+2. Первыми разработать полные истории CMP-02 (IAM), CMP-14 (KB Lifecycle), CMP-08/09 (GraphRAG), CMP-11/12 (Prompt/RAG).
+3. Для каждого — отдельные history, ADR, calculation, source and API/data/qualification contracts.
+4. Для DEP-0..4 — раздельные throughput, GPU, availability, risk, CAPEX/OPEX/TCO по измеренным данным.
+5. Не переводить ни один артефакт в APPROVED без owner/security/QA review и evidence.
