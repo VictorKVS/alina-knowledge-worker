@@ -101,3 +101,8 @@ AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, дет�
 ### AR-04 / Review Handoff — документы сформированы для предварительной экспертизы
 
 [C4 L3 + DFD/UML/ER/Deployment](FATHER_ALINA_L3_SEQUENCE_DFD_ER_DEPLOYMENT_v0.1.md); [общие JSON Schema](contracts/alina-core-draft.schema.json); [OpenAPI 3.1](contracts/alina-architecture.openapi.yaml); [ADR package](FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md); [архитектурная матрица/блокеры](FATHER_ALINA_ARCHITECTURE_REVIEW_HANDOFF_v0.1.md). Сверка исходных данных: 28 L3 components, 6 C4 L3 views, 14 JSON definitions, 7 OpenAPI operations, 8 ADR — structural check via GitHub data. YAML/JSON Schema validator and Structurizr CLI NOT_RUN, security/benchmark/functional tests NOT_RUN. **Готовность — к предварительному архитектурному review, не к промышленной приёмке.**
+
+
+### Готовность архитектурных моделей к технической проверке: фактическое CI свидетельство
+
+[Результат CI 07.12.2026](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207.md): 25 Python-тестов прошли, схема OpenAPI 3.1 валидна с 14 JSON definitions, официальный Structurizr 2026.09.19-noble успешно проверил DSL. Выполнено на commit `d9b2022a34de1ac58e3d62b451fd98de9532970c` в [run 47846405142](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/47846405142). Это заменяет устаревшую отметку NOT_RUN **только для этих конкретных проверок**; визуальное согласование, runtime tests, российская нормативная применимость и capacity measurements остаются NOT_RUN/PENDING.
