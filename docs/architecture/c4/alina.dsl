@@ -15,12 +15,38 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
         alina = softwareSystem "ALINA-Аналитик" "On-premises платформа доказательного мультимодального анализа корпоративных знаний; FULL architecture with MVP slice." {
             web = container "Web UI" "Ввод запросов, просмотр источников и отчётов, human review." "Web application" { tags "MVP,ControlPlane" }
             api = container "API Gateway" "Авторизация, API, rate limits, tenancy context, response shaping." "FastAPI / reverse proxy (proposal)" { tags "MVP,ControlPlane" }
-            iam = container "Identity and Policy Service" "PEP/PDP, RBAC/ABAC, deny by default; permissions on evidence-derived data." "Policy service (proposal)" { tags "MVP,ControlPlane,Security" }
+            iam = container "Identity and Policy Service" "PEP/PDP, RBAC/ABAC, deny by default; permissions on evidence-derived data." "Policy service (proposal)" {
+                tags "MVP,ControlPlane,Security"
+                auth_context = component "Identity Context Resolver" "Verifies principal, tenant and purpose; rejects unknown principal." "Python module"
+                policy_eval = component "Policy Decision Point" "Policy version and source/derived ACL decision; fail closed." "Python policy engine"
+                rights = component "Rights and Lineage Resolver" "Resolves rights from source to chunk/node/edge/summary." "Python service"
+                revocation = component "Revocation Guard" "Checks source/KB and principal revocation epoch at read." "Python module"
+                policy_audit = component "Security Audit Adapter" "Emits redacted policy decisions." "OpenTelemetry adapter"
+            }
             ingest = container "Ingestion and Document Processing" "Source registry, hashing, parsing/OCR, page/region locators." "Python / OCR pipeline (proposal)" { tags "MVP,DataPlane" }
-            evidence = container "Evidence and Graph Builder" "Extracts candidates, entities, relations, provenance, revisions and contradictions." "Python worker (proposal)" { tags "MVP,DataPlane" }
-            retrieval = container "GraphRAG and Retrieval" "Vector and graph traversal, reranking and authorized evidence context." "Python service (proposal)" { tags "MVP,DataPlane" }
+            evidence = container "Evidence and Graph Builder" "Extracts candidates, entities, relations, provenance, revisions and contradictions." "Python worker (proposal)" {
+                tags "MVP,DataPlane"
+                claim_extractor = component "Claim Candidate Extractor" "Extract claims with source locators; no automatic verified status." "Python / local model"
+                provenance = component "Provenance Linker" "Binds claim to fragment/edition/extraction activity." "Python deterministic module"
+                graph_builder = component "Graph Normalizer" "Typed nodes, relations, contradictory evidence, graph deltas." "Python module"
+                index_outbox = component "Index Outbox" "Creates idempotent index jobs keyed by source revision and policy." "Python outbox adapter"
+            }
+            retrieval = container "GraphRAG and Retrieval" "Vector and graph traversal, reranking and authorized evidence context." "Python service (proposal)" {
+                tags "MVP,DataPlane"
+                query_gate = component "Query Permission Gate" "Validates AgentBinding, KBVersion, principal and purpose." "Python PEP"
+                router = component "Retrieval Planner" "Routes lexical/vector/hybrid/graph on cost and query type." "Python module"
+                executor = component "Retrieval Executors" "Performs bounded graph/vector queries and exact lexical baseline." "Python adapters"
+                evidence_filter = component "Evidence and Graph ACL Filter" "Filters every node, edge, citation and derived result." "Python module"
+                context_pack = component "Evidence Context Composer" "Returns source-located and budgeted EvidenceContext; abstains if unsupported." "Python module"
+            }
             orchestrator = container "Stateful Agent Orchestrator" "Planner, tools, state and checkpoint, bounded research workflow." "LangGraph or alternative (ADR pending)" { tags "MVP,ControlPlane" }
-            quality = container "Review and Evaluation Service" "Citation checks, human approval, release receipts and test scoring." "Python service (proposal)" { tags "MVP,ControlPlane,Security" }
+            quality = container "Review and Evaluation Service" "Citation checks, human approval, release receipts and test scoring." "Python service (proposal)" {
+                tags "MVP,ControlPlane,Security"
+                citation_checker = component "Citation Verifier" "Checks source locators, claims and evidence conflicts." "Python validator"
+                eval_runner = component "Independent Evaluation Runner" "Separates DEV optimisation from held-out TEST." "Python evaluation module"
+                reviewer_gate = component "Human Review Gate" "Requires authorised reviewer decision and release scope." "Workflow module"
+                release_receipt = component "Release Evidence Recorder" "Versioned status, decision, trace, evidence, signer." "Python module"
+            }
             serving = container "Local LLM Serving" "Offline generation and inference; model selection depends on GPU benchmark." "Ollama/llama.cpp/vLLM candidate" { tags "MVP,DataPlane" }
             metadata = container "Metadata / Workflow Store" "Document editions, ACL references, agent state and audit metadata." "PostgreSQL (proposed)" { tags "MVP,DataPlane,Database" }
             blobs = container "Source Object Store" "Versioned source binaries and extracted artifacts with retention controls." "Local encrypted volume / object store (proposal)" { tags "MVP,DataPlane,Database" }
@@ -30,8 +56,22 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
             profiles = container "Method and Profile Registry" "Versioned professional profiles, algorithms and methodology approval." "Python / SQL (future)" { tags "Future,ControlPlane" }
             commissions = container "Expert Commission Service" "Configurable expert panels, independent review and conflict management." "Workflow service (future)" { tags "Future,ControlPlane" }
             experiments = container "Research and Backtesting Lab" "Hypotheses, simulations, predictions, measurements and comparisons." "Research service (future)" { tags "Future,DataPlane" }
-            agentdesign = container "Agent Prompt and RAG Design" "Builds versioned task-specific prompt templates, retrieval profiles, evaluation protocols and agent configuration candidates from approved evidence; no direct uncontrolled deployment." "Python evaluation/configuration service (proposal)" { tags "MVP,ControlPlane,Security" }
-            kb = container "Knowledge Base Registry and Publication" "Versioned KB manifests, approved corpus snapshots, per-agent permitted retrieval scope, publication/revocation lifecycle; no direct unrestricted graph exposure." "Policy-gated knowledge registry (proposal)" { tags "MVP,ControlPlane,Security" }
+            agentdesign = container "Agent Prompt and RAG Design" "Builds versioned task-specific prompt templates, retrieval profiles, evaluation protocols and agent configuration candidates from approved evidence; no direct uncontrolled deployment." "Python evaluation/configuration service (proposal)" {
+                tags "MVP,ControlPlane,Security"
+                requirement_compiler = component "Agent Requirement Compiler" "Turns approved agent goal and scope into typed constraints." "Python module"
+                prompt_designer = component "Versioned Prompt Designer" "Proposes high-trust templates only as candidates." "Python templates/validators"
+                rag_designer = component "RAG Strategy Designer" "Produces lexical/dense/hybrid/graph candidate profiles." "Python module"
+                benchmark = component "Reproducible Benchmark Runner" "Tests fixed corpus, split and model fingerprint." "Python evaluation module"
+                design_registry = component "Agent Design Registry" "Read-only approved Prompt/RAG configurations and candidates." "SQL-backed adapter"
+            }
+            kb = container "Knowledge Base Registry and Publication" "Versioned KB manifests, approved corpus snapshots, per-agent permitted retrieval scope, publication/revocation lifecycle; no direct unrestricted graph exposure." "Policy-gated knowledge registry (proposal)" {
+                tags "MVP,ControlPlane,Security"
+                candidate_builder = component "KB Candidate Builder" "Builds candidate manifests pinned to source/graph/index revisions." "Python module"
+                manifest_store = component "KB Manifest Registry" "Immutable content-addressed versions and integrity checks." "SQL-backed module"
+                publication_gate = component "KB Publication Gate" "Authorised maker-checker release with evidence." "Python workflow"
+                agent_binding = component "Agent KB Binding" "Scoped service principal to approved KBVersion." "Python module"
+                kb_revoke = component "KB Revocation Coordinator" "Bumps revocation epoch and denies read before reindex." "Python module"
+            }
             packages = container "Knowledge Package Publisher" "Approved prompt/RAG/knowledge bundles for specialist agents." "Publishing service (future)" { tags "Future,ControlPlane" }
         }
 
@@ -95,6 +135,41 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
         alina.commissions -> alina.quality "Результат независимого review (FULL)" "Review decision"
         alina.experiments -> alina.graph "Читает разрешённые данные для backtesting (FULL)" "Query API"
         alina.packages -> experts "Передаёт разрешённые knowledge packages (FUTURE)" "Controlled API"
+
+        // C4 L3 internal component contracts. Conceptual until OpenAPI and implementation.
+        alina.iam.auth_context -> alina.iam.policy_eval "Supplies validated principal and purpose" "PrincipalContext"
+        alina.iam.policy_eval -> alina.iam.rights "Requests effective source and derived rights" "ResourcePolicy"
+        alina.iam.policy_eval -> alina.iam.revocation "Checks policy and KB revocation epoch" "RevocationCheck"
+        alina.iam.policy_eval -> alina.iam.policy_audit "Records scoped decision without secrets" "AuditEvent"
+        alina.evidence.claim_extractor -> alina.evidence.provenance "Associates candidates with locators" "ClaimCandidate"
+        alina.evidence.provenance -> alina.evidence.graph_builder "Provides evidence-linked entities" "ProvenanceBundle"
+        alina.evidence.graph_builder -> alina.evidence.index_outbox "Schedules idempotent index update" "IndexJob"
+        alina.retrieval.query_gate -> alina.retrieval.router "Provides authorised query context" "AuthorizedQuery"
+        alina.retrieval.router -> alina.retrieval.executor "Supplies bounded retrieval plan" "RetrievalPlan"
+        alina.retrieval.executor -> alina.retrieval.evidence_filter "Returns candidates and graph paths" "CandidateEvidence"
+        alina.retrieval.evidence_filter -> alina.retrieval.context_pack "Delivers policy filtered evidence" "AllowedEvidence"
+        alina.quality.citation_checker -> alina.quality.eval_runner "Provides citation checks" "CitationCheck"
+        alina.quality.eval_runner -> alina.quality.reviewer_gate "Provides independent TEST result" "EvaluationReport"
+        alina.quality.reviewer_gate -> alina.quality.release_receipt "Submits approved/rejected verdict" "ReviewDecision"
+        alina.kb.candidate_builder -> alina.kb.manifest_store "Stores immutable candidate manifest" "KBCandidate"
+        alina.kb.manifest_store -> alina.kb.publication_gate "Provides pinned KB candidate" "ManifestRef"
+        alina.kb.publication_gate -> alina.kb.agent_binding "Authorises binding only after approval" "KBVersion"
+        alina.kb.kb_revoke -> alina.kb.agent_binding "Invalidates agent access immediately" "RevocationEpoch"
+        alina.agentdesign.requirement_compiler -> alina.agentdesign.prompt_designer "Defines approved prompt constraints" "AgentRequirement"
+        alina.agentdesign.requirement_compiler -> alina.agentdesign.rag_designer "Defines retrieval requirements" "AgentRequirement"
+        alina.agentdesign.prompt_designer -> alina.agentdesign.benchmark "Submits versioned prompt candidate" "PromptCandidate"
+        alina.agentdesign.rag_designer -> alina.agentdesign.benchmark "Submits RAG profile candidate" "RAGProfile"
+        alina.agentdesign.benchmark -> alina.agentdesign.design_registry "Submits evaluation evidence and candidate tuple" "EvalManifest"
+
+        // Cross-container links: only declared components connect to existing parent containers.
+        alina.retrieval.query_gate -> alina.iam "Requests policy decisions" "Policy API"
+        alina.retrieval.query_gate -> alina.kb "Resolves published scoped KBVersion" "KB API"
+        alina.retrieval.executor -> alina.graph "Bounded graph path queries" "Graph query"
+        alina.retrieval.executor -> alina.vectors "Scoped vector queries" "Vector API"
+        alina.kb.publication_gate -> alina.quality "Requires independent release decision" "Review API"
+        alina.kb.publication_gate -> alina.iam "Checks publication authorisation" "Policy API"
+        alina.agentdesign.benchmark -> alina.quality "Submits held-out evaluation evidence" "Evaluation API"
+        alina.agentdesign.design_registry -> alina.metadata "Persists versioned design manifest" "SQL"
     }
 
     views {
@@ -113,6 +188,31 @@ workspace "ALINA Enterprise Knowledge Analyst" "FULL TO-BE and OTUS MVP C4 archi
         container alina "ALINA-C4-L2-MVP" "Only containers planned for the OTUS MVP; not a claim they are deployed." {
             include analyst reviewer executive admin documents
             include alina.web alina.api alina.iam alina.ingest alina.evidence alina.retrieval alina.orchestrator alina.quality alina.serving alina.metadata alina.blobs alina.vectors alina.graph alina.telemetry alina.kb alina.agentdesign
+            autoLayout lr
+        }
+
+        component alina.iam "ALINA-C4-L3-IAM" "Policy decisions, effective ACL, revocation and audit." {
+            include *
+            autoLayout lr
+        }
+        component alina.kb "ALINA-C4-L3-KB" "KB candidate, immutable manifest, publication, binding and revocation." {
+            include *
+            autoLayout lr
+        }
+        component alina.retrieval "ALINA-C4-L3-RETRIEVAL" "Query gate, strategy, bounded retrieval and evidence filter." {
+            include *
+            autoLayout lr
+        }
+        component alina.agentdesign "ALINA-C4-L3-AGENT-DESIGN" "Requirement, prompt/RAG design and independent benchmark." {
+            include *
+            autoLayout lr
+        }
+        component alina.evidence "ALINA-C4-L3-EVIDENCE" "Claims, provenance, graph normalisation and indexing." {
+            include *
+            autoLayout lr
+        }
+        component alina.quality "ALINA-C4-L3-QUALITY" "Citations, evaluation, independent review and release receipts." {
+            include *
             autoLayout lr
         }
         styles {
