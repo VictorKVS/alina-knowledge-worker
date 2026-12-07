@@ -484,3 +484,14 @@
 **Обязательная связь:** BR-21-19 → `SYS-G19` → `SYS-KB-01–09` → D52–D59 и новые KB-концептуальные сущности → архитектурные блоки `kb`/`agentdesign`/`iam`/`retrieval` → TEST/RTM. Полный [матрицированный пакет](ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md). C4 расположен в отдельной ветке PR #10 и не объявляется утверждённым. 
 
 **Основание:** ISO/IEC/IEEE 29148:2018, [официальная запись](https://www.iso.org/standard/72089.html) (структура требований, полный текст/пункты `SOURCE_SECTION_REQUIRED`); W3C PROV-DM [Recommendation, 2013](https://www.w3.org/TR/prov-dm/) для связей происхождения; конкретные `SYS-KB` — требования заказчика ALINA, не цитаты стандартов.
+
+
+## SA-SOURCE-BASELINE — Технические требования из OTUS, литературы и действующих НПА (07.12.2026)
+
+**Сквозной источник SRS:** карта [OTUS 01–31](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-target-architecture-otus-01-30/docs/architecture/ALINA_OTUS_01_31_SOURCE_TRACE_v0.1.md), [литературные основания](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-target-architecture-otus-01-30/docs/architecture/ALINA_LITERATURE_ALGORITHM_TRACE_v0.1.md) и [датированный реестр ГИС/КИИ/ПДн/ГОСТ](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-target-architecture-otus-01-30/docs/architecture/ALINA_RU_GIS_KII_PDN_GOST_REQUIREMENTS_v0.1.md).
+
+**Правило:** для любого нового `SYS-OTUS`, `SYS-GOST`, `SYS-GIS`, `SYS-KII`, `SYS-PDN` требуется SOURCE-ID/точный пункт и редакция, verified locator, applicability verdict, входные/выходные данные, NFR, C4/DFD/ADR и тест. Новые ID не подменяют существующие `SYS-G19/20` и BR-21-* до системного review. Применимость ГИС/КИИ/ПДн определяется фактической организацией, классом/категорированием и обработкой данных; учебный ALINA MVP не объявляется аттестованным.
+
+ФСТЭК №117 от 11.04.2025 действует с 01.03.2026, изменения №137 от 08.05.2026 имеют различные даты 01.09.2026/01.03.2027. **ФСТЭК №17 не использовать как общую актуальную базу защиты ГИС** на 07.12.2026. [Приказ №117](https://base.garant.ru/483426442/), [изменения №137](https://base.garant.ru/414739103/). Все требования «проект приказа» сохраняют статус DRAFT_LEGAL_SOURCE.
+
+Это **входное правило трассировки**, а не свидетельство обработки каждого пункта нормативки и всех лекций: точная нормативная матрица, карта первичных OTUS лекций и выбор вариантов архитектуры остаются SOURCE_REQUIRED/REVIEW_REQUIRED.
