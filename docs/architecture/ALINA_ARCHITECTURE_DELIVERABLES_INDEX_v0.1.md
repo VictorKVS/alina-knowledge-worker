@@ -57,3 +57,10 @@ AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, дет�
 Архитектура полного продукта включает три связных управляемых продукта: 1) Published KB, 2) PromptTemplateVersion, 3) RAGProfileVersion — вместе с AgentPolicy, model/version и EvidenceReport они образуют `AgentDesignManifest`. [Паспорт, безопасность, тесты](ALINA_AGENT_PROMPT_RAG_DESIGN_v0.1.md).
 
 Обязательные схемы на будущих AR-04/07/08/09/12: C4 L3 Agent Designer, UML State approval/revocation, UML Sequence build/evaluate/release, DFD boundaries, schema KB/Prompt/RAG/Manifest, тесты версий, ACL, injection и AB GraphRAG vs vector baseline. Текущий статус только DRAFT, без готовых JSON Schema, CLI-render и runtime evidence.
+
+
+### BA/SA acceptance → C4: сквозное создание KB (07.12.2026)
+
+[Матрица бизнес- и системного анализа → архитектура → ПМИ](ALINA_KB_BA_SA_ARCH_TRACE_v0.1.md) добавлена как обязательный вход архитектурного review. Новые BR-KB/SYS-KB имеют статус **PROPOSED**; исходные BR-21-19/SYS-G19 и процессы I01–I16 не заменяются. Каждая схема KB должна быть связана с approved business objective, exact data producer/consumer, service principal, source ACL, revision, review decision и отрицательными тестами.
+
+**Не путать:** evidence graph ≠ published KB; published KB ≠ approved agent configuration; approved Prompt/RAG ≠ запущенная/проверенная production система. Все промежуточные стадии имеют собственные паспорта и gate.
