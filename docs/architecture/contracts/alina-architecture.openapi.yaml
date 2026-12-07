@@ -1,0 +1,278 @@
+openapi: 3.1.0
+info:
+  title: ALINA Knowledge and Agent Design - ARCHITECTURE DRAFT
+  version: 0.1.0
+  description: |
+    Architectural interface proposals. Not implemented and not qualified.
+    Enforce authenticated principal at transport layer; do not trust principal_id supplied
+    in client body without identity binding. This contract requires implementation-level
+    authorisation, ACL/revocation checks and independent review before release.
+servers:
+  - url: https://alina.internal.invalid
+    description: Illustrative internal URL; not a deployed service
+security:
+  - BearerAuth: []
+tags:
+  - name: Access
+  - name: Knowledge
+  - name: Agents
+paths:
+  /v1/policy/decisions:
+    post:
+      tags: [Access]
+      operationId: evaluatePolicy
+      summary: Compute versioned policy decision for authenticated caller
+      x-father-cmp: CMP-02
+      x-father-test: [IAM-T01, IAM-T02, IAM-T03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [principal_id, tenant_id, action, resource_id, purpose, policy_revision]
+              properties:
+                principal_id: {type: string, minLength: 1}
+                tenant_id: {type: string, minLength: 1}
+                action: {type: string, minLength: 1}
+                resource_id: {type: string, minLength: 1}
+                purpose: {type: string, minLength: 1}
+                policy_revision: {type: string, minLength: 1}
+                kb_version: {type: string}
+      responses:
+        '200':
+          description: A decision; deny is an explicit decision, not HTTP 5xx
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyDecision'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '503': {$ref: '#/components/responses/FailClosed'}
+  /v1/kb/candidates:
+    post:
+      tags: [Knowledge]
+      operationId: createKBCandidate
+      summary: Construct a candidate KB manifest only, never publish
+      x-father-cmp: CMP-14
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KBCandidate'}
+      responses:
+        '202':
+          description: Candidate accepted for validation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KBCandidate'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /v1/kb/{kb_id}/versions/{version}/review:
+    post:
+      tags: [Knowledge]
+      operationId: reviewKBVersion
+      summary: Record independent reviewer decision; never infer approval from role text
+      x-father-cmp: CMP-14
+      parameters:
+        - {$ref: '#/components/parameters/kb_id'}
+        - {$ref: '#/components/parameters/version'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewDecision'}
+      responses:
+        '200':
+          description: Human review receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReviewDecision'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /v1/kb/{kb_id}/versions/{version}/publish:
+    post:
+      tags: [Knowledge]
+      operationId: publishKBVersion
+      summary: Publish immutable approved KBVersion after policy and evidence gate
+      x-father-cmp: CMP-14
+      parameters:
+        - {$ref: '#/components/parameters/kb_id'}
+        - {$ref: '#/components/parameters/version'}
+      responses:
+        '200':
+          description: Published version manifest
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KBVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/FailClosed'}
+  /v1/kb/{kb_id}/versions/{version}/revoke:
+    post:
+      tags: [Knowledge]
+      operationId: revokeKBVersion
+      summary: Deny-at-read immediately and coordinate cache/index invalidation
+      x-father-cmp: CMP-14
+      parameters:
+        - {$ref: '#/components/parameters/kb_id'}
+        - {$ref: '#/components/parameters/version'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevocationRecord'}
+      responses:
+        '200':
+          description: Revocation receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RevocationRecord'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /v1/agents/knowledge/query:
+    post:
+      tags: [Agents]
+      operationId: scopedAgentKnowledgeQuery
+      summary: Agent-scoped retrieval; never allow direct DB access
+      x-father-cmp: CMP-08/09
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedRetrievalRequest'}
+      responses:
+        '200':
+          description: Policy-filtered evidence with versioned provenance or empty
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopedRetrievalResponse'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/FailClosed'}
+  /v1/agents/designs:
+    post:
+      tags: [Agents]
+      operationId: proposeAgentDesign
+      summary: Store draft Prompt and RAG candidates; no auto deployment
+      x-father-cmp: CMP-11/12
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentDesignManifest'}
+      responses:
+        '202':
+          description: Candidate design; not approved for agent runtime
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentDesignManifest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque-or-JWT-per-ADR
+  parameters:
+    kb_id: {name: kb_id, in: path, required: true, schema: {type: string, minLength: 1}}
+    version: {name: version, in: path, required: true, schema: {type: string, minLength: 1}}
+  responses:
+    Forbidden: {description: Authenticated caller lacks permission; no sensitive details}
+    Conflict: {description: Invalid version, lifecycle transition, or configuration fingerprint}
+    Unauthenticated: {description: Authentication required}
+    FailClosed: {description: Policy cannot be evaluated; never allow unrestricted fallback}
+  schemas:
+    PolicyDecision:
+      type: object
+      additionalProperties: false
+      required: [decision, principal_id, resource_id, policy_revision, audit_id]
+      properties:
+        decision: {type: string, enum: [ALLOW, DENY, INDETERMINATE]}
+        principal_id: {type: string}
+        resource_id: {type: string}
+        policy_revision: {type: string}
+        audit_id: {type: string}
+        reason_code: {type: string}
+    KBCandidate:
+      type: object
+      required: [kb_id, tenant_id, candidate_sha256, source_versions, policy_revision]
+      properties:
+        kb_id: {type: string}
+        tenant_id: {type: string}
+        candidate_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        source_versions: {type: array, minItems: 1, items: {type: string}}
+        policy_revision: {type: string}
+        status: {type: string, const: CANDIDATE}
+    ReviewDecision:
+      type: object
+      required: [reviewer_id, decision, candidate_sha256, evidence_receipt_id, policy_revision]
+      properties:
+        reviewer_id: {type: string}
+        decision: {type: string, enum: [APPROVED, REJECTED, REVIEW_REQUIRED]}
+        candidate_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        evidence_receipt_id: {type: string}
+        policy_revision: {type: string}
+    KBVersion:
+      type: object
+      required: [kb_id, tenant_id, version, manifest_sha256, status, revocation_epoch, policy_revision]
+      properties:
+        kb_id: {type: string}
+        tenant_id: {type: string}
+        version: {type: string}
+        manifest_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        policy_revision: {type: string}
+        status: {type: string, enum: [APPROVED, PUBLISHED, DEPRECATED, REVOKED]}
+        revocation_epoch: {type: integer, minimum: 0}
+    RevocationRecord:
+      type: object
+      required: [kb_id, kb_version, actor_id, reason, revocation_epoch, revoked_at]
+      properties:
+        kb_id: {type: string}
+        kb_version: {type: string}
+        actor_id: {type: string}
+        reason: {type: string}
+        revocation_epoch: {type: integer, minimum: 1}
+        revoked_at: {type: string, format: date-time}
+    ScopedRetrievalRequest:
+      type: object
+      required: [principal_id, tenant_id, kb_id, kb_version, query, purpose, trace_id]
+      properties:
+        principal_id: {type: string}
+        tenant_id: {type: string}
+        kb_id: {type: string}
+        kb_version: {type: string}
+        query: {type: string, minLength: 1}
+        purpose: {type: string}
+        trace_id: {type: string}
+    ScopedRetrievalResponse:
+      type: object
+      required: [trace_id, status, evidence]
+      properties:
+        trace_id: {type: string}
+        status: {type: string, enum: [FOUND, NO_EVIDENCE, REVIEW_REQUIRED]}
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [claim_id, source_id, edition_id, locator, fragment_sha256]
+            properties:
+              claim_id: {type: string}
+              source_id: {type: string}
+              edition_id: {type: string}
+              locator: {type: string}
+              fragment_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+    AgentDesignManifest:
+      type: object
+      required: [agent_id, kb_id, kb_version, prompt_id, prompt_version, rag_profile_id, rag_profile_version, model_revision, policy_revision, evaluation_receipt_id]
+      properties:
+        agent_id: {type: string}
+        kb_id: {type: string}
+        kb_version: {type: string}
+        prompt_id: {type: string}
+        prompt_version: {type: string}
+        rag_profile_id: {type: string}
+        rag_profile_version: {type: string}
+        model_revision: {type: string}
+        policy_revision: {type: string}
+        evaluation_receipt_id: {type: string}
