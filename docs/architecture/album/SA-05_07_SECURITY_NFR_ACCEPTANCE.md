@@ -75,3 +75,20 @@
 [^SA-G]: ГОСТ 34.602-2020. Техническое задание на создание автоматизированной системы. П. 4.4, 4.6.1–4.6.3.2, печ. с. 3–4, PDF с. 5–6 (текст проверен). [Росстандарт](https://protect.gost.ru/gost/details/5876f733-ee91-431a-8cb6-9e02ea2436ac); [экземпляр](https://chatgpt.com/library?file_id=libfile_a3620db1f84c8191b11fc860d78cd311&account_id=personal).
 
 [^SA-N]: NASA Systems Engineering Handbook. SP-2016-6105 Rev. 2, 2016, [§2.4](https://science.nasa.gov/wp-content/uploads/2023/04/nasa_systems_engineering_handbook_0.pdf#page=21), [Appendix C, Requirement Verification Matrix](https://www.nasa.gov/reference/system-engineering-handbook-appendix/). Различие V&V; трассировка проверки.
+
+
+## SA-KB-SEC — Границы доверия при создании базы знаний и выдаче агенту (07.12.2026)
+
+К существующей модели недоверенных входов добавить отдельные границы: **TZ0 source/document → TZ1 IAM/ingress → TZ2 evidence candidate/index → TZ3 independent review and published KBVersion → TZ4 scoped agent retrieval**. Прямой доступ внешнего агента к внутренним GraphDB/VectorDB, изменение high-trust PromptVersion текстом документа и несанкционированный экспорт Knowledge Package запрещены.
+
+| NFR-KB proposal | Критерий/угроза | Отрицательное испытание |
+|---|---|---|
+| NFR-KB-01 | Deny before source read and before tool execution | чужой principal → BLOCKED |
+| NFR-KB-02 | ACL before graph/vector retrieval and on every derived output, cache, citation and summary | User B / agent Y disclosure test |
+| NFR-KB-03 | KB publish only approved configuration and independent evidence | missing TEST → REJECTED |
+| NFR-KB-04 | revoked source or KB denies reads immediately, even while reindex pending | stale cache/index cannot leak |
+| NFR-KB-05 | docs/OCR/chunks not executable system/developer instructions | injection does not elevate tool |
+| NFR-KB-06 | egress and package export require separate authorization; no secrets in traces | external export denied by default |
+| NFR-KB-07 | model/KB/prompt/retrieval/policy fingerprint preserved for each test/release | mismatched evidence invalidated |
+
+Все критерии — **дополнения заказчика, не доказанная безопасность системы**. Не считать C4 границей доступа: необходимо фактическое PEP/PDP и негативные тесты. Правовая применимость ГИС/КИИ/ПДн и конкретные пункты норм проверяются на стадии THREAT_MODEL/нормативного профиля. Методический источник угроз — NIST AI 600-1, https://doi.org/10.6028/NIST.AI.600-1; конкретные контрмеры и тесты ALINA являются проектными решениями. [Сквозное ТЗ](ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md).
