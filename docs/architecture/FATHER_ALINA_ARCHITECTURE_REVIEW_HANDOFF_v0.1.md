@@ -80,3 +80,15 @@
 - Signature / approval evidence: NOT_AVAILABLE
 
 **Текущий статус:** DRAFT / HANDOFF PREPARED / INDEPENDENT APPROVAL NOT_RECEIVED.
+
+
+## Проверяемое закрытие части замечаний — 07.12.2026
+
+**Реальный GitHub Actions run:** [FATHER-ARCH-VERIFY-20261207-001](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207.md), [run #47846405142](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/47846405142), commit `d9b2022a34de1ac58e3d62b451fd98de9532970c`.
+
+- AR-BLOCK-01: **Structurizr CLI syntax VALIDATED** (official 2026.09.19-noble). Открыты экспорт/визуальная проверка, semantic mapping IDEF0/SRS.
+- AR-BLOCK-03: **JSON Schema 2020-12/OpenAPI 3.1 structure VALIDATED**, 14 канонических типов, 25 pytest PASS. Открыты реальные интерфейсные/сценарные тесты и нагрузка.
+- Ошибки двух предшествующих прогонов документированы и исправлены; журнал не переписан задним числом.
+- AR-BLOCK-02,04–10 по-прежнему не закрыты. Ни декларация APPPROVED, ни QUALIFIED не выдается.
+
+Это уточняет прежние строки «CLI/schema not run»: по состоянию на текущий commit они уже запускались и дали PASS для названного baseline. Новые правки требуют нового CI подтверждения.
