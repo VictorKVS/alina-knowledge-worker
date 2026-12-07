@@ -47,3 +47,23 @@ jobs:
           docker run --rm -v "$PWD:/usr/local/structurizr" -w /usr/local/structurizr \
             structurizr/structurizr:2026.09.19-noble \
             validate -workspace docs/architecture/c4/alina.dsl
+      - name: Export C4 views as Mermaid diagrams
+        run: |
+          mkdir -p build/architecture/mermaid
+          docker run --rm -v "$PWD:/usr/local/structurizr" -w /usr/local/structurizr \
+            structurizr/structurizr:2026.09.19-noble \
+            export -workspace docs/architecture/c4/alina.dsl -format mermaid -output build/architecture/mermaid
+          python - <<'PY'
+          from pathlib import Path
+          files=list(Path("build/architecture/mermaid").glob("*"))
+          print("Exported view files:",len(files),[f.name for f in files])
+          assert len(files)>=10, f"Expected at least 10 C4 diagrams, found {len(files)}"
+          assert all(f.stat().st_size>20 for f in files), "Empty export detected"
+          PY
+      - name: Upload architecture-as-code diagrams
+        uses: actions/upload-artifact@v4
+        with:
+          name: father-alina-c4-mermaid
+          path: build/architecture/mermaid/
+          if-no-files-found: error
+          retention-days: 30
