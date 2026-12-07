@@ -43,3 +43,8 @@ BRD/SRS/RTM содержат новое правило истории и цит�
 ## Первое квалифицированное изменение статуса части evidence (07.12.2026)
 
 Источник: [CI evidence](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207.md). C4 DSL получает `CLI_VALIDATED`, JSON Schema/OpenAPI `SYNTAX_VALIDATED`, 25 структурных/unit тестов — `PASS` для commit d9b2022a. Полная история ошибок сохранена: два failed, один successful workflow. Включение этих статусов не делает архитектуру APPROVED. Визуальная/семантическая проверка моделей, ACL runtime и расчёты оборудования по-прежнему заблокированы.
+
+
+## Актуализация 07.12.2026 — ADR проверяемости C4 и контрактов
+
+Сохранена история последовательных успешных CI: 25 tests и initial validation → 10 экспортированных C4 (run 47847159476) → 31 tests на JSON Schema lifecycle (run 47847437542) → **44 tests** на KB/Agent semantic contract (run 47847801523). Все тесты относятся к *структуре, алгоритмической согласованности и модели*, не к правам в запущенном сервисе. Подробные evidence logs: [02](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207_02.md), [03](FATHER_ARCHITECTURE_CI_EVIDENCE_20261207_03.md). Для каждого тестового этапа есть commit SHA в протоколе и ссылка на фактический GitHub Action.
