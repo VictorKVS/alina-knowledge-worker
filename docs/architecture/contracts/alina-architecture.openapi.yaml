@@ -184,95 +184,18 @@ components:
     FailClosed: {description: Policy cannot be evaluated; never allow unrestricted fallback}
   schemas:
     PolicyDecision:
-      type: object
-      additionalProperties: false
-      required: [decision, principal_id, resource_id, policy_revision, audit_id]
-      properties:
-        decision: {type: string, enum: [ALLOW, DENY, INDETERMINATE]}
-        principal_id: {type: string}
-        resource_id: {type: string}
-        policy_revision: {type: string}
-        audit_id: {type: string}
-        reason_code: {type: string}
+      $ref: './alina-core-draft.schema.json#/$defs/PolicyDecision'
     KBCandidate:
-      type: object
-      required: [kb_id, tenant_id, candidate_sha256, source_versions, policy_revision]
-      properties:
-        kb_id: {type: string}
-        tenant_id: {type: string}
-        candidate_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
-        source_versions: {type: array, minItems: 1, items: {type: string}}
-        policy_revision: {type: string}
-        status: {type: string, const: CANDIDATE}
+      $ref: './alina-core-draft.schema.json#/$defs/KBCandidate'
     ReviewDecision:
-      type: object
-      required: [reviewer_id, decision, candidate_sha256, evidence_receipt_id, policy_revision]
-      properties:
-        reviewer_id: {type: string}
-        decision: {type: string, enum: [APPROVED, REJECTED, REVIEW_REQUIRED]}
-        candidate_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
-        evidence_receipt_id: {type: string}
-        policy_revision: {type: string}
+      $ref: './alina-core-draft.schema.json#/$defs/ReviewDecision'
     KBVersion:
-      type: object
-      required: [kb_id, tenant_id, version, manifest_sha256, status, revocation_epoch, policy_revision]
-      properties:
-        kb_id: {type: string}
-        tenant_id: {type: string}
-        version: {type: string}
-        manifest_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
-        policy_revision: {type: string}
-        status: {type: string, enum: [APPROVED, PUBLISHED, DEPRECATED, REVOKED]}
-        revocation_epoch: {type: integer, minimum: 0}
+      $ref: './alina-core-draft.schema.json#/$defs/KBVersion'
     RevocationRecord:
-      type: object
-      required: [kb_id, kb_version, actor_id, reason, revocation_epoch, revoked_at]
-      properties:
-        kb_id: {type: string}
-        kb_version: {type: string}
-        actor_id: {type: string}
-        reason: {type: string}
-        revocation_epoch: {type: integer, minimum: 1}
-        revoked_at: {type: string, format: date-time}
+      $ref: './alina-core-draft.schema.json#/$defs/RevocationRecord'
     ScopedRetrievalRequest:
-      type: object
-      required: [principal_id, tenant_id, kb_id, kb_version, query, purpose, trace_id]
-      properties:
-        principal_id: {type: string}
-        tenant_id: {type: string}
-        kb_id: {type: string}
-        kb_version: {type: string}
-        query: {type: string, minLength: 1}
-        purpose: {type: string}
-        trace_id: {type: string}
+      $ref: './alina-core-draft.schema.json#/$defs/ScopedRetrievalRequest'
     ScopedRetrievalResponse:
-      type: object
-      required: [trace_id, status, evidence]
-      properties:
-        trace_id: {type: string}
-        status: {type: string, enum: [FOUND, NO_EVIDENCE, REVIEW_REQUIRED]}
-        evidence:
-          type: array
-          items:
-            type: object
-            required: [claim_id, source_id, edition_id, locator, fragment_sha256]
-            properties:
-              claim_id: {type: string}
-              source_id: {type: string}
-              edition_id: {type: string}
-              locator: {type: string}
-              fragment_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+      $ref: './alina-core-draft.schema.json#/$defs/ScopedRetrievalResponse'
     AgentDesignManifest:
-      type: object
-      required: [agent_id, kb_id, kb_version, prompt_id, prompt_version, rag_profile_id, rag_profile_version, model_revision, policy_revision, evaluation_receipt_id]
-      properties:
-        agent_id: {type: string}
-        kb_id: {type: string}
-        kb_version: {type: string}
-        prompt_id: {type: string}
-        prompt_version: {type: string}
-        rag_profile_id: {type: string}
-        rag_profile_version: {type: string}
-        model_revision: {type: string}
-        policy_revision: {type: string}
-        evaluation_receipt_id: {type: string}
+      $ref: './alina-core-draft.schema.json#/$defs/AgentDesignManifest'
