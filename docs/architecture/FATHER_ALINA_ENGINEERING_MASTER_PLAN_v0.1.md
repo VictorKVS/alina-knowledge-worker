@@ -109,3 +109,17 @@ flowchart TB
 Каждый том 0–9 и каждый из 22 CMP регламентируется [FATHER-ARCH-DESIGN-HISTORY-001](FATHER_ARCHITECTURE_HISTORY_AND_EVIDENCE_STANDARD_v0.1.md). История разработки, голос архитектора и критика вариантов должны находиться **в самом документе**, не только в Git history и отдельном ADR. На всех ступенях: SOURCE/REQ → HISTORY → ALTERNATIVES → FORMULAS/MEASUREMENTS → ARCH_DECISION → C4/API/SECURITY → TCO → TEST → REVIEW. Все формулы без источника имеют статус PROJECT_DERIVATION с явным выводом и допущениями.
 
 **Эталон заполнения:** [FATHER-ADR-CALC-001](FATHER_ARCHITECT_DECISION_CALC_EXAMPLE_v0.1.md): OTUS 10k RPS/200ms, различие LLM и API, закон Литтла и условия его применения, output token demand, GPU replicas только после измерения, TCO/FinOps, 4 альтернативы и история вердикта. Старые документы с неполным изложением не объявлять переписанными; они должны пройти последовательный аудит DOC-HIST-001.
+
+
+## 9. Детальная программа по всем пунктам FATHER (07.12.2026)
+
+Установлена обязательная [матрица 22 CMP](FATHER_ALL_22_COMPONENTS_DETAILED_EXECUTION_v0.1.md) — для каждого компонента история и source, альтернативы, алгоритм, схемы, расчёт нагрузки, размещение и экономика, ИБ, тесты и критерии закрытия. Выпущены первые четыре расширенных архитектурных досье:
+
+- [CMP-02 — IAM / Policy](FATHER_CMP02_IAM_POLICY_ARCHITECT_DECISION_v0.1.md): выбор local PDP+distributed PEP, source/derived ACL, revocation, тесты отказов;
+- [CMP-14 — KB Lifecycle](FATHER_CMP14_KB_LIFECYCLE_ARCHITECT_DECISION_v0.1.md): immutable KB manifests vs mutable DB vs physical snapshots, release gate и отзыв;
+- [CMP-08/09 — Retrieval / GraphRAG](FATHER_CMP08_09_GRAPHRAG_ARCHITECT_DECISION_v0.1.md): сравнение lexical/vector/hybrid/graph, graph traversal и стоимость;
+- [CMP-11/12 — Prompt/RAG Designer](FATHER_CMP11_12_PROMPT_RAG_DESIGNER_ARCHITECT_DECISION_v0.1.md): дизайн AgentRequirement→Prompt/RAG candidates→independent Eval→AgentDesignManifest.
+
+Все паспорта содержат фактическую цепочку предпроектных обоснований и **проектную** историю; ссылки и краткие ограничения источников, альтернативы, спецификацию I/O, CALC-ID, рост по DEP, финансовые статьи и позитивные/негативные сценарии. Система ещё не реализована, измерения не проводились.
+
+Документальный структурный gate: [test_father_design_dossiers.py](../../tests/architecture/test_father_design_dossiers.py) — проверка наличия основных разделов, вариантов, тестов и статуса; **не равна** проверке истинности выводов и **не запускалась в CI**. Открыт ретроспективный [аудит](FATHER_DOCUMENT_HISTORY_AUDIT_v0.1.md).
