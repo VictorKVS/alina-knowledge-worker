@@ -179,7 +179,7 @@ components:
     version: {name: version, in: path, required: true, schema: {type: string, minLength: 1}}
   responses:
     Forbidden: {description: Authenticated caller lacks permission; no sensitive details}
-    Conflict: {description: Invalid version, lifecycle transition, or configuration fingerprint}
+    Conflict: {description: "Invalid version, lifecycle transition, or configuration fingerprint"}
     Unauthenticated: {description: Authentication required}
     FailClosed: {description: Policy cannot be evaluated; never allow unrestricted fallback}
   schemas:
