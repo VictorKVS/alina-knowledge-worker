@@ -463,3 +463,24 @@
 - [Спецификация SA-AI-01–10](SA-AI_INTELLIGENT_REQUIREMENTS.md): 40 уникальных кандидатов и 40 оракулов, родительские SYS-G/BR-21, научные сноски по месту.
 - [Протокол оценивания](SA-AI_EVALUATION_PROTOCOL.md): 20 метрик, 10 сравнительных экспериментов; все NOT_RUN.
 Структурный readback: 40 ID, 18 различных родительских групп, 0 неразрешённых родительских ссылок, 131 вхождений сносок, 0 неразрешённых. Не проверены семантическая атомарность, утверждение порогов и натурное качество. BA-GATE и SA-GATE остаются открыты.
+
+
+## SA-KB-01 — Дополнение требований к управляемой базе знаний для агента (07.12.2026)
+
+**Не заменяет** исходные `SYS-G19`/`SYS-G20` и ранее записанные системные сценарии. Новые пункты `SYS-KB-01–09` имеют статус `PROPOSED`, требуют review и включения в двунаправленную RTM.
+
+| ID | Проверяемое системное требование | Предусловие / реакция | Oracle / сценарий |
+|---|---|---|---|
+| SYS-KB-01 | Принимать типизированное AgentRequirement с предметной областью, задачами, principal и полномочиями | Если principal неизвестен, создание запрещено | KB-T01 |
+| SYS-KB-02 | Хранить source/edition/fragment/claim с SHA, точным локатором и ACL | Без локатора/прав кандидат не активируется | KB-T02/03 |
+| SYS-KB-03 | Разделять KnowledgeBaseCandidate и Published KBVersion с immutable manifest | Без review не выдавать published статус | KB-T04 |
+| SYS-KB-04 | Фиксировать PromptVersion, RetrievalManifest, KBVersion, модель и policy в AgentDesignManifest | Несовместимые версии запрещены | KB-T05 |
+| SYS-KB-05 | Проверять effective permissions на source/chunk/node/edge/derived answer/cache | User B или чужой агент получают DENIED без утечки | KB-T08/09 |
+| SYS-KB-06 | Публиковать только после независимого теста, evidence и решения человека | TEST не выполнен → нет PUBLISHED | KB-T07 |
+| SYS-KB-07 | По отзыву source/KBVersion останавливать выдачу до переиндексации | Старый кэш/граф не даёт доступ | KB-T10 |
+| SYS-KB-08 | Открывать агентам только scoped Knowledge Retrieval API | Нет прямого внешнего подключения к GraphDB/VectorDB | KB-T09 |
+| SYS-KB-09 | Независимо сравнивать Prompt/RAG стратегии, изолируя TEST от оптимизатора | Любой доступ оптимизатора к TEST → gate FAIL | KB-T06/11 |
+
+**Обязательная связь:** BR-21-19 → `SYS-G19` → `SYS-KB-01–09` → D52–D59 и новые KB-концептуальные сущности → архитектурные блоки `kb`/`agentdesign`/`iam`/`retrieval` → TEST/RTM. Полный [матрицированный пакет](ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md). C4 расположен в отдельной ветке PR #10 и не объявляется утверждённым. 
+
+**Основание:** ISO/IEC/IEEE 29148:2018, [официальная запись](https://www.iso.org/standard/72089.html) (структура требований, полный текст/пункты `SOURCE_SECTION_REQUIRED`); W3C PROV-DM [Recommendation, 2013](https://www.w3.org/TR/prov-dm/) для связей происхождения; конкретные `SYS-KB` — требования заказчика ALINA, не цитаты стандартов.
