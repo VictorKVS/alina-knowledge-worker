@@ -89,3 +89,10 @@ AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, дет�
 [Регламент истории и доказательств](FATHER_ARCHITECTURE_HISTORY_AND_EVIDENCE_STANDARD_v0.1.md) и [рабочий пример расчёта OTUS](FATHER_ARCHITECT_DECISION_CALC_EXAMPLE_v0.1.md). Помимо схемы, контракта и ПМИ, теперь обязательно включать историю постановки/изменений, рассмотренные альтернативы, ADR, формулы с единицами и допущениями, привязанные цитаты/источники, ресурсную и экономическую оценку, тесты и экспертное решение.
 
 Для каждого ADD/CMP обязателен флаг `DOC-HIST-001 = VERIFIED | INCOMPLETE | NOT_APPLICABLE_JUSTIFIED`; начальный статус ранее созданных чертежей `INCOMPLETE` до реальной аудиторской сверки. Формальная compliance по ГОСТ и ГИС/КИИ/ПДн определяется отдельно по актуальным нормам.
+
+
+### Полные архитектурные досье компонентов FATHER (07.12.2026)
+
+[Матрица заданий для CMP-01…CMP-22](FATHER_ALL_22_COMPONENTS_DETAILED_EXECUTION_v0.1.md), отдельные подробные черновики [CMP-02 IAM](FATHER_CMP02_IAM_POLICY_ARCHITECT_DECISION_v0.1.md), [CMP-14 KB](FATHER_CMP14_KB_LIFECYCLE_ARCHITECT_DECISION_v0.1.md), [CMP-08/09 GraphRAG](FATHER_CMP08_09_GRAPHRAG_ARCHITECT_DECISION_v0.1.md), [CMP-11/12 Agent Designer](FATHER_CMP11_12_PROMPT_RAG_DESIGNER_ARCHITECT_DECISION_v0.1.md). Для остальных CMP полный блоковый паспорт остаётся TODO.
+
+Каждое досье подчиняется FATHER-DOC-HIST и имеет собственные принятые альтернативы (пока только PROPOSED), сценарии безопасности и ПМИ, формулы и расчётную спецификацию, но не содержит результатов выполнения тестов. [Проверка структуры](../../tests/architecture/test_father_design_dossiers.py) добавлена как код, CI NOT_RUN.
