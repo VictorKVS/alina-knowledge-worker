@@ -33,3 +33,8 @@ BRD/SRS/RTM содержат новое правило истории и цит�
 ## Актуализация 07.12.2026 — досье критических блоков
 
 Начальные подробные истории и архитектурные аргументы добавлены в [CMP-02 IAM](FATHER_CMP02_IAM_POLICY_ARCHITECT_DECISION_v0.1.md), [CMP-14 KB](FATHER_CMP14_KB_LIFECYCLE_ARCHITECT_DECISION_v0.1.md), [CMP-08/09 retrieval](FATHER_CMP08_09_GRAPHRAG_ARCHITECT_DECISION_v0.1.md), [CMP-11/12 designer](FATHER_CMP11_12_PROMPT_RAG_DESIGNER_ARCHITECT_DECISION_v0.1.md). Эти документы содержат 11 одинаковых разделов, конкретные альтернативы, I/O и алгоритм, CALC-ID, scale/placement/economics и неисполненные тесты. Статус по текущему gate: `DRAFT, DOCUMENTED_CANDIDATE, EVIDENCE_INCOMPLETE`. Точные страницы части источников, численные исходные данные и экспертиза отсутствуют. Полный реестр 22 программных задач: [матрица](FATHER_ALL_22_COMPONENTS_DETAILED_EXECUTION_v0.1.md). 
+
+
+## Актуализация: комплект передан на PRE-REVIEW (07.12.2026)
+
+Созданы [шесть C4 L3 представлений и UML/DFD/ER/Deployment](FATHER_ALINA_L3_SEQUENCE_DFD_ER_DEPLOYMENT_v0.1.md), [14 JSON контрактов](contracts/alina-core-draft.schema.json), [OpenAPI](contracts/alina-architecture.openapi.yaml), [8 ADR](FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md), [ведомость приёмки](FATHER_ALINA_ARCHITECTURE_REVIEW_HANDOFF_v0.1.md). Выполнена только структурная сверка связности локальных ссылок и названий схем. Статус документации COMPONENT MODEL DRAFT / PRE-REVIEW, все нерешённые вопросы AR-BLOCK-01…10 остаются в силе. Для полного «завершено архитектором» не хватает оригинальных источников, machine rendering/schema validation, измерений и подписанного решения.
