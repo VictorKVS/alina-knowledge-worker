@@ -71,3 +71,14 @@ AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, дет�
 Для любой схемы (C4, IDEF0, DFD, ER, BPMN/DMN, Deployment) требуется SOURCE паспорт из четырех треков: [OTUS 01–31](ALINA_OTUS_01_31_SOURCE_TRACE_v0.1.md) · [книги и алгоритмы](ALINA_LITERATURE_ALGORITHM_TRACE_v0.1.md) · [ГОСТ/ГИС/КИИ/ПДн](ALINA_RU_GIS_KII_PDN_GOST_REQUIREMENTS_v0.1.md) · [библиографический реестр](ALINA_ARCHITECTURE_SOURCES_REGISTER_v0.1.md). Каждая проверяемая норма и научный алгоритм — ссылка непосредственно возле модельного элемента/решения, а также точный locator/version/дата применимости в RTM.
 
 Отдельный status gate: `INVENTORIED`, `SOURCE_READ`, `CLAUSE_VERIFIED`, `APPLICABILITY_DECIDED`, `ARCH_MAPPED`, `TEST_DESIGNED`, `EVIDENCE_PASSED`. До полного доказательного следа архитектура DRAFT; регистрацию источника нельзя считать выполнением стандарта.
+
+
+
+### Новые инженерные материалы по программе реализации и масштабированию
+
+1. [FATHER-ALINA-ENGINEERING-MASTER-PLAN](FATHER_ALINA_ENGINEERING_MASTER_PLAN_v0.1.md) — тома 0–9, фазы P0–P8, размещение и самостоятельные критерии архитектора/заказчика.
+2. [ALINA-PROGRAM-DESIGN](ALINA_PROGRAM_BLOCKS_AND_BUILD_PLAN_v0.1.md) — 22 логических блока, модульные Python-пакеты/протоколы, security/qualification contracts.
+3. [ALINA-CAPACITY-ECONOMICS](ALINA_CAPACITY_ECONOMICS_v0.1.md) — 8 классов нагрузки, 4 числовых примера, 5 фаз размещения, TCO, нагрузочный урок OTUS 10k API RPS.
+4. [Расчётный Python-инструмент](../../tools/architecture/capacity_model.py), [JSON допущений](models/capacity_scenarios_v0.1.json), [проектные unit-тесты](../../tests/architecture/test_capacity_model.py). Структурные математические формулы перепроверены, но запуск pytest/CI и benchmark НЕ выполнены.
+
+**Gate на будущие block паспорта:** каждый CMP-01…CMP-22 обязан иметь ссылку на CAP/IDEF0/C4/REQ, реальные входы/выходы и test ID, затем алгоритмические и экономические ограничения. Исходный блоковый реестр пока не является контрактом на написание каждого файла реализации.
