@@ -63,3 +63,24 @@ Each architecture-significant block statement follows: source and exact excerpt/
 ## 7. End of block decision
 
 Qualification status: NOT_QUALIFIED until approved evidence. Reviewer and owner approval are separate from coder's test claims. Any changed interface, source applicability, graph relationship, access rule or model triggers impact analysis for all dependent blocks.
+
+
+## 0A. Обязательная история разработки и аргументация архитектора (дополнение 07.12.2026)
+
+**Необязательных «красивых» блоков без обоснования больше нет.** Для каждого CAP/IDEF0/CMP и любого программного модуля обязательно вести историю решения по [FATHER-ARCH-DESIGN-HISTORY-001](FATHER_ARCHITECTURE_HISTORY_AND_EVIDENCE_STANDARD_v0.1.md). Если исторических данных нет, поставить `UNKNOWN/RECONSTRUCTION_REQUIRED`, а не придумать события.
+
+| Обязательное поле | Требуемое содержание |
+|---|---|
+| HISTORY / change triggers | кто поставил задачу, что изменилось, история отклонённых вариантов, дата/версия Git |
+| SOURCE-CITATIONS | оригиналы OTUS / автор-книга-глава-страница / ГОСТ-пункт / НПА-редакция; короткие проверенные цитаты возле соответствующего тезиса |
+| ALTERNATIVES | минимум baseline и альтернативный способ; преимущества/ограничения/риски |
+| ARCHITECT_DECISION | ADR, аргументы выбора по качеству, риску, latency, maintainability и экономике |
+| CALC | CALC-ID, формула/источник/полный вывод, размерности, единицы, фактические или assumed inputs, чувствительность |
+| SCALING/PLACEMENT | нагрузочный профиль, репликация, GPU/CPU/RAM/disk, отказоустойчивость, trust boundary, full vs MVP |
+| FINOPS | CAPEX/OPEX/TCO и цена принятого результата, альтернативы заказчику |
+| TEST/EVIDENCE | test oracle, dataset/fixture, версия расчёта, benchmark, негативные испытания, статус |
+| REVIEW/SIGNOFF | владелец, архитектор, ИБ, QA, финальный статус и основания пересмотра |
+
+**Пример заполнения:** [CALC-001 и ADR](FATHER_ARCHITECT_DECISION_CALC_EXAMPLE_v0.1.md) для 10k RPS/200ms в OTUS. Агрегировать только измеренные и сопоставимые нагрузки. Нельзя переносить условный сценарий API на модельную LLM throughput.
+
+**Gate:** паспорт без HISTORY/SOURCE/ADR/CALC/PLACEMENT/SECURITY/TEST/ECONOMICS получает `DRAFT/INCOMPLETE`. Для неприменимых формул или расходов — `NOT_APPLICABLE` с записанным обоснованием, не пустое место.
