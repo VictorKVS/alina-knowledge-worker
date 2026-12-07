@@ -64,3 +64,10 @@ AR-00/01: контекст, Capability Map и ICOM. Затем C4 L1/L2, дет�
 [Матрица бизнес- и системного анализа → архитектура → ПМИ](ALINA_KB_BA_SA_ARCH_TRACE_v0.1.md) добавлена как обязательный вход архитектурного review. Новые BR-KB/SYS-KB имеют статус **PROPOSED**; исходные BR-21-19/SYS-G19 и процессы I01–I16 не заменяются. Каждая схема KB должна быть связана с approved business objective, exact data producer/consumer, service principal, source ACL, revision, review decision и отрицательными тестами.
 
 **Не путать:** evidence graph ≠ published KB; published KB ≠ approved agent configuration; approved Prompt/RAG ≠ запущенная/проверенная production система. Все промежуточные стадии имеют собственные паспорта и gate.
+
+
+### SOURCE BASELINE 07.12.2026 — новая обязательная часть всех архитектурных чертежей
+
+Для любой схемы (C4, IDEF0, DFD, ER, BPMN/DMN, Deployment) требуется SOURCE паспорт из четырех треков: [OTUS 01–31](ALINA_OTUS_01_31_SOURCE_TRACE_v0.1.md) · [книги и алгоритмы](ALINA_LITERATURE_ALGORITHM_TRACE_v0.1.md) · [ГОСТ/ГИС/КИИ/ПДн](ALINA_RU_GIS_KII_PDN_GOST_REQUIREMENTS_v0.1.md) · [библиографический реестр](ALINA_ARCHITECTURE_SOURCES_REGISTER_v0.1.md). Каждая проверяемая норма и научный алгоритм — ссылка непосредственно возле модельного элемента/решения, а также точный locator/version/дата применимости в RTM.
+
+Отдельный status gate: `INVENTORIED`, `SOURCE_READ`, `CLAUSE_VERIFIED`, `APPLICABILITY_DECIDED`, `ARCH_MAPPED`, `TEST_DESIGNED`, `EVIDENCE_PASSED`. До полного доказательного следа архитектура DRAFT; регистрацию источника нельзя считать выполнением стандарта.
