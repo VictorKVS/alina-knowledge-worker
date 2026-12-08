@@ -119,6 +119,18 @@ class DomainPortTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "INCOMPLETE_PARSE"):
             oracle.coverage({**data, "pages":[{"page":1,"status":"REVIEW_REQUIRED","block_ids":[],"defect_codes":["OCR"]}]})
 
+    def test_text_ranges_no_fake_page(self):
+        data = fixture("TextParseResult")
+        b = fixture("TextContentBlock")
+        data["blocks"] = [b]
+        self.assertTrue(valid("TextParseResult", data))
+        self.assertFalse(valid("TextContentBlock", {**b, "page":1}))
+        oracle.text_coverage(data, 1)
+        with self.assertRaisesRegex(ValueError, "TEXT_GAP"):
+            oracle.text_coverage(data, 2)
+        with self.assertRaisesRegex(ValueError, "TEXT_RANGE"):
+            oracle.text_coverage({**data, "blocks":[{**b, "offset_end":0}]}, 1)
+
     def test_index_count_oracle(self):
         data = fixture("IndexManifest")
         oracle.index_ready(data)
