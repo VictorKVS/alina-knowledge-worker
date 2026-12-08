@@ -527,3 +527,14 @@
 Состояния Task: CREATED → ADMITTED → RUNNING → REVIEW_REQUIRED либо READY_DRAFT → RELEASED (после решения, когда требуется). BLOCKED/FAILED/CANCELLED — отдельные терминальные outcomes с квитанцией; повтор — новый run с прежним idempotency key и ссылкой, не повтор побочного эффекта. KB: CANDIDATE → APPROVED → PUBLISHED → DEPRECATED/REVOKED; несуществующая/отозванная версия никогда не разрешает retrieval. Не выдавать статус APPROVED из LLM.
 
 **Ограничения:** пользовательский scope на источник/фрагмент/граф/производное; обработка синтетического набора; no external API; отсутствие автопринятия юридических решений. Параметры ТЗ ниже являются предложенными, независимый SA gate OPEN.
+
+
+## v0.3 — FULL: типизированная трасса системных групп (08.12.2026)
+Исторические строки SYS-VC не заменяются и не объявляются атомизированными. Полный контекст [LLD](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-target-architecture-otus-01-30/docs/architecture/ALINA_COMPONENT_DETAILED_MODELS_v0.4.md); [схема](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-target-architecture-otus-01-30/docs/architecture/contracts/alina-core-draft.schema.json). FULL-PROPOSED, вне TZ-M01–16.
+| CMP | Группы SYS | Контракт / вход-выход | Оракул отдельного испытания |
+|---|---|---|---|
+| CMP-19 | SYS-G13/G18/G16/G22 | ProfileRequest → MethodPackage | FULL-T19: недостающая компетенция явная, дубли метода отвергнуты, не QUALIFIED |
+| CMP-20 | SYS-G09/G10/G11/G12/G16/G22 | ExpertLabRequest → ExpertLabResult | FULL-T20: отдельные SUPPORT/REFUTE, отсутствие независимости блокирует |
+| CMP-21 | SYS-G14/G20 | BacktestRequest → BacktestResult | FULL-T21: availability≤origin для train, test после origin, одинаковый baseline, нулевой denominator → N/A |
+| CMP-22 | SYS-G15/G17/G19/G22 | ExportRequest → ExportResult | FULL-T22: проверка scope, лицензии, пути, подписи, квитанции и отзыва перед передачей |
+Системное правило: `ServerContext` формируется на доверенной стороне; `BacktestRequest` доступен только evaluator, predictor не видит TEST. Новый реестр FULL отдельный от MVP и не изменяет ранее согласованные 16 требований. Критерии статические/референсные, runtime NOT_RUN.
