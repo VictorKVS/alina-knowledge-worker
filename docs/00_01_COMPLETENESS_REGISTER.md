@@ -421,3 +421,18 @@ PR8: 92; PR10: 85; уникальных путей: 176. Снимок списк
 - `tools/architecture/validate_openapi.py` — PR10; INVENTORIED
 
 V00-09: матрица 22×25 создана, внутренние блоки и приёмка открыты. V00-08: снимок обновлён, полное дерево OPEN. V00-10: согласование OPEN. Проценты не повышены.
+
+
+## Содержательная редакция томов 01–08 — 08.12.2026
+**Не новый план.** Доработаны канонические материалы по обеим действующим веткам. Единое ТЗ первого среза: [04_TECHNICAL_SPECIFICATION.md](04_TECHNICAL_SPECIFICATION.md). Исторические PR8/PR10 не объединены автоматическим merge; ссылки указывают на исходную ветку. Документарная проверка выполнена чтением сохранённых blob; нормативная/предметная приёмка и product tests не выполнены.
+| Том | Фактически добавлено | Артефакт | Статус и остаточный gate |
+|---|---|---|---|
+| 01 | AS-IS/TO-BE, scope, расчёт ценности, 4 доп. аналога, эксперимент | [Концепция](01_CONCEPT_REVIEW.md), [аналоги](01_05_ALTERNATIVES_AND_BUILD_BUY.md) | DRAFT; интервью, лицензии, опытное сравнение, утверждение OPEN |
+| 02 | 8 бизнес-операций, DMN decision rule, синтетический пример и отказ | [BRD](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BRD_ALINA_v0.1.md) | DRAFT; полный BPMN/FEEL walkthrough и независимая сверка OPEN |
+| 03 | 16 сквозных обязательств, состояния и контекст безопасности | [SRS](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA-01_SRS.md) | STRUCTURAL_PASS (16/16 совпадают с ТЗ); 389 исторических строк побайтно по строкам сохранены; атомизация и semantic review OPEN |
+| 04 | Единое ТЗ, 16 FR bundles, 9 NFR, 16 oracle, критерии качества и ограниченный стенд | [ТЗ](04_TECHNICAL_SPECIFICATION.md) | REVIEW_REQUIRED; параметры предлагаемые, согласование и независимый ПМИ OPEN |
+| 05 | ADR-009/010/011: публикация/отзыв, память, retrieval/runtime | [ADR](architecture/FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md) | PROPOSED; опытные измерения/ревью OPEN |
+| 06 | сквозной HLD, 9 потоков и trust boundaries | [HLD](architecture/FATHER_ALINA_L3_SEQUENCE_DFD_ER_DEPLOYMENT_v0.1.md) | DRAFT; визуальный review, formal DFD и проверка новых представлений OPEN |
+| 07 | 18 CMP methods с I/O, алгоритмическими шагами и oracle; 4 FULL ports; state/publish/revoke | [LLD](architecture/ALINA_PROGRAM_BLOCKS_AND_BUILD_PLAN_v0.1.md) | DRAFT; полные 25 позиций для внутренних блоков, formal UML и независимые tests OPEN |
+| 08 | ERD, ключи/типизация/ACL lineage, lifecycle, projection/restore/migration | [Данные](architecture/ALINA_KNOWLEDGE_BASE_SECURITY_ARCHITECTURE_v0.1.md) | DRAFT; миграции и обновлённые машинные схемы, семантическая проверка OPEN |
+Проверка 08.12: 9 содержательных файлов перечитаны; 16 TZ-M IDs уникальны, одноимённые строки в SRS и ТЗ одинаковы; 389 SYS-VC строк совпадают с исходным снимком; все 18 CMP MVP упомянуты в TZ-M, LLD имеет 18 уникальных строк; 9 TZ-N, 8 бизнес-операций. Никакого подтверждения тестов продукта этим не заявлено. Редакция включает инженерное содержание 8/8 томов; **это охват текущей доработкой, не 100% приёмки**. Формула §0 плана применяется после согласования знаменателя; предыдущие рабочие проценты не повышать автоматически.
