@@ -436,3 +436,18 @@ V00-09: матрица 22×25 создана, внутренние блоки и
 | 07 | 18 CMP methods с I/O, алгоритмическими шагами и oracle; 4 FULL ports; state/publish/revoke | [LLD](architecture/ALINA_PROGRAM_BLOCKS_AND_BUILD_PLAN_v0.1.md) | DRAFT; полные 25 позиций для внутренних блоков, formal UML и независимые tests OPEN |
 | 08 | ERD, ключи/типизация/ACL lineage, lifecycle, projection/restore/migration | [Данные](architecture/ALINA_KNOWLEDGE_BASE_SECURITY_ARCHITECTURE_v0.1.md) | DRAFT; миграции и обновлённые машинные схемы, семантическая проверка OPEN |
 Проверка 08.12: 9 содержательных файлов перечитаны; 16 TZ-M IDs уникальны, одноимённые строки в SRS и ТЗ одинаковы; 389 SYS-VC строк совпадают с исходным снимком; все 18 CMP MVP упомянуты в TZ-M, LLD имеет 18 уникальных строк; 9 TZ-N, 8 бизнес-операций. Никакого подтверждения тестов продукта этим не заявлено. Редакция включает инженерное содержание 8/8 томов; **это охват текущей доработкой, не 100% приёмки**. Формула §0 плана применяется после согласования знаменателя; предыдущие рабочие проценты не повышать автоматически.
+
+
+## Проектное согласование и второй содержательный слой — 08.12.2026
+Владелец согласовал проектную редакцию восьми томов в диалоге, продолжение инженерного наполнения разрешено. Это не формальная подпись заказчика, не независимая квалификация, не согласование каждого SLA, не merge PR8/PR10.
+| Том | Новое инженерное содержание и результат |
+|---|---|
+| 02–03 | [BRD→CMP](architecture/ALINA_PROGRAM_BLOCKS_AND_BUILD_PLAN_v0.1.md), проверка BR-21 ID; машинная RTM 18 CMP → TZ-M/TZ-T01–16 |
+| 04 | [ТЗ](04_TECHNICAL_SPECIFICATION.md) PROJECT BASELINE / OWNER AGREED; отдельные критерии и поставка по-прежнему требуют предметной проверки |
+| 06–07 | LLD ICOM, декомпозиция, контроли/механизмы, автоматы и BR для 22 CMP, включая FULL-кандидаты |
+| 08–09 | 76 канонических схем (14 исходных + 62 новых), 18 request/result пар, PDF pages vs TXT/MD byte offsets, ошибки и trusted context |
+| 10–11 | Чистые межзаписные oracle и исполняемые проверки 18 CMP; не runtime enforcement |
+| 12–14 | Архитектурный CI PASS на конкретном commit; квалификация продукта и эксплуатация не подтверждены |
+Новые артефакты: [схема](architecture/contracts/alina-core-draft.schema.json), [портовая RTM](architecture/contracts/alina-domain-ports.json), [oracle](../tools/architecture/validate_domain_invariants.py), [контрактные тесты](../tests/architecture/test_domain_ports.py). 
+Доказательство: локальная команда `python -m unittest discover -s tests/architecture -p 'test_*py' -q` в выбранном минимальном наборе (17/17); [CI 48151872483](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/48151872483) на c10321513093621f14b17e71ca7c3bf42a762615: 65 passed in 0.56s, OpenAPI 3.1.0 с 76 bundled canonical schemas, Structurizr validate и экспорт 10 C4 views PASS. Это фактический CI на указанный commit, не на все будущие изменения; внешний review LLD 0.3 и эксплуатационные тесты не выполнены.
+[Матрица](00_02_COMPONENT_COMPLETENESS_MATRIX.md): 368 P, 182 ?, 0 A из 550. V00-10: согласование проекта зафиксировано, предметная приёмка отдельно. Не означает 66,9% реализованной/квалифицированной системы.
