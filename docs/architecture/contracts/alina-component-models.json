@@ -1,0 +1,889 @@
+{
+  "version": "0.4",
+  "status": "DESIGN_ONLY",
+  "sources": {
+    "HTTP": [
+      "RFC 9110 §9.2.2",
+      "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2",
+      "Idempotency semantics; delivery keys and transactions are ALINA design."
+    ],
+    "ABAC": [
+      "NIST SP 800-162 (2019), Abstract",
+      "https://csrc.nist.gov/pubs/sp/800/162/upd2/final",
+      "Attributes of subject, object, action and environment govern policy; local epoch/tenant rules are own implementation."
+    ],
+    "PROV": [
+      "W3C PROV-DM §5.2.1 Derivation",
+      "https://www.w3.org/TR/prov-dm/#term-Derivation",
+      "Link derived and used entities with activity; ALINA locators, grants and hashes are additional design."
+    ],
+    "NIST": [
+      "NIST AI 600-1, MS-2.3-002/003, MS-2.5-001",
+      "https://doi.org/10.6028/NIST.AI.600-1",
+      "Empirical evaluation and release oversight; thresholds and role separation are own design."
+    ],
+    "RAG": [
+      "Lewis et al., NeurIPS 2020, Abstract",
+      "https://papers.nips.cc/paper_files/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html",
+      "Retrieval-augmented generation is an alternative, not a measured ALINA baseline."
+    ],
+    "GRAPH": [
+      "Edge et al., arXiv:2404.16130v2, Abstract",
+      "https://arxiv.org/abs/2404.16130",
+      "GraphRAG is a candidate for corpus-level questions; this does not establish ACL or local performance."
+    ],
+    "OWASP": [
+      "OWASP LLM01:2025 Prompt Injection",
+      "https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+      "Untrusted content can influence model behavior; use isolated tool gateway and explicit authority."
+    ],
+    "JCS": [
+      "RFC 8785 §3",
+      "https://www.rfc-editor.org/rfc/rfc8785.html#section-3",
+      "Canonical representation for stable digests; use compliant library and test vectors, not ad hoc sorted JSON."
+    ],
+    "BAGIT": [
+      "RFC 8493 §2.1.3",
+      "https://www.rfc-editor.org/rfc/rfc8493.html",
+      "Package file manifests and integrity; confidentiality, signature, authorization and revoke remain ALINA controls."
+    ],
+    "TIME": [
+      "Hyndman & Athanasopoulos, FPP3 Chapter 5, time series cross-validation",
+      "https://otexts.com/fpp3/toolbox.html",
+      "Rolling forecast origin; use only data available at origin; no claimed forecast accuracy."
+    ]
+  },
+  "components": [
+    {
+      "id": "CMP-01",
+      "name": "API Gateway",
+      "scope": "MVP",
+      "caller": "UserClient",
+      "input": "UserRequest",
+      "output": "JobReceipt",
+      "store": "JobStore",
+      "key": "job_id",
+      "partition": "tenant_id + delivery_key",
+      "method": "admit",
+      "precondition": "validate request limits and trusted identity",
+      "adapter": "IAM",
+      "action": "authorize action",
+      "commit": "create once with digest and receipt",
+      "failure": "CONFLICT on reused key with different SHA; DENIED before read",
+      "sources": [
+        "HTTP",
+        "ABAC"
+      ],
+      "adr": [
+        "ADR-FTH-001",
+        "ADR-FTH-002"
+      ],
+      "erd": "Job: (tenant,id); UNIQUE(tenant,delivery_key); receipt FK job",
+      "calculation": "L=λW for mean concurrency; cap inflight and payload before admission",
+      "requirements": [
+        "TZ-M01",
+        "TZ-M08"
+      ],
+      "tests": [
+        "TZ-T01",
+        "TZ-T08"
+      ],
+      "request": "CMP01Request",
+      "result": "CMP01Result"
+    },
+    {
+      "id": "CMP-02",
+      "name": "Identity Policy",
+      "scope": "MVP",
+      "caller": "Authenticated service",
+      "input": "ServerContext + resource/action",
+      "output": "PolicyDecision",
+      "store": "PolicyStore",
+      "key": "policy_revision",
+      "partition": "tenant_id + principal_id + resource_id",
+      "method": "decide",
+      "precondition": "load current mandate and dependency labels",
+      "adapter": "PolicyRepository",
+      "action": "evaluate deny/default, scope and epoch",
+      "commit": "persist redacted decision receipt",
+      "failure": "unknown or stale revision → DENIED; no data read",
+      "sources": [
+        "ABAC"
+      ],
+      "adr": [
+        "ADR-FTH-004",
+        "ADR-FTH-009"
+      ],
+      "erd": "PolicyRevision:(tenant,revision); Decision:(tenant,audit_id) FK revision; scope membership FK principal",
+      "calculation": "effective scope = intersection of mandate, policy, grounds and binding; empty → deny",
+      "requirements": [
+        "TZ-M01",
+        "TZ-M06",
+        "TZ-M12",
+        "TZ-M14"
+      ],
+      "tests": [
+        "TZ-T01",
+        "TZ-T06",
+        "TZ-T12",
+        "TZ-T14"
+      ],
+      "request": "CMP02Request",
+      "result": "CMP02Result"
+    },
+    {
+      "id": "CMP-03",
+      "name": "Source Registry",
+      "scope": "MVP",
+      "caller": "API Gateway",
+      "input": "SourceHandle",
+      "output": "IntakeReceipt",
+      "store": "SourceStore",
+      "key": "source_id + edition_id",
+      "partition": "tenant_id + delivery_key",
+      "method": "register",
+      "precondition": "authorize handle, bounded read and hash stable bytes",
+      "adapter": "ObjectStore",
+      "action": "compare digest and bytes, write immutable object",
+      "commit": "atomic source/intake/outbox commit",
+      "failure": "hash mismatch or changed bytes → CONFLICT, remove staged object if orphaned",
+      "sources": [
+        "PROV",
+        "HTTP"
+      ],
+      "adr": [
+        "ADR-FTH-009"
+      ],
+      "erd": "SourceVersion:(tenant,source,edition); Intake:(tenant,intake_id) FK version, UNIQUE(tenant,delivery_key)",
+      "calculation": "SHA256 bytes; streaming time O(B), working memory O(block_size)",
+      "requirements": [
+        "TZ-M01"
+      ],
+      "tests": [
+        "TZ-T01"
+      ],
+      "request": "CMP03Request",
+      "result": "CMP03Result"
+    },
+    {
+      "id": "CMP-04",
+      "name": "Parser",
+      "scope": "MVP",
+      "caller": "Source Registry",
+      "input": "SourceVersionRef",
+      "output": "ParseResult / TextParseResult",
+      "store": "RepresentationStore",
+      "key": "source_id + edition_id + parser_revision",
+      "partition": "tenant_id + source + edition",
+      "method": "parse",
+      "precondition": "verify source hash and media; bounded worker",
+      "adapter": "SandboxParser",
+      "action": "PDF enumerate page, text/scan OCR; TXT/MD normalize UTF-8",
+      "commit": "write blocks and coverage; report defects",
+      "failure": "missing page → REVIEW_REQUIRED; timeout/invalid media no DONE",
+      "sources": [
+        "PROV",
+        "OWASP"
+      ],
+      "adr": [
+        "ADR-FTH-004"
+      ],
+      "erd": "Representation:(tenant,source,edition,parser_revision); Block FK representation; page OR byte range not both",
+      "calculation": "coverage = addressed pages/expected pages; all expected pages and no blocking defect for COMPLETE",
+      "requirements": [
+        "TZ-M02",
+        "TZ-M14"
+      ],
+      "tests": [
+        "TZ-T02",
+        "TZ-T14"
+      ],
+      "request": "CMP04Request",
+      "result": "CMP04Result"
+    },
+    {
+      "id": "CMP-05",
+      "name": "Evidence Extractor",
+      "scope": "MVP",
+      "caller": "Parser",
+      "input": "ContentBlock or TextContentBlock",
+      "output": "ClaimCandidate",
+      "store": "ClaimStore",
+      "key": "claim_id",
+      "partition": "tenant_id + claim_id",
+      "method": "extract",
+      "precondition": "validate fragment digest, scope, pinned schema",
+      "adapter": "LocalExtractor",
+      "action": "propose claims with locator and exact substring check",
+      "commit": "record candidate and distinct evidence links",
+      "failure": "unresolved ground → REVIEW_REQUIRED; no automatic VERIFIED",
+      "sources": [
+        "PROV",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-003"
+      ],
+      "erd": "Claim:(tenant,claim); Evidence:(tenant,claim,source,edition,locator,fragmenthash) FK claim & source",
+      "calculation": "grounded candidate rate = valid exact grounds / extracted claims; zero denominator N/A",
+      "requirements": [
+        "TZ-M03"
+      ],
+      "tests": [
+        "TZ-T03"
+      ],
+      "request": "CMP05Request",
+      "result": "CMP05Result"
+    },
+    {
+      "id": "CMP-06",
+      "name": "Graph Builder",
+      "scope": "MVP",
+      "caller": "Evidence Extractor",
+      "input": "GraphDelta",
+      "output": "GraphRevision",
+      "store": "GraphStore",
+      "key": "revision",
+      "partition": "tenant_id + revision",
+      "method": "apply",
+      "precondition": "check base revision and ground visibility",
+      "adapter": "GraphProjection",
+      "action": "upsert stable claim keys and typed edges; retain contradiction",
+      "commit": "stage graph revision and count/digest",
+      "failure": "cross-tenant merge or orphan edge → reject; no partial publication",
+      "sources": [
+        "PROV",
+        "GRAPH"
+      ],
+      "adr": [
+        "ADR-FTH-003",
+        "ADR-FTH-009"
+      ],
+      "erd": "GraphRevision:(tenant,rev); Node:(tenant,rev,claim); Edge FK both nodes; Ground FK claim",
+      "calculation": "edge scope = intersection endpoints and grounds; upsert O(V+E) average key lookup",
+      "requirements": [
+        "TZ-M03"
+      ],
+      "tests": [
+        "TZ-T03",
+        "TZ-T07"
+      ],
+      "request": "CMP06Request",
+      "result": "CMP06Result"
+    },
+    {
+      "id": "CMP-07",
+      "name": "Embedding Indexer",
+      "scope": "MVP",
+      "caller": "Graph Builder",
+      "input": "block_ids + revision",
+      "output": "IndexManifest",
+      "store": "IndexStore",
+      "key": "revision",
+      "partition": "tenant_id + revision + block_id",
+      "method": "build_index",
+      "precondition": "filter blocks first and pin embedding model",
+      "adapter": "VectorProjection",
+      "action": "embed bounded batches and stage deterministic keys",
+      "commit": "verify expected/indexed count and digest",
+      "failure": "inaccessible block or count mismatch → not READY",
+      "sources": [
+        "RAG",
+        "PROV"
+      ],
+      "adr": [
+        "ADR-FTH-005",
+        "ADR-FTH-009"
+      ],
+      "erd": "IndexRevision:(tenant,rev) FK graph rev; IndexItem:(tenant,rev,block) FK block; vector store projection",
+      "calculation": "raw vector bytes=N×D×b; measure overhead separately; expected_count=indexed_count",
+      "requirements": [
+        "TZ-M04",
+        "TZ-M15"
+      ],
+      "tests": [
+        "TZ-T04",
+        "TZ-T15"
+      ],
+      "request": "CMP07Request",
+      "result": "CMP07Result"
+    },
+    {
+      "id": "CMP-08",
+      "name": "Retrieval Planner",
+      "scope": "MVP",
+      "caller": "Agent Workflow / Knowledge API",
+      "input": "question + KB + budget",
+      "output": "RetrievalPlan",
+      "store": "PlanStore",
+      "key": "plan_id",
+      "partition": "tenant_id + plan_id",
+      "method": "plan",
+      "precondition": "resolve published immutable KB and current policy",
+      "adapter": "ModeRouter",
+      "action": "select lexical/dense/hybrid/graph under allowed mode/limits",
+      "commit": "bind query digest, scope, epoch and budget",
+      "failure": "stale KB or unsupported mode → DENIED/INVALID",
+      "sources": [
+        "RAG",
+        "GRAPH",
+        "ABAC"
+      ],
+      "adr": [
+        "ADR-FTH-005",
+        "ADR-FTH-011"
+      ],
+      "erd": "Plan:(tenant,plan_id) FK KBVersion; bind policy rev, epoch and query digest",
+      "calculation": "max candidates k; h≤budget.max_hops; token limit and deadline; no unrestricted fallback",
+      "requirements": [
+        "TZ-M07",
+        "TZ-M15"
+      ],
+      "tests": [
+        "TZ-T07",
+        "TZ-T15"
+      ],
+      "request": "CMP08Request",
+      "result": "CMP08Result"
+    },
+    {
+      "id": "CMP-09",
+      "name": "Retriever",
+      "scope": "MVP",
+      "caller": "Retrieval Planner",
+      "input": "RetrievalPlan",
+      "output": "EvidenceContext",
+      "store": "EvidenceContextStore",
+      "key": "plan_id",
+      "partition": "tenant_id + plan_id",
+      "method": "retrieve",
+      "precondition": "verify plan, prefilter permitted candidates",
+      "adapter": "SearchProjection",
+      "action": "search only authorized subgraph; validate nodes/edges/grounds; stable ranking",
+      "commit": "postcheck epoch and emit evidence, paths and token count",
+      "failure": "forbidden intermediate node or stale epoch → no context",
+      "sources": [
+        "RAG",
+        "GRAPH",
+        "ABAC"
+      ],
+      "adr": [
+        "ADR-FTH-004",
+        "ADR-FTH-005",
+        "ADR-FTH-011"
+      ],
+      "erd": "Path:(tenant,plan_id,path_id) FK plan; PathStep FK graph revision nodes/edges; Evidence FK source locators",
+      "calculation": "frontier worst-case O(sum(d^i), i=0..h); hard cap and no partial leak",
+      "requirements": [
+        "TZ-M07",
+        "TZ-M11",
+        "TZ-M15"
+      ],
+      "tests": [
+        "TZ-T07",
+        "TZ-T11",
+        "TZ-T12",
+        "TZ-T15"
+      ],
+      "request": "CMP09Request",
+      "result": "CMP09Result"
+    },
+    {
+      "id": "CMP-10",
+      "name": "Agent Workflow",
+      "scope": "MVP",
+      "caller": "API Gateway",
+      "input": "task + immutable config",
+      "output": "DraftReport",
+      "store": "RunStore",
+      "key": "run_id",
+      "partition": "tenant_id + run_id",
+      "method": "execute",
+      "precondition": "admit run and pin model/prompt/KB/policy",
+      "adapter": "ToolGateway",
+      "action": "bounded local retrieval/inference with allowlist; checkpoint each side effect",
+      "commit": "schema validate, record draft and receipt; no authoritative release",
+      "failure": "cancel/timeout/revoke → BLOCKED; no invented evidence",
+      "sources": [
+        "OWASP",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-010",
+        "ADR-FTH-011"
+      ],
+      "erd": "Run:(tenant,run_id) FK design manifest; Checkpoint unique(run,step); Session scoped principal/purpose",
+      "calculation": "steps≤max_steps; tokens≤limit; wall time≤deadline; retries bounded",
+      "requirements": [
+        "TZ-M08",
+        "TZ-M11",
+        "TZ-M14",
+        "TZ-M16"
+      ],
+      "tests": [
+        "TZ-T08",
+        "TZ-T11",
+        "TZ-T14",
+        "TZ-T16"
+      ],
+      "request": "CMP10Request",
+      "result": "CMP10Result"
+    },
+    {
+      "id": "CMP-11",
+      "name": "Prompt Designer",
+      "scope": "MVP",
+      "caller": "Agent Requirement Owner",
+      "input": "requirement + published KB",
+      "output": "PromptTemplateVersion",
+      "store": "PromptStore",
+      "key": "prompt_id + version",
+      "partition": "tenant_id + prompt_id + version",
+      "method": "propose_prompt",
+      "precondition": "separate approved instructions and untrusted context",
+      "adapter": "TemplateValidator",
+      "action": "validate placeholders, output schema and tool policy",
+      "commit": "digest immutable CANDIDATE; submit for independent evaluation",
+      "failure": "unapproved tool or data as system instruction → INVALID",
+      "sources": [
+        "OWASP",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-006"
+      ],
+      "erd": "Prompt:(tenant,prompt_id,version); refs output schema and tool policy; digest fixed",
+      "calculation": "prompt tokens within context envelope; no test-set access; accepted rate measured by CMP13",
+      "requirements": [
+        "TZ-M09"
+      ],
+      "tests": [
+        "TZ-T09",
+        "TZ-T14"
+      ],
+      "request": "CMP11Request",
+      "result": "CMP11Result"
+    },
+    {
+      "id": "CMP-12",
+      "name": "RAG Designer",
+      "scope": "MVP",
+      "caller": "Agent Requirement Owner",
+      "input": "requirement + DEV corpus",
+      "output": "RAGProfileVersion",
+      "store": "ProfileStore",
+      "key": "profile_id + version",
+      "partition": "tenant_id + profile_id + version",
+      "method": "propose_rag",
+      "precondition": "freeze DEV splits, criteria and candidate options",
+      "adapter": "ExperimentRunner",
+      "action": "compare lexical/dense/hybrid/graph under same budgets; record all runs",
+      "commit": "freeze candidate; hand off sealed TEST to CMP13",
+      "failure": "TEST readable by optimizer or budget mismatch → invalidate trial",
+      "sources": [
+        "RAG",
+        "GRAPH",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-005",
+        "ADR-FTH-006",
+        "ADR-FTH-011"
+      ],
+      "erd": "RAGProfile:(tenant,profile_id,version) FK KBVersion; ExperimentRun FK profile and split digest",
+      "calculation": "Recall@k = |retrieved∩gold|/|gold|, macro across answerable; p95 separately",
+      "requirements": [
+        "TZ-M09"
+      ],
+      "tests": [
+        "TZ-T09",
+        "TZ-T10",
+        "TZ-T15"
+      ],
+      "request": "CMP12Request",
+      "result": "CMP12Result"
+    },
+    {
+      "id": "CMP-13",
+      "name": "Quality Validator",
+      "scope": "MVP",
+      "caller": "Agent / RAG Designer",
+      "input": "candidate + sealed TEST",
+      "output": "ReviewDecision",
+      "store": "ReviewStore",
+      "key": "receipt_id",
+      "partition": "tenant_id + receipt_id",
+      "method": "evaluate",
+      "precondition": "check reviewer mandate and separation from author",
+      "adapter": "CitationVerifier",
+      "action": "compare source bytes, locators, benchmark and critical defects",
+      "commit": "bind review receipt to exact candidate and policy",
+      "failure": "unsupported claim or self-review → REJECTED/REVIEW_REQUIRED",
+      "sources": [
+        "PROV",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-006",
+        "ADR-FTH-009"
+      ],
+      "erd": "EvaluationReceipt:(tenant,receipt_id) references candidate digest, split and criterion digests; reviewer≠author",
+      "calculation": "pass iff all mandatory gates pass, critical_defects=0 and reviewer independent",
+      "requirements": [
+        "TZ-M05",
+        "TZ-M10",
+        "TZ-M11",
+        "TZ-M15"
+      ],
+      "tests": [
+        "TZ-T05",
+        "TZ-T10",
+        "TZ-T11",
+        "TZ-T15"
+      ],
+      "request": "CMP13Request",
+      "result": "CMP13Result"
+    },
+    {
+      "id": "CMP-14",
+      "name": "KB Lifecycle",
+      "scope": "MVP",
+      "caller": "Quality Validator",
+      "input": "KBCandidate + ReviewDecision",
+      "output": "KBVersion",
+      "store": "KBStore",
+      "key": "kb_id + version",
+      "partition": "tenant_id + kb_id + version",
+      "method": "publish",
+      "precondition": "verify candidate, review and staged graph/index digests",
+      "adapter": "PublicationRepository",
+      "action": "CAS active pointer with policy epoch and receipt/outbox in one transaction",
+      "commit": "expose only published version; revoke marks dependent reads denied",
+      "failure": "lost review/epoch mismatch → no visible publication",
+      "sources": [
+        "PROV",
+        "ABAC",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-003",
+        "ADR-FTH-004",
+        "ADR-FTH-009"
+      ],
+      "erd": "KBVersion:(tenant,kb,version); Member FK source; ActiveKB unique(tenant,kb); Review FK receipt; revoke monotonically",
+      "calculation": "publish iff digest equality ∧ reviewer approved ∧ current epoch ∧ ready projections",
+      "requirements": [
+        "TZ-M05",
+        "TZ-M12"
+      ],
+      "tests": [
+        "TZ-T05",
+        "TZ-T12"
+      ],
+      "request": "CMP14Request",
+      "result": "CMP14Result"
+    },
+    {
+      "id": "CMP-15",
+      "name": "Config Registry",
+      "scope": "MVP",
+      "caller": "Agent Designers",
+      "input": "KB + Prompt + RAG + Model + receipt",
+      "output": "AgentDesignManifest",
+      "store": "ConfigStore",
+      "key": "agent_id + manifest_sha256",
+      "partition": "tenant_id + agent_id + manifest_sha256",
+      "method": "bind_config",
+      "precondition": "validate tuple, immutable versions and matching eval digest",
+      "adapter": "ManifestVerifier",
+      "action": "check compatibility; canonicalize and hash tuple",
+      "commit": "store approved binding only with approval; rollback rechecks current policy",
+      "failure": "modified tuple or revoked KB → DENIED",
+      "sources": [
+        "JCS",
+        "PROV",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-006",
+        "ADR-FTH-009",
+        "ADR-FTH-010"
+      ],
+      "erd": "Manifest:(tenant,agent,digest) FK KB/prompt/RAG refs; Binding FK manifest + principal",
+      "calculation": "fingerprint = SHA256(canonical immutable tuple); approval only same digest",
+      "requirements": [
+        "TZ-M09",
+        "TZ-M16"
+      ],
+      "tests": [
+        "TZ-T09",
+        "TZ-T16"
+      ],
+      "request": "CMP15Request",
+      "result": "CMP15Result"
+    },
+    {
+      "id": "CMP-16",
+      "name": "Knowledge API",
+      "scope": "MVP",
+      "caller": "Bound agent",
+      "input": "binding + query",
+      "output": "ScopedRetrievalResponse",
+      "store": "BindingStore",
+      "key": "agent_id + kb_id + kb_version",
+      "partition": "tenant_id + agent_id + principal_id",
+      "method": "query_agent",
+      "precondition": "derive service identity from trusted context; check expiry/scope",
+      "adapter": "RetrievalPlanner",
+      "action": "call CMP08/09 with bound KB and budgets",
+      "commit": "recheck current epoch and emit filtered response with receipt",
+      "failure": "cross-agent or expired binding → DENIED without metadata",
+      "sources": [
+        "ABAC",
+        "HTTP"
+      ],
+      "adr": [
+        "ADR-FTH-004",
+        "ADR-FTH-009"
+      ],
+      "erd": "Binding:(tenant,agent,principal,kb,version) FK KB + principal; access receipt FK binding",
+      "calculation": "allowed = current policy ∩ binding ∩ all grounds; expires_at > now",
+      "requirements": [
+        "TZ-M06",
+        "TZ-M12"
+      ],
+      "tests": [
+        "TZ-T06",
+        "TZ-T12"
+      ],
+      "request": "CMP16Request",
+      "result": "CMP16Result"
+    },
+    {
+      "id": "CMP-17",
+      "name": "Audit Telemetry",
+      "scope": "MVP",
+      "caller": "All protected components",
+      "input": "AuditEvent",
+      "output": "AuditReceipt",
+      "store": "AuditStore",
+      "key": "event_id",
+      "partition": "tenant_id + event_id",
+      "method": "record",
+      "precondition": "validate metadata allowlist and omit content/secrets",
+      "adapter": "AppendOnlySink",
+      "action": "dedup event_id+digest; persist durable append",
+      "commit": "return trace-correlated receipt only after durability",
+      "failure": "sink failure blocks protected output; mismatch CONFLICT",
+      "sources": [
+        "PROV",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-004",
+        "ADR-FTH-009"
+      ],
+      "erd": "AuditEvent:(tenant,event_id); AuditReceipt:(tenant,audit_id) FK event; trace index",
+      "calculation": "storage ≈ events/day×mean bytes×retention days; measure replication overhead",
+      "requirements": [
+        "TZ-M13"
+      ],
+      "tests": [
+        "TZ-T13"
+      ],
+      "request": "CMP17Request",
+      "result": "CMP17Result"
+    },
+    {
+      "id": "CMP-18",
+      "name": "Provenance",
+      "scope": "MVP",
+      "caller": "Build or Source Owner",
+      "input": "artifact + build metadata",
+      "output": "ProvenanceManifest",
+      "store": "ProvenanceStore",
+      "key": "artifact_id + artifact_sha256",
+      "partition": "tenant_id + artifact_id + artifact_sha256",
+      "method": "attest",
+      "precondition": "validate authorized builder and immutable artifact input",
+      "adapter": "ManifestSigner",
+      "action": "hash artifact and dependencies; bind SBOM/model/license metadata",
+      "commit": "verify signature at release; record manifest and receipt",
+      "failure": "tampered build or unknown signer → no release",
+      "sources": [
+        "PROV",
+        "JCS",
+        "BAGIT"
+      ],
+      "adr": [
+        "ADR-FTH-002",
+        "ADR-FTH-009"
+      ],
+      "erd": "Artifact:(tenant,artifact_id,digest); Provenance FK artifact plus build revision; signature verification record",
+      "calculation": "SHA256 over stable bytes; canonical manifest digest independent of storage path",
+      "requirements": [
+        "TZ-M13"
+      ],
+      "tests": [
+        "TZ-T13"
+      ],
+      "request": "CMP18Request",
+      "result": "CMP18Result"
+    },
+    {
+      "id": "CMP-19",
+      "name": "Profile Factory",
+      "scope": "FULL",
+      "caller": "Profile Owner",
+      "input": "ProfileRequest",
+      "output": "MethodPackage",
+      "store": "MethodStore",
+      "key": "profile_id + version",
+      "partition": "tenant_id + profile_id + version",
+      "method": "curate_profile",
+      "precondition": "verify owner, source rights and competency criteria",
+      "adapter": "MethodReviewer",
+      "action": "assemble traceable methods, limits and independent review",
+      "commit": "issue CANDIDATE or REVIEW_REQUIRED; never claim competence from model text",
+      "failure": "missing source or reviewer conflict → REVIEW_REQUIRED",
+      "sources": [
+        "PROV",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-006",
+        "ADR-FTH-008"
+      ],
+      "erd": "Profile:(tenant,profile_id,version); Method:(tenant,method_id,version) FK source; ProfileMethod M:N; Review FK digest",
+      "calculation": "coverage = evidenced required competencies / required competencies; gap stays open",
+      "requirements": [
+        "SYS-G13",
+        "SYS-G18",
+        "SYS-G16",
+        "SYS-G22"
+      ],
+      "tests": [
+        "FULL-T19"
+      ],
+      "request": "CMP19Request",
+      "result": "CMP19Result"
+    },
+    {
+      "id": "CMP-20",
+      "name": "Expert Lab",
+      "scope": "FULL",
+      "caller": "Research Owner",
+      "input": "ExpertLabRequest",
+      "output": "ExpertLabResult",
+      "store": "OpinionStore",
+      "key": "experiment_id",
+      "partition": "tenant_id + experiment_id",
+      "method": "evaluate_hypotheses",
+      "precondition": "freeze hypotheses, context and authorized evidence; verify mandates",
+      "adapter": "IndependentExperts",
+      "action": "collect separate opinions before aggregation; preserve dissent",
+      "commit": "record opinion hashes, conflicts and separate review",
+      "failure": "missing mandate or common author masquerading as independent → BLOCKED",
+      "sources": [
+        "PROV",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-006",
+        "ADR-FTH-008"
+      ],
+      "erd": "Experiment:(tenant,experiment_id); Opinion:(tenant,experiment_id,expert_id,hypothesis_id); Mandate FK reviewer; Evidence FK source",
+      "calculation": "agreement = agreeing independent opinions / valid opinions; no consensus substituted for truth",
+      "requirements": [
+        "SYS-G09",
+        "SYS-G10",
+        "SYS-G11",
+        "SYS-G12",
+        "SYS-G16",
+        "SYS-G22"
+      ],
+      "tests": [
+        "FULL-T20"
+      ],
+      "request": "CMP20Request",
+      "result": "CMP20Result"
+    },
+    {
+      "id": "CMP-21",
+      "name": "Backtesting",
+      "scope": "FULL",
+      "caller": "Research Owner",
+      "input": "BacktestRequest",
+      "output": "BacktestResult",
+      "store": "ExperimentStore",
+      "key": "run_id",
+      "partition": "tenant_id + run_id",
+      "method": "backtest",
+      "precondition": "freeze dataset, cutoff, horizon, algorithm and baseline",
+      "adapter": "TemporalEvaluator",
+      "action": "rolling-origin train only earlier known records; score later observed truth",
+      "commit": "record predictions, split, baseline metrics and uncertainty",
+      "failure": "future availability or TEST tuning → INVALID; missing truth → UNKNOWN",
+      "sources": [
+        "TIME",
+        "NIST"
+      ],
+      "adr": [
+        "ADR-FTH-006",
+        "ADR-FTH-011"
+      ],
+      "erd": "DatasetVersion:(tenant,dataset_id,digest); Split FK dataset; Forecast FK run+origin; Observation FK dataset + timestamp; Metric FK run",
+      "calculation": "MAE=sum(|y−ŷ|)/n; compare to naive baseline same origins; n=0 undefined",
+      "requirements": [
+        "SYS-G14",
+        "SYS-G20"
+      ],
+      "tests": [
+        "FULL-T21"
+      ],
+      "request": "CMP21Request",
+      "result": "CMP21Result"
+    },
+    {
+      "id": "CMP-22",
+      "name": "Knowledge Export",
+      "scope": "FULL",
+      "caller": "Authorized Package Owner",
+      "input": "ExportRequest",
+      "output": "ExportResult",
+      "store": "ExportStore",
+      "key": "package_id",
+      "partition": "tenant_id + package_id",
+      "method": "export",
+      "precondition": "check separate export mandate and license for all dependencies",
+      "adapter": "PackageBuilder",
+      "action": "allowlist files; manifest digests; scope minimization; sign exact payload",
+      "commit": "recheck epoch; record delivery receipt, destination and expiry",
+      "failure": "revoked scope, disallowed license or digest mismatch → BLOCKED; no raw graph export",
+      "sources": [
+        "BAGIT",
+        "PROV",
+        "ABAC",
+        "JCS"
+      ],
+      "adr": [
+        "ADR-FTH-003",
+        "ADR-FTH-004",
+        "ADR-FTH-009"
+      ],
+      "erd": "Export:(tenant,package_id) FK manifest; ExportMember FK artifact+digest; DeliveryReceipt FK package; external copies not revocable by API",
+      "calculation": "package bytes=sum allowed payload bytes+metadata; verify each digest; permit only intersection of all rights",
+      "requirements": [
+        "SYS-G15",
+        "SYS-G17",
+        "SYS-G19",
+        "SYS-G22"
+      ],
+      "tests": [
+        "FULL-T22"
+      ],
+      "request": "CMP22Request",
+      "result": "CMP22Result"
+    }
+  ]
+}
