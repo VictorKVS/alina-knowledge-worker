@@ -77,3 +77,20 @@ def memory_scope(memory, ctx, allowed_scope, now):
     require(expires.tzinfo is not None and now.tzinfo is not None and now < expires,
             "MEMORY_EXPIRED")
     require(memory["kind"] == "UNVERIFIED_CONTEXT", "MEMORY_NOT_EVIDENCE")
+
+
+def text_coverage(result, text_length):
+    """Validate byte ranges against normalized, pinned text; end exclusive."""
+    require(text_length >= 0, "TEXT_LENGTH")
+    blocks = result["blocks"]
+    require(len({b["block_id"] for b in blocks}) == len(blocks), "DUPLICATE_BLOCK")
+    for b in blocks:
+        require(b["source"] == result["source"], "SOURCE_MISMATCH")
+        require(0 <= b["offset_start"] < b["offset_end"] <= text_length, "TEXT_RANGE")
+    if result["status"] == "COMPLETE":
+        require(not result["defect_codes"], "INCOMPLETE_PARSE")
+        end = 0
+        for b in sorted(blocks, key=lambda x: x["offset_start"]):
+            require(b["offset_start"] <= end, "TEXT_GAP")
+            end = max(end, b["offset_end"])
+        require(end == text_length, "TEXT_GAP")
