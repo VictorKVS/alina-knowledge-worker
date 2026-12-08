@@ -1,0 +1,49 @@
+name: ALINA Runtime Baseline
+on:
+  push:
+    branches: [docs/alina-target-architecture-otus-01-30]
+    paths: ['.github/workflows/alina-runtime-baseline.yml', '*.py', 'requirements.txt', 'tests/runtime/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install existing runtime requirements
+        run: python -m pip install -r requirements.txt
+      - name: Run existing tests
+        run: python -B -m unittest discover -s . -p "test_*.py" -v
+      - name: Isolated synthetic document smoke test
+        shell: pwsh
+        run: |
+          @'
+          import hashlib
+          import tempfile
+          from pathlib import Path
+          import alina
+          with tempfile.TemporaryDirectory() as tmp:
+              root = Path(tmp)
+              source = root / "sources"
+              source.mkdir()
+              payload = b"alinasmokeunique evidence fixture"
+              (source / "fixture.txt").write_bytes(payload)
+              alina.DATA = root / "data"
+              alina.CONFIG["roots"] = [str(source)]
+              alina.init()
+              alina.scan()
+              assert alina.process_one(), "No source processed"
+              with alina.connection() as db:
+                  row = db.execute("SELECT status,sha,error FROM files").fetchone()
+                  assert row["status"] == "ready", dict(row)
+                  assert row["sha"] == hashlib.sha256(payload).hexdigest(), dict(row)
+                  hits = db.execute("SELECT locator,text FROM chunks WHERE chunks MATCH ?", ("alinasmokeunique",)).fetchall()
+                  assert hits and all(h["locator"] for h in hits), "Missing searchable evidence"
+              print("PASS: synthetic TXT ingestion, SHA256, FTS5, locator")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
