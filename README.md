@@ -1,5 +1,10 @@
 # ALINA — Evidence-First Knowledge Analyst
 
+## 00 — План и методология разработки / Development methodology
+
+**Начинать работу с [единого плана разработки FATHER / ALINA](docs/00_DEVELOPMENT_PLAN.md).** Утверждённый владельцем внутренний регламент: требования → исследования → ADR → схемы и контракты → алгоритмы → независимые тесты → CODEX → квалификация. 15 логических томов; шаблон для будущих проектов. Архитектура API и ИБ включается с начала. Статус реализации проверяется отдельно.
+
+
 > **From documents to structured, verifiable expertise.**  
 > ALINA is an experimental knowledge-analysis system for turning heterogeneous sources into structured knowledge, evidence-linked graphs, domain-specific analysis profiles, and eventually qualified digital specialists.
 
