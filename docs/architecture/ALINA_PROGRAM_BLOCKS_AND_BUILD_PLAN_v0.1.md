@@ -171,3 +171,62 @@ release(draft, ctx):
   recheck at actual output boundary; revoke before emission -> deny
 ```
 Output boundary and revoke serialize on implementation-defined gate with no protected bytes sent before authorization; lock duration and network backpressure bounded, otherwise abort. Earlier delivered bytes cannot be recalled. Crash tests at each durable stage and parallel operations are mandatory. Full per-component formal IDEF0/Class/Sequence/ER, exact schemas, source algorithm complexity, independent executable tests still OPEN; not claim 25/25. Design choices refer ADR-FTH-009–011 and baseline documents, no code changed.
+
+
+## Том 07 — ICOM и декомпозиция функций CMP-01–22 (редакция 0.3)
+Проектные листы IDEF0 на уровне компонентов: I = преобразуемый вход, C = управляющие ограничения, O = выход, M = механизм. Каждый подпроцесс последовательно использует только разрешённые выходы предыдущего, не получает права из данных. Это текстовые ICOM-листы, а не утверждённые графические модели. MVP-порты и их точная типизация: [реестр](contracts/alina-domain-ports.json), [канонические схемы](contracts/alina-core-draft.schema.json). FULL не входит в испытания MVP.
+
+| CMP | I — вход | C — управление | O — выход | M — механизм | Декомпозиция функции / внутренние подпроцессы |
+|---|---|---|---|---|---|
+| 01 | запрос/доставка | TZ-M01/08, admission limit, identity | JobReceipt/ошибка | API middleware, durable job queue | проверить форму → авторизовать → сопоставить ключ доставки → записать job/receipt |
+| 02 | principal, resource, action | tenant, deny, ACL, purpose, epoch | PolicyDecision/receipt | policy repository, evaluator, audit sink | проверка principal → пересечение scope всех оснований → проверка отзыва → фиксация решения |
+| 03 | разрешённый handle, bytes | TZ-M01, размер ≤10 MiB, SHA256, лицензия | IntakeReceipt, SourceVersionRef | bounded stream, immutable object store, SQL | принять поток → вычислить digest → сравнить существующий объект → записать версию и delivery |
+| 04 | версия источника | sandbox, timeout, bounded page range | ParseResult, ContentBlock, defects | локальный text parser/OCR, page enumerator | проверить тип → выбрать parser из allowlist → извлечь по страницам → reconcile coverage |
+| 05 | блоки и профиль | источник неизменяем, exact locator, no auto-verified | ClaimCandidate[] | local model/rule extractor, substring checker | выделить утверждение → классифицировать → привязать evidence → проверить локатор или пометить дефект |
+| 06 | GraphDelta, base revision | ACL intersection, stable keys, conflict retention | GraphRevision | deterministic normalizer, versioned graph store | разрешить grounds → нормализовать узлы → выделить тип связей → записать новую ревизию |
+| 07 | блоки, graph revision, model | pinned weights, ACL lineage, count/digest | IndexManifest | bounded batch embedder, staging projection | отфильтровать до embedding → вычислить векторы → записать staging → сверить count/digest |
+| 08 | вопрос, KBVersion, budget | published KB, binding, top_k/hops/context/time | RetrievalPlan | deterministic router, policy snapshot | проверить версию → классифицировать запрос → выбрать разрешённый режим → закрепить budget/epoch |
+| 09 | RetrievalPlan | pre/post ACL, all path grounds, bounded k | EvidenceContext | FTS/vector/graph adapters, context packer | prefilter → search → validate path and grounds → stable ranking → final policy recheck |
+| 10 | задача, config, memory | pinned manifest, tool allowlist, no egress, step limit | DraftReport | state machine, local inference, durable receipts | pin config → retrieve → invoke allowed tool → validate draft → persist receipt |
+| 11 | requirement, KBVersion | author cannot grant tools, versioned policy | PromptTemplateVersion CANDIDATE | template registry, slot validator | разделить system/data → проверить slots/tools → digest → сохранить кандидат |
+| 12 | requirement, KB, DEV split hash | DEV only, frozen criteria, no TEST labels | RAGProfileVersion CANDIDATE | evaluation harness, candidate registry | выбрать параметры → сравнить DEV режимы → закрепить candidate → передать независимому evaluator |
+| 13 | candidate digest, sealed TEST handle | reviewer mandate, test isolation, critical defects | EvaluationReceipt | independent evaluation runner, rubric, reviewer registry | проверить независимость → запуск frozen TEST → подсчитать метрики → связать decision с digest |
+| 14 | candidate, review, expected version | current policy, maker/checker, CAS, audit | KBVersion | SQL transaction, registry, outbox | reconcile projection → verify receipt → lock epoch/CAS → commit pointer + audit |
+| 15 | KB/prompt/RAG/model, review | exact hashes, compatibility, current approvals | AgentDesignManifest | config registry, verifier | проверить tuple → проверить receipt → закрепить manifest → предоставить immutable version |
+| 16 | binding, query | authenticated agent, scope/purpose/expiry, no raw storage | ScopedRetrievalResponse | service auth, CMP08/09, response filter | resolve identity → validate binding → retrieve → final filter/receipt |
+| 17 | allowlisted event | redaction, fail-closed mandatory audit, dedup | AuditReceipt | durable append store, trace correlator | allowlist event → redact → dedup/append → return receipt |
+| 18 | artifact, digest, build | pinned dependency/model, license, hash not identity | ProvenanceManifest | manifest generator, SBOM, signer/verifier | hash artifact → resolve dependency/license → build manifest → verify signature at release |
+| 19 | role, competence evidence | mandate, licenses, reviewed methods | MethodPackage | taxonomy registry, human reviewer | classify role → select competence → link evidence → review package |
+| 20 | hypotheses, mandates, evidence | conflicts of interest, independent opinions | research report + dissent | research ledger, human commission | check mandate → parallel independent evaluation → compare → record divergence |
+| 21 | dataset, cutoff, model | event-time split, no future features | backtest validation | temporal splitter, scoring harness | freeze timestamp → fit prior data → predict held-out periods → quantify errors/uncertainty |
+| 22 | approved manifest, scope | explicit export authorization, rights/license, no silent sharing | signed knowledge package | export boundary, redaction checker, signer | resolve dependencies → authorize all → redact/serialize → sign and audit |
+
+### Автоматы состояний артефактов (не состояния HTTP)
+Начальное состояние каждой операции — NEW; неизвестное/отсутствующее состояние считается недействительным. Успех требует обязательной квитанции там, где защищённый доступ или публикация. Состояния FAILED/BLOCKED являются терминальными для попытки; повтор имеет новый attempt ID и исходный idempotency key для побочных эффектов.
+
+| CMP | Основные переходы и охрана | Недопустимый переход → отказ |
+|---|---|---|
+| 01 | NEW → ADMITTED (auth + key) → RUNNING → READY_DRAFT → RELEASED (receipt) | NEW → RELEASED; изменённый digest того же key → CONFLICT |
+| 02 | NEW → EVALUATED → ALLOW/DENY/INDETERMINATE; только ALLOW grant | INDETERMINATE → ALLOW без новой проверки |
+| 03 | NEW → STREAMED → HASH_VERIFIED → REGISTERED (object + delivery commit) | HASH_VERIFIED → REGISTERED при конфликте bytes |
+| 04 | NEW → PAGE_PROCESSING → RECONCILED → COMPLETE либо REVIEW_REQUIRED | COMPLETE при непокрытой странице |
+| 05 | NEW → EXTRACTED → CANDIDATE либо REVIEW_REQUIRED | CANDIDATE → VERIFIED без независимой проверки |
+| 06 | NEW → STAGED → REVISION_WRITTEN (CAS) | смена active KB при staging |
+| 07 | NEW → BATCHING → STAGED → READY (count/digest) | READY при несовпадении количества |
+| 08 | NEW → AUTHORIZED → VERSION_PINNED → PLAN_READY | разрешение по непубликованной/отозванной KB |
+| 09 | NEW → FILTERED → SEARCHED → VERIFIED → FOUND/NO_EVIDENCE/REVIEW_REQUIRED | FOUND при stale epoch/path |
+| 10 | NEW → RUNNING → READY_DRAFT/REVIEW_REQUIRED/FAILED/CANCELLED | READY_DRAFT после отмены/timeout |
+| 11 | NEW → COMPOSED → CHECKED → CANDIDATE | автоматическое APPROVED |
+| 12 | NEW → DEV_EVALUATED → CANDIDATE → SUBMITTED | чтение TEST, автоматическое APPROVED |
+| 13 | NEW → INDEPENDENCE_CHECKED → TEST_EVALUATED → APPROVED/REJECTED/REVIEW_REQUIRED | APPROVED при critical_defects >0 |
+| 14 | CANDIDATE → REVIEWED → PUBLISHED → REVOKED/DEPRECATED | REVOKED → PUBLISHED без новой версии и проверки |
+| 15 | CANDIDATE → COMPATIBLE → APPROVED → REVOKED | замена поля approved manifest |
+| 16 | NEW → BINDING_VALID → RETRIEVED → FILTERED → DELIVERED | доставка после отзыва |
+| 17 | NEW → REDACTED → DURABLY_RECORDED | receipt до durable write |
+| 18 | NEW → HASHED → ATTESTED → VERIFIED | VERIFIED только на основании SHA256 |
+| 19 FULL | NEW → DRAFT → REVIEW_REQUIRED → REVIEWED/REJECTED | публикация метода без мандата |
+| 20 FULL | NEW → INDEPENDENT_OPINIONS → CONSOLIDATED | удаление несогласного мнения из ledger |
+| 21 FULL | NEW → SPLIT_FROZEN → BACKTESTED → REVIEWED | feature после cutoff |
+| 22 FULL | NEW → AUTHORIZED → PACKAGED → SIGNED → EXPORTED | экспорт без явного разрешения |
+
+Состояния внутри процесса пока проектные; схемы фиксируют наблюдаемые результирующие статусы. Переходы с авторизацией и durability требуют интеграционных испытаний, а не только проверки структуры JSON. 
