@@ -284,3 +284,7 @@ PDP applies to all resource reads/writes; dotted links show representative check
 | H08 | CMP10→13→01 | Draft + evidence + reviewer decision | final policy and receipt check; no raw streaming |
 | H09 | CMP02/14→17/18 | revocation/manifest/audit event | transactional receipt, deny stale |
 Physical design: single host, restricted API endpoint, internal network, workers non-root, read-only base FS with bounded scratch, serving network isolated without external egress, local durable volumes, encrypted backup when operationally applicable. Deployment specifics and security hardening require tomes 09/10/14; no production readiness claim. ADR-FTH-009/010/011 proposed. During restore keep API blocked until source hashes, active manifests, policy epoch and projection revisions reconcile. Existing official CLI validation and architectural CI refer to earlier snapshots; new diagram/render and actual runtime NOT_RUN.
+
+
+## Детализация всех компонентов v0.4
+[детальные модели 22 CMP](ALINA_COMPONENT_DETAILED_MODELS_v0.4.md): 22 DFD, 22 class views, 22 sequence views, 7 ER views. Границы доступа, data-flow и durable receipt в каждой карточке; логические store names не означают физические сервисы. C4 DSL не изменён; [CI 48155111128](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/48155111128) официально проверил DSL и экспортировал 10 C4 views. Новые Mermaid views проверены структурно по наличию и трассе, их визуальный рендер не подтверждён. Полный runtime deployment/нагрузка/изоляция NOT_RUN.
