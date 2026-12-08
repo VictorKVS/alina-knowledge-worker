@@ -119,3 +119,110 @@
 
 ## Правила
 Единица учёта: уникальный ID обязательного результата, канонический путь/версия, применимость, статус, evidence, владелец, дефект, следующее действие. Ссылки в нескольких томах не увеличивают знаменатель. Статусы INVENTORIED, DRAFT, REVIEW_REQUIRED, ACCEPTED, N/A_JUSTIFIED; тестовые NOT_RUN/PASS/FAIL отдельно. Новые требования изменяют baseline с историей. Не выдавать наличие за принятие. Следующий шаг — сверка PR8, полного дерева и 22 CMP, затем утверждение ведомости.
+
+## Дополнение: инвентаризация PR8
+Получено 92 путей PR8 и 78 путей PR10; объединение 169 уникальных путей. Это списки изменений, не полное дерево. Ссылки PR8 ведут на исходную ветку, перенос в целевую ветку не подтверждён.
+
+### Том 01
+- [docs/architecture/album/INVESTMENT_CONCEPT.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/INVESTMENT_CONCEPT.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/INVESTMENT_HUMAN_LIFECYCLE.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/INVESTMENT_HUMAN_LIFECYCLE.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/PRODUCT_MANAGEMENT_PORTFOLIO.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/PRODUCT_MANAGEMENT_PORTFOLIO.md) — INVENTORIED, review OPEN
+
+### Том 02
+- [docs/architecture/album/ALB-02_BUSINESS_ARCHITECTURE.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALB-02_BUSINESS_ARCHITECTURE.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/ALB-03A_COMPARATIVE_EVIDENCE.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALB-03A_COMPARATIVE_EVIDENCE.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/ALB-03_EVIDENCE_KNOWLEDGE_EXTRACTION.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALB-03_EVIDENCE_KNOWLEDGE_EXTRACTION.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/ALB-04A_SOURCE_SYNTHESIS.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALB-04A_SOURCE_SYNTHESIS.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/ALB-04_INTELLIGENCE_PACKAGE.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALB-04_INTELLIGENCE_PACKAGE.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/ALB-05_DETAILED_BUSINESS_PROCESSES.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALB-05_DETAILED_BUSINESS_PROCESSES.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/ALB-06_PROCESSES.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALB-06_PROCESSES.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/ALB-06_PROCESS_PASSPORTS.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALB-06_PROCESS_PASSPORTS.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/ALB-07_12_BUSINESS_BASELINE.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALB-07_12_BUSINESS_BASELINE.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/ALINA_DECISIONS.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALINA_DECISIONS.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-18.1_PROFESSIONAL_PROFILE.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-18.1_PROFESSIONAL_PROFILE.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-18.2_PROMPT_RAG_KB_ENGINEERING.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-18.2_PROMPT_RAG_KB_ENGINEERING.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-18.3_INDEPENDENT_QUALIFICATION.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-18.3_INDEPENDENT_QUALIFICATION.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-18.4_FORMAL_MODEL_EVIDENCE.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-18.4_FORMAL_MODEL_EVIDENCE.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-19_DOMAIN_MODEL.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-19_DOMAIN_MODEL.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-20_ORGANIZATION_RACI.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-20_ORGANIZATION_RACI.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-21.2_BIDIRECTIONAL_RTM.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-21.2_BIDIRECTIONAL_RTM.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-21_REQUIREMENTS_TRACEABILITY.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-21_REQUIREMENTS_TRACEABILITY.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-22.2_TECHNO_ECONOMIC_JUSTIFICATION.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-22.2_TECHNO_ECONOMIC_JUSTIFICATION.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-22.3_ECONOMIC_QUALIFICATION.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-22.3_ECONOMIC_QUALIFICATION.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-22_ECONOMICS_CALCULATIONS.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-22_ECONOMICS_CALCULATIONS.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BA-23_BUSINESS_ANALYSIS_GATE.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BA-23_BUSINESS_ANALYSIS_GATE.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BDR_REGISTER.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BDR_REGISTER.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.01.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.01.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.01.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.01.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.01.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.01.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.02.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.02.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.02.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.02.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.02.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.02.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.03.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.03.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.03.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.03.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.03.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.03.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.04.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.04.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.04.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.04.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.04.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.04.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.05.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.05.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.05.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.05.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.05.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.05.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.06.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.06.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.06.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.06.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.06.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.06.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.07.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.07.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.07.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.07.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.07.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.07.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.08.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.08.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.08.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.08.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.08.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.08.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.08A.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.08A.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.08B.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.08B.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.08C.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.08C.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.08D.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.08D.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.08E.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.08E.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.09.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.09.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.09.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.09.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.09.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.09.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.10.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.10.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.10.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.10.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.10.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.10.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.11.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.11.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.11.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.11.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.11.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.11.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.12.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.12.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.12.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.12.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/BP-01.12.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BP-01.12.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/BRD_ALINA_v0.1.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BRD_ALINA_v0.1.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/CMP-01.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/CMP-01.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/ECON.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ECON.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/ECON.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ECON.dmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/IP-01.bpmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/IP-01.bpmn) — INVENTORIED, review OPEN
+- [docs/architecture/album/IP-01.dmn](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/IP-01.dmn) — INVENTORIED, review OPEN
+
+### Том 03
+- [docs/architecture/album/ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/SA-00_EVIDENCE_BASED_SYSTEMS_ANALYSIS.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA-00_EVIDENCE_BASED_SYSTEMS_ANALYSIS.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/SA-01_SRS.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA-01_SRS.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/SA-02_04_DATA_BEHAVIOR_CONTRACTS.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA-02_04_DATA_BEHAVIOR_CONTRACTS.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/SA-05_07_SECURITY_NFR_ACCEPTANCE.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA-05_07_SECURITY_NFR_ACCEPTANCE.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/SA-08_ARCHITECT_HANDOFF.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA-08_ARCHITECT_HANDOFF.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/SA-AI_EVALUATION_PROTOCOL.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA-AI_EVALUATION_PROTOCOL.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/SA-AI_INTELLIGENT_REQUIREMENTS.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA-AI_INTELLIGENT_REQUIREMENTS.md) — INVENTORIED, review OPEN
+
+### Том 00
+- [README.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/README.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/DEVELOPMENT_DIARY.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/DEVELOPMENT_DIARY.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/DEVELOPMENT_PLAN.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/DEVELOPMENT_PLAN.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/ENGINEERING_ALBUM.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/ENGINEERING_ALBUM.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/README.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/README.md) — INVENTORIED, review OPEN
+- [docs/architecture/album/index.html](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/index.html) — INVENTORIED, review OPEN
+
+Том 04: отдельное утверждённое ТЗ не подтверждено этим списком. Остальные пути PR8:
+- [docs/architecture/album/FORMAL_MODELS_ALBUM.html](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/FORMAL_MODELS_ALBUM.html) — классификация OPEN
+- [docs/architecture/album/SA_SOURCE_CITATION_AUDIT.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA_SOURCE_CITATION_AUDIT.md) — классификация OPEN
+- [docs/architecture/album/SOURCE_CITATION_AUDIT.md](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SOURCE_CITATION_AUDIT.md) — классификация OPEN
+- [docs/architecture/album/verify_econ.py](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/verify_econ.py) — классификация OPEN
+- [docs/architecture/album/verify_ip01.py](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/verify_ip01.py) — классификация OPEN
+
+V00-08 остаётся OPEN: полного дерева нет в доступных операциях GitHub. Следующий шаг: реестр CMP и проверка канонических документов. Процент не повышается за одно наличие файлов.
