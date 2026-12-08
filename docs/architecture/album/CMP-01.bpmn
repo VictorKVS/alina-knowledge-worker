@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Defs_CMP" targetNamespace="urn:alina:cmp:v1"><process id="CMP" name="Сравнительная доказательная аналитика" isExecutable="false"><laneSet id="roles"><lane id="lane0" name="Владелец и контролёр"><flowNodeRef>s</flowNodeRef><flowNodeRef>a</flowNodeRef><flowNodeRef>h</flowNodeRef><flowNodeRef>f</flowNodeRef><flowNodeRef>i</flowNodeRef><flowNodeRef>k</flowNodeRef><flowNodeRef>z</flowNodeRef><flowNodeRef>r</flowNodeRef><flowNodeRef>x</flowNodeRef></lane><lane id="lane1" name="Алина-аналитик"><flowNodeRef>b</flowNodeRef><flowNodeRef>c</flowNodeRef><flowNodeRef>g</flowNodeRef><flowNodeRef>d</flowNodeRef><flowNodeRef>j</flowNodeRef></lane><lane id="lane2" name="Лаборатория"><flowNodeRef>e</flowNodeRef></lane></laneSet><startEvent id="s" name="Вопрос"><outgoing>F0</outgoing></startEvent>
+<task id="a" name="CMP-01: Уточнить контекст"><incoming>F0</incoming><outgoing>F1</outgoing></task>
+<task id="b" name="CMP-02–04: Найти и оценить исследования"><incoming>F1</incoming><outgoing>F2</outgoing></task>
+<task id="c" name="CMP-05: Оценить переносимость"><incoming>F2</incoming><outgoing>F3</outgoing></task>
+<exclusiveGateway id="g" name="Достаточно?"><incoming>F3</incoming><outgoing>F4</outgoing><outgoing>F5</outgoing></exclusiveGateway>
+<task id="d" name="CMP-07: Подготовить эксперимент"><incoming>F5</incoming><outgoing>F6</outgoing></task>
+<exclusiveGateway id="h" name="Разрешён?"><incoming>F6</incoming><outgoing>F7</outgoing><outgoing>F8</outgoing></exclusiveGateway>
+<task id="e" name="CMP-08: Провести эксперимент"><incoming>F7</incoming><outgoing>F9</outgoing></task>
+<task id="f" name="Независимо проверить"><incoming>F9</incoming><outgoing>F10</outgoing></task>
+<exclusiveGateway id="i" name="Достаточно данных?"><incoming>F10</incoming><outgoing>F11</outgoing><outgoing>F12</outgoing></exclusiveGateway>
+<task id="j" name="CMP-06/09: Сравнить и оформить"><incoming>F4</incoming><incoming>F11</incoming><outgoing>F13</outgoing></task>
+<exclusiveGateway id="k" name="Принято?"><incoming>F13</incoming><outgoing>F14</outgoing><outgoing>F15</outgoing></exclusiveGateway>
+<endEvent id="z" name="DONE"><incoming>F14</incoming></endEvent>
+<endEvent id="r" name="REVIEW_REQUIRED"><incoming>F12</incoming><incoming>F15</incoming></endEvent>
+<endEvent id="x" name="BLOCKED"><incoming>F8</incoming></endEvent><sequenceFlow id="F0" sourceRef="s" targetRef="a"/>
+<sequenceFlow id="F1" sourceRef="a" targetRef="b"/>
+<sequenceFlow id="F2" sourceRef="b" targetRef="c"/>
+<sequenceFlow id="F3" sourceRef="c" targetRef="g"/>
+<sequenceFlow id="F4" sourceRef="g" targetRef="j" name="Да"/>
+<sequenceFlow id="F5" sourceRef="g" targetRef="d" name="Нет"/>
+<sequenceFlow id="F6" sourceRef="d" targetRef="h"/>
+<sequenceFlow id="F7" sourceRef="h" targetRef="e" name="Да"/>
+<sequenceFlow id="F8" sourceRef="h" targetRef="x" name="Нет"/>
+<sequenceFlow id="F9" sourceRef="e" targetRef="f"/>
+<sequenceFlow id="F10" sourceRef="f" targetRef="i"/>
+<sequenceFlow id="F11" sourceRef="i" targetRef="j" name="Да"/>
+<sequenceFlow id="F12" sourceRef="i" targetRef="r" name="Нет"/>
+<sequenceFlow id="F13" sourceRef="j" targetRef="k"/>
+<sequenceFlow id="F14" sourceRef="k" targetRef="z" name="Да"/>
+<sequenceFlow id="F15" sourceRef="k" targetRef="r" name="Нет"/></process></definitions>
