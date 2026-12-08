@@ -109,3 +109,65 @@ sequenceDiagram
 - Security-by-design under GOST 56939-2024 and local Russian applicability: [regulatory register](ALINA_RU_GIS_KII_PDN_GOST_REQUIREMENTS_v0.1.md). Concrete clause mapping TODO.
 
 **Следующее:** C4 L3 для CMP-02, CMP-05/06, CMP-08/09, CMP-11/12, CMP-14/15, затем OpenAPI+JSON Schema + contract-tests and official render. Для масштабирования используйте [ALINA_CAPACITY_ECONOMICS_v0.1.md](ALINA_CAPACITY_ECONOMICS_v0.1.md).
+
+
+## Том 07 — LLD вертикального среза v0.2: функции, состояния и отрицательные оракулы (08.12)
+[ТЗ](../04_TECHNICAL_SPECIFICATION.md); интерфейсы ниже — Python domain ports, **проектный контракт**, не новые публичные REST endpoints. Общий ctx = trusted principal/tenant/purpose/policy_revision/epoch/trace. Все защищаемые методы принимают его от server middleware. Ошибка типизирована (DENIED, BLOCKED, INVALID, CONFLICT, REVIEW_REQUIRED, NO_EVIDENCE, TIMEOUT), без раскрытия закрытого объекта. Публичный API error mapping уточняется в томе 09.
+| CMP | Метод / I→O | Детерминированный алгоритм и отказ | Инвариант / oracle |
+|---|---|---|---|
+| 01 | admit(request, ctx) → JobReceipt | validate schema/limit; authorize action+target; bind idempotency key to request hash and tenant; enqueue once. mismatch CONFLICT | TZ-T01/T08: дубликат не создаёт job |
+| 02 | decide(ctx, resource, action) → PolicyDecision | check principal validity, tenant, purpose, scope, denies, all dependency labels, epoch; absent → deny; persist decision receipt | TZ-T06/12: deny before read, revoked deny |
+| 03 | register(handle, ctx) → SourceVersionRef | admit; immutable bounded copy; SHA256 stream; compare bytes in tenant on digest collision; commit object+intake/outbox | TZ-T01: changed bytes cannot reuse identity |
+| 04 | parse(source, profile, ctx) → ContentBlock[], coverage | validate type by content; iterate each page/region; text-first if usable, else OCR; bounded worker; record missing/blank distinction | TZ-T02: mixed PDF no double/omitted page; no execution |
+| 05 | extract(blocks, profile, ctx) → ClaimCandidate[] | constrain output schema; classify observation/interpretation; match original substring or mark unresolved; add locator and hash; no automatic verification | TZ-T03: unsupported candidate excluded from verified |
+| 06 | apply(delta, revision, ctx) → GraphRevision | normalize within tenant; stable keys from evidence+type; reconcile duplicates; store conflicts as typed edges; derive ACL from all grounds; atomic version publish separate | TZ-T03/T07: cross-scope merge forbidden |
+| 07 | build_index(block_ids, revision, ctx) → IndexManifest | authorize each block; batch with bounded token limit; embed pinned model; deterministic index keys incl revision; verify count+digest; commit ready projection | TZ-T04: mismatch count blocks READY |
+| 08 | plan(query, kb, ctx, budget) → RetrievalPlan | classify exact/semantic/relational; resolve published binding; select authorized mode, k=10, hops≤2 (candidate), deadline; no hidden failover | TZ-T07/T15: unsupported mode denied |
+| 09 | retrieve(plan, ctx) → EvidenceContext | apply policy filter before candidate search; validate graph paths node+edge+ground; score/reorder stable ties; limit tokens; post-check all output metadata and epoch | TZ-T07/T12: no restricted intermediate path |
+| 10 | execute(task, config, ctx) → DraftReport | state machine; pin tuple; use allowed tools only; checkpoint receipt after each side effect; context bounded; local LLM; validate schema; stop on limit or revoke | TZ-T08/T11/T16: timeout not DONE |
+| 11 | propose_prompt(requirement, kb, ctx) → PromptTemplateVersion | compose approved instructions separate from untrusted data; validate slots and allowed tools; hash canonical version; status CANDIDATE | TZ-T09/T14: input cannot alter tools |
+| 12 | propose_rag(requirement, dev, ctx) → RAGProfileVersion | compare lexical/dense/hybrid/graph on DEV; freeze criteria and candidate; submit to CMP13 for TEST; never read TEST labels | TZ-T10/T15: optimizer denied TEST |
+| 13 | evaluate(candidate, sealed_test, ctx) → ReviewDecision | check citations against authorized source version; verify independent actor; evaluate thresholds and critical defects; bind receipt to exact candidate digest | TZ-T05/T10/T11: critical defect blocks release |
+| 14 | publish(candidate, review, ctx) → KBVersion | check all digests and independent approval, current epoch; CAS active pointer + outbox in SQL; revoke transactionally | TZ-T05/T12: lost receipt, stale index fail closed |
+| 15 | bind_config(kb,prompt,rag,model,policy,receipt,ctx) → AgentDesignManifest | compatibility check tuple and hashes; no implicit latest; independent receipt; persist immutable version; rollback requires current authorisation | TZ-T09: one altered field invalidates receipt |
+| 16 | query_agent(binding, query, ctx) → ScopedRetrievalResponse | derive identity from auth; check binding tenant/principal/expiry/current revocation; call CMP08/09; finalize no forbidden fields | TZ-T06/T12: cross-agent deny |
+| 17 | record(event,ctx) → AuditReceipt | allowlisted event metadata, redaction before sink; durable append/dedup; correlation by trace; authoritative receipt failure blocks protected output | TZ-T13: secret sentinel absent |
+| 18 | attest(artifact,build,ctx) → ProvenanceManifest | hash stable artifacts, pin dependencies/model/license, SBOM and provenance; signature verification at release; never claim a hash proves authorship | TZ-T13: modified build/artifact invalidates manifest |
+FULL-only: CMP19 curate_profile(role,evidence)→reviewed MethodPackage; CMP20 evaluate_hypotheses(mandates,evidence)→separate opinions, conflict disclosed; CMP21 backtest(data,cutoff,model)→temporal split metrics, no future leakage; CMP22 export(approved_manifest,scope)→signed package only on separate explicit authorization. None part of first-slice acceptance.
+
+### Critical path specification
+```mermaid
+stateDiagram-v2
+ [*] --> CREATED
+ CREATED --> ADMITTED: authorize
+ CREATED --> BLOCKED: deny
+ ADMITTED --> RUNNING
+ RUNNING --> REVIEW_REQUIRED: insufficient evidence
+ RUNNING --> READY_DRAFT: complete validated candidate
+ RUNNING --> FAILED: fault or timeout
+ RUNNING --> CANCELLED: cancel
+ READY_DRAFT --> RELEASED: policy recheck and receipt
+ READY_DRAFT --> BLOCKED: revoke or denial
+ REVIEW_REQUIRED --> BLOCKED: reject
+ REVIEW_REQUIRED --> RUNNING: new reviewed attempt
+```
+RELEASED means allowed draft delivery or finalized report with required human decision; distinguish result_kind. Any retry creates separate run ID and references previous run, reuses idempotent keys for action, rechecks permissions. Do not continue after cancellation. No partial sensitive token streaming. Limits: max raw file 10 MiB, max 1000 pages/corpus; query 180s incl timeout, max 10 tool calls and 2 retries (proposed), max 2048 context tokens for retrieval benchmark; inference concurrency 1. Resource exhaustion → safe receipt/blocked. 
+### LLD concurrency pseudocode: publish and release 
+```text
+publish(candidate_id, review_id, server_ctx):
+  authorize(server_ctx, candidate_id, "publish")
+  check immutable graph/index/source digests and independent review
+  begin SQL transaction
+  lock relevant tenant policy epoch and KB registry
+  recheck actor, dependencies, review fingerprint, current epoch
+  compare-and-swap expected version; insert published manifest
+  insert required audit/outbox receipt, commit
+  return published ref only after commit
+release(draft, ctx):
+  begin short SQL transaction locking policy epoch
+  recheck all dependencies and current binding; if deny return safe refusal
+  verify exact approved config, output schema, evidence and required human review
+  persist delivery receipt and grant single bounded delivery; commit
+  recheck at actual output boundary; revoke before emission -> deny
+```
+Output boundary and revoke serialize on implementation-defined gate with no protected bytes sent before authorization; lock duration and network backpressure bounded, otherwise abort. Earlier delivered bytes cannot be recalled. Crash tests at each durable stage and parallel operations are mandatory. Full per-component formal IDEF0/Class/Sequence/ER, exact schemas, source algorithm complexity, independent executable tests still OPEN; not claim 25/25. Design choices refer ADR-FTH-009–011 and baseline documents, no code changed.
