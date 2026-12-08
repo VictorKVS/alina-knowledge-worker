@@ -259,3 +259,7 @@ Output boundary and revoke serialize on implementation-defined gate with no prot
 | CMP-21 | FULL | BR-21-14, BR-21-20 | Измерение перспективных гипотез без временной утечки. |
 | CMP-22 | FULL | BR-21-15, BR-21-17, BR-21-19, BR-21-22 | Контролируемая выдача переносимого пакета. |
 Не включаются без отдельной реализации: перевод BR-21-05 и полный визуальный анализ BR-21-06; многоперспективная экспертиза, полный профиль, прогноз и экспорт. В рамках MVP сохранены минимальные зависимости. Не изменены исторические 389 VC и 22 BR-группы.
+
+
+## Том 07 — детализация редакции 0.4
+[детальные модели 22 CMP](ALINA_COMPONENT_DETAILED_MODELS_v0.4.md) — нормативный для проектной редакции дочерний инженерный артефакт, не новый план. Индивидуальные DFD/Class/Sequence для CMP-01–22, логическая ERD, формулы, источники и ADR; [машинный реестр моделей](contracts/alina-component-models.json) связан с исходными портами и отдельным FULL каталогом. FULL-T19–22 имеют конкретные positive/negative oracles (gap, independence, temporal availability, allowed export members). [Референсные функции](../../tools/architecture/validate_full_oracles.py) и [контрактные проверки](../../tests/architecture/test_full_design_models.py), [CI 48155111128](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/48155111128) 71 passed. 23 проектные позиции на CMP представлены, 24 (код целевого компонента) и 25 (квалификация) не приняты. Не использовать диаграммы как свидетельство существующих классов/сервисов.
