@@ -116,3 +116,40 @@ flowchart LR
 [^C4]: Simon Brown. *The C4 Model: Visualizing Software Architecture*. O'Reilly, 2026, открытый фрагмент Chapter 2 *The Basics*, https://www.oreilly.com/library/view/the-c4-model/9798341660113/ch02.html ; Gough J., Bryant D., Auburn M., *Mastering API Architecture*, Chapter 1, доступный ранний PDF пользователя, рис. 1-1–1-3. C4 описывает границы и коммуникации, но не подтверждает безопасность ACL.
 
 [^NIST]: NIST. *AI RMF Generative AI Profile*, NIST AI 600-1, 2024, https://doi.org/10.6028/NIST.AI.600-1 . Используется как риск-ориентированный контекст; конкретные меры KB-SEC-01…08 — инженерный проект ALINA, не цитата NIST и не доказательство соблюдения российских НПА.
+
+
+## Том 08 — Информационная модель MVP v0.2 (08.12)
+Назначение: проследить каждое утверждение до байтов источника, разрешения и процесса; не путать граф как проекцию с авторитетным реестром. [W3C PROV-DM §2.1.2](https://www.w3.org/TR/prov-dm/): derivation links generated and used entities; ALINA adds domain IDs, validity, rights and receipts. [Канонический контракт](contracts/alina-core-draft.schema.json) — 14 definitions; нижеследующие нормализованные relations — logical design (SQL migration/JSON schema change pending).
+```mermaid
+erDiagram
+ SOURCE ||--o{ SOURCE_VERSION : versions
+ SOURCE_VERSION ||--o{ CONTENT_BLOCK : contains
+ CONTENT_BLOCK ||--o{ EVIDENCE_LINK : grounds
+ CLAIM ||--o{ EVIDENCE_LINK : supported_by
+ KB_VERSION ||--o{ KB_MEMBER : includes
+ SOURCE_VERSION ||--o{ KB_MEMBER : represented_by
+ KB_VERSION ||--o{ AGENT_BINDING : grants
+ KB_VERSION ||--o{ AGENT_MANIFEST : pinned_by
+ REVIEW_DECISION ||--o{ AGENT_MANIFEST : approved_by
+```
+| Object / storage | Key and required data | Constraints / lineage |
+|---|---|---|
+| Tenant, Principal, Policy (SQL) | tenant_id, principal_id, purpose, revision, epoch, validity | all scopes derive server-side; unique scoped principal; deny unknown |
+| ContentObject (immutable store+SQL) | tenant_id, object_id, sha256[64 hex], size_bytes ≥0, storage_ref | SHA not identity across tenants; compare bytes on collision; no overwrite |
+| IntakeEvent (SQL) | tenant_id, delivery_key, object_id, source metadata, time, receipt | unique(tenant,delivery_key); conflict if key reused for other bytes/purpose |
+| Source / SourceVersion (SQL) | scoped source_id, edition_id, object_id, sha256, classification, policy_revision, effective_from/to, status | immutable edition; valid_to > valid_from (if supplied); historical dates and ingestion time separate |
+| ContentBlock (SQL/object projection) | source_id, edition_id, block_id, locator_type/page/region/offset, text_hash, extractor_rev, coverage | stable locator within immutable edition; page 1-based, typed structural locators for nonpage; offsets [start,end); no fake page |
+| Claim and EvidenceLink (SQL/graph projection) | claim_id, type, text, valid period, status, evidence links; link source_id, edition_id, locator, fragment_sha256 | evidence may SUPPORT/REFUTE/CONTEXT, source evidence mandatory for verified; candidate not fact |
+| GraphNode/Edge (graph) | tenant, revision, node_id/edge_id, type, ground_set, validity, status | both edge endpoints same authorized scope; all ground IDs resolvable; no silent merge |
+| IndexManifest (SQL + vector projection) | tenant/index_rev, embedding_rev, dimension, count, source digest, status | fixed dimension; per point source/version/hash/ACL lineage; vectors never authoritative for permission |
+| KBCandidate/KBVersion (SQL) | kb_id, tenant, sources, graph/index revisions, policy revision, candidate/manifest hash, status, epoch | immutable manifest; published only via review/transaction; KBMember many-to-many source-version |
+| AgentBinding (SQL) | agent_id, principal_id, tenant_id, kb_id/version, scope, purpose, expires_at, policy_revision | tenant and purpose match; deny expired, revoked/deprecated (unless explicitly allowed, MVP deny) |
+| PromptTemplateVersion/RAGProfileVersion (SQL) | immutable versions and prompt SHA; KB reference, top_k, hops, context budget, policy rev | candidate vs approved separate; prompt output/tool schema references pinned |
+| AgentDesignManifest / ReviewDecision (SQL) | tuple KB/prompt/RAG/model/policy, manifest digest, evidence_receipt, status; reviewer, decision, candidate hash | independent reviewer; positive receipt binds exact candidate, not merely same name |
+| SessionMemory (SQL) | tenant/principal/agent/session/item, source refs, kind, created/expiry, status | scope and lineage, TTL; no promotion of conversation to source truth |
+| Run/Receipt/Revocation (SQL) | trace/run/idempotency, expected/actual or result status, timestamp, actor, revision, hash; revoke epoch/reason | unique operations, durable audit/outbox; append-only history subject to retention |
+All primary/foreign keys tenant-scoped even where a UUID is globally unique; database adapters must never accept arbitrary tenant from user JSON. FK reference to original versions, no cascading deletion of audit history without policy. New policy restrictions affect old derived records; effective_read = mandate ∩ current source permissions ∩ derivation grounds ∩ active KB binding. Search index and graph projection never widen ACL. For an edge all endpoint and evidence grounds must permit path exposure; summaries inherit intersections, not unions.
+### Жизненный цикл и восстановление
+Immutable source/manifest on admission; candidate statuses CANDIDATE/REVIEW_REQUIRED/VERIFIED/REJECTED; KB APPROVED/PUBLISHED separate; revoke epochs monotonic in authority. Projection build state PENDING→BUILDING→READY or FAILED; ready ≠ published. No direct GraphDB/vector API to consumer. Deletion: expire memory logically at deadline; physical deletion follows approved retention, backups accounted; evidence revocation is logical deny first, not pretending erase from prior recipients. Signed backup manifest records hashes and policy epoch; restore denied until reconcile all projections and audit. Migration: version vN+1, reader compatibility check, backfill side-by-side, transactionally flip pointer after verification; rollback to previously compatible allowed version only, no revoked snapshot resurrection. 
+### Domain example and oracle
+REG-01 v2 p.3 requirement Q monthly; ACT-07 p.1 confirms July, ACT-08 confirms August. Claim C1 requirement; C2/C3 monthly evidence. Edges REQUIRES and SATISFIES scoped to period. September has no evidence, output UNKNOWN. Revoking ACT-08 increments epoch and denies any dependent KB/path/report until re-review and rebuilt revision. Check TZ-T03/T04/T07/T12/T16: source digest mismatch, broken FK, scope collision, stale derived cache, expired memory. Schema semantic tests for previous v0.1 exist in CI; new logical ERD/migrations and reference tests NOT_RUN.
