@@ -683,6 +683,2292 @@
           "format": "date-time"
         }
       }
+    },
+    "ServerContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "principal_id",
+        "tenant_id",
+        "purpose",
+        "policy_revision",
+        "revocation_epoch",
+        "trace_id"
+      ],
+      "properties": {
+        "principal_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "Server-derived only; never trust fields from public clients."
+    },
+    "DomainError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "trace_id"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "DENIED",
+            "BLOCKED",
+            "INVALID",
+            "CONFLICT",
+            "REVIEW_REQUIRED",
+            "NO_EVIDENCE",
+            "TIMEOUT"
+          ]
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "JobReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "job_id",
+        "request_sha256",
+        "tenant_id",
+        "status",
+        "audit_id",
+        "trace_id"
+      ],
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "ADMITTED",
+            "RUNNING",
+            "READY_DRAFT",
+            "FAILED",
+            "CANCELLED",
+            "BLOCKED",
+            "REVIEW_REQUIRED",
+            "RELEASED"
+          ]
+        },
+        "audit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "SourceHandle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized_handle",
+        "delivery_key",
+        "expected_sha256",
+        "size_bytes",
+        "media_type"
+      ],
+      "properties": {
+        "authorized_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "delivery_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10485760
+        },
+        "media_type": {
+          "enum": [
+            "text/plain",
+            "text/markdown",
+            "application/pdf"
+          ]
+        }
+      }
+    },
+    "IntakeReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "tenant_id",
+        "intake_id",
+        "delivery_key",
+        "audit_id"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/SourceVersionRef"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "intake_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "delivery_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "audit_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ContentBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "source",
+        "locator",
+        "page",
+        "kind",
+        "fragment_sha256",
+        "acl_scope"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/SourceVersionRef"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "kind": {
+          "enum": [
+            "TEXT",
+            "OCR",
+            "TABLE",
+            "FIGURE"
+          ]
+        },
+        "fragment_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "acl_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "PageCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "page",
+        "status",
+        "block_ids",
+        "defect_codes"
+      ],
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "status": {
+          "enum": [
+            "PARSED",
+            "BLANK_VERIFIED",
+            "REVIEW_REQUIRED"
+          ]
+        },
+        "block_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "defect_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      }
+    },
+    "ParseResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "pages_total",
+        "pages",
+        "blocks",
+        "status",
+        "parser_revision"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/SourceVersionRef"
+        },
+        "pages_total": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PageCoverage"
+          },
+          "minItems": 1,
+          "maxItems": 1000
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContentBlock"
+          },
+          "minItems": 0
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "REVIEW_REQUIRED"
+          ]
+        },
+        "parser_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ClaimCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "kind",
+        "statement",
+        "status",
+        "evidence",
+        "acl_scope"
+      ],
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "OBSERVATION",
+            "INTERPRETATION",
+            "UNKNOWN"
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "status": {
+          "enum": [
+            "CANDIDATE",
+            "REVIEW_REQUIRED"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceLink"
+          },
+          "minItems": 0
+        },
+        "acl_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "OBSERVATION"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "GraphEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "edge_id",
+        "from_claim_id",
+        "to_claim_id",
+        "relation",
+        "ground_claim_ids",
+        "acl_scope"
+      ],
+      "properties": {
+        "edge_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from_claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to_claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relation": {
+          "enum": [
+            "SUPPORTS",
+            "REFUTES",
+            "RELATED"
+          ]
+        },
+        "ground_claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "acl_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "GraphDelta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_revision",
+        "claims",
+        "edges"
+      ],
+      "properties": {
+        "base_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClaimCandidate"
+          },
+          "minItems": 1
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphEdge"
+          },
+          "minItems": 0
+        }
+      }
+    },
+    "GraphRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "tenant_id",
+        "digest",
+        "claim_count",
+        "edge_count",
+        "policy_revision"
+      ],
+      "properties": {
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "claim_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "edge_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "IndexManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "graph_revision",
+        "tenant_id",
+        "model_revision",
+        "expected_count",
+        "indexed_count",
+        "digest",
+        "status",
+        "policy_revision"
+      ],
+      "properties": {
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "graph_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "indexed_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "digest": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "status": {
+          "enum": [
+            "READY",
+            "REVIEW_REQUIRED"
+          ]
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "RetrievalBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "top_k",
+        "max_hops",
+        "max_context_tokens",
+        "timeout_ms"
+      ],
+      "properties": {
+        "top_k": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "max_hops": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "max_context_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2048
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 180000
+        }
+      }
+    },
+    "RetrievalPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan_id",
+        "kb",
+        "query_sha256",
+        "mode",
+        "budget",
+        "policy_revision",
+        "revocation_epoch",
+        "scope"
+      ],
+      "properties": {
+        "plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kb": {
+          "$ref": "#/$defs/KBVersion"
+        },
+        "query_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "mode": {
+          "enum": [
+            "LEXICAL",
+            "VECTOR",
+            "HYBRID",
+            "GRAPH_HYBRID"
+          ]
+        },
+        "budget": {
+          "$ref": "#/$defs/RetrievalBudget"
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "GraphPathProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_ids",
+        "edge_ids",
+        "grounds",
+        "policy_revision",
+        "revocation_epoch"
+      ],
+      "properties": {
+        "node_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "edge_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "grounds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceLink"
+          },
+          "minItems": 1
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "EvidenceContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan_id",
+        "evidence",
+        "paths",
+        "context_tokens",
+        "policy_revision",
+        "revocation_epoch",
+        "status"
+      ],
+      "properties": {
+        "plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceLink"
+          },
+          "minItems": 0,
+          "maxItems": 10
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphPathProof"
+          },
+          "minItems": 0,
+          "maxItems": 10
+        },
+        "context_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2048
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "enum": [
+            "FOUND",
+            "NO_EVIDENCE",
+            "REVIEW_REQUIRED"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "FOUND"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "NO_EVIDENCE"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "maxItems": 0
+              },
+              "paths": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ReportClaim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "kind",
+        "statement",
+        "evidence"
+      ],
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "OBSERVATION",
+            "INTERPRETATION",
+            "UNKNOWN"
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceLink"
+          },
+          "minItems": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "OBSERVATION"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "INTERPRETATION"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DraftReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "config_sha256",
+        "trace_id",
+        "policy_revision",
+        "revocation_epoch",
+        "claims",
+        "status",
+        "audit_id",
+        "tool_calls",
+        "retry_count"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "config_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReportClaim"
+          },
+          "minItems": 0
+        },
+        "status": {
+          "enum": [
+            "READY_DRAFT",
+            "REVIEW_REQUIRED",
+            "FAILED",
+            "CANCELLED",
+            "BLOCKED"
+          ]
+        },
+        "audit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tool_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "retry_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        }
+      }
+    },
+    "SessionMemory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "tenant_id",
+        "principal_id",
+        "purpose",
+        "scope",
+        "policy_revision",
+        "expires_at",
+        "content_sha256",
+        "kind"
+      ],
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "principal_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "content_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "kind": {
+          "const": "UNVERIFIED_CONTEXT"
+        }
+      }
+    },
+    "AuditEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "event_type",
+        "object_ref",
+        "trace_id",
+        "tenant_id",
+        "outcome",
+        "policy_revision",
+        "revocation_epoch"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_type": {
+          "enum": [
+            "ADMIT",
+            "DECIDE",
+            "READ",
+            "BUILD",
+            "RUN",
+            "REVIEW",
+            "PUBLISH",
+            "REVOKE",
+            "DELIVER",
+            "ATTEST"
+          ]
+        },
+        "object_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "enum": [
+            "ALLOW",
+            "DENY",
+            "BLOCKED",
+            "COMPLETED"
+          ]
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "AuditReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "audit_id",
+        "event_sha256",
+        "recorded_at",
+        "trace_id"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "audit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ProvenanceManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "artifact_sha256",
+        "build_revision",
+        "dependencies_sha256",
+        "sbom_sha256",
+        "model_revision",
+        "license_ref",
+        "manifest_sha256"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "build_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dependencies_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "sbom_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manifest_sha256": {
+          "$ref": "#/$defs/Sha256"
+        }
+      }
+    },
+    "EvaluationReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receipt_id",
+        "candidate_sha256",
+        "author_id",
+        "reviewer_id",
+        "split_sha256",
+        "criterion_sha256",
+        "policy_revision",
+        "status",
+        "critical_defects"
+      ],
+      "properties": {
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "criterion_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "APPROVED",
+            "REJECTED",
+            "REVIEW_REQUIRED"
+          ]
+        },
+        "critical_defects": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "APPROVED"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "critical_defects": {
+                "const": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "CMP01Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "request_sha256",
+        "idempotency_key",
+        "action",
+        "resource_id"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "request_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "INGEST",
+            "QUERY"
+          ]
+        },
+        "resource_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CMP01Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/JobReceipt"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP02Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "resource_id",
+        "action"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "resource_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CMP02Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/PolicyDecision"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP03Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "handle"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "handle": {
+          "$ref": "#/$defs/SourceHandle"
+        }
+      }
+    },
+    "CMP03Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/IntakeReceipt"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP04Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "source",
+        "profile_revision"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceVersionRef"
+        },
+        "profile_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CMP04Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/ParseResult"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP05Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "blocks",
+        "profile_revision"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContentBlock"
+          },
+          "minItems": 1
+        },
+        "profile_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CMP05Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ClaimCandidate"
+              },
+              "minItems": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP06Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "delta",
+        "expected_revision"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "delta": {
+          "$ref": "#/$defs/GraphDelta"
+        },
+        "expected_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CMP06Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/GraphRevision"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP07Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "block_ids",
+        "graph_revision",
+        "model_revision"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "block_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "graph_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CMP07Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/IndexManifest"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP08Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "query",
+        "kb",
+        "budget"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "kb": {
+          "$ref": "#/$defs/KBVersion"
+        },
+        "budget": {
+          "$ref": "#/$defs/RetrievalBudget"
+        }
+      }
+    },
+    "CMP08Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/RetrievalPlan"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP09Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "plan"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "plan": {
+          "$ref": "#/$defs/RetrievalPlan"
+        }
+      }
+    },
+    "CMP09Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/EvidenceContext"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP10Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "task",
+        "config",
+        "budget",
+        "memory"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "config": {
+          "$ref": "#/$defs/AgentDesignManifest"
+        },
+        "budget": {
+          "$ref": "#/$defs/RetrievalBudget"
+        },
+        "memory": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionMemory"
+          },
+          "minItems": 0
+        }
+      }
+    },
+    "CMP10Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/DraftReport"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP11Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "requirement_id",
+        "kb"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "requirement_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kb": {
+          "$ref": "#/$defs/KBVersion"
+        }
+      }
+    },
+    "CMP11Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/PromptTemplateVersion"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP12Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "requirement_id",
+        "kb",
+        "dev_split_sha256"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "requirement_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kb": {
+          "$ref": "#/$defs/KBVersion"
+        },
+        "dev_split_sha256": {
+          "$ref": "#/$defs/Sha256"
+        }
+      }
+    },
+    "CMP12Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/RAGProfileVersion"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP13Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "candidate_sha256",
+        "sealed_test_handle",
+        "criterion_sha256"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "candidate_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "sealed_test_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "criterion_sha256": {
+          "$ref": "#/$defs/Sha256"
+        }
+      }
+    },
+    "CMP13Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/EvaluationReceipt"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP14Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "candidate",
+        "review",
+        "expected_active_version"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "candidate": {
+          "$ref": "#/$defs/KBCandidate"
+        },
+        "review": {
+          "$ref": "#/$defs/EvaluationReceipt"
+        },
+        "expected_active_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CMP14Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/KBVersion"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP15Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "kb",
+        "prompt",
+        "rag",
+        "model_revision",
+        "receipt"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "kb": {
+          "$ref": "#/$defs/KBVersion"
+        },
+        "prompt": {
+          "$ref": "#/$defs/PromptTemplateVersion"
+        },
+        "rag": {
+          "$ref": "#/$defs/RAGProfileVersion"
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt": {
+          "$ref": "#/$defs/EvaluationReceipt"
+        }
+      }
+    },
+    "CMP15Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/AgentDesignManifest"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP16Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "binding",
+        "query"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "binding": {
+          "$ref": "#/$defs/AgentBinding"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        }
+      }
+    },
+    "CMP16Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/ScopedRetrievalResponse"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP17Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "event"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "event": {
+          "$ref": "#/$defs/AuditEvent"
+        }
+      }
+    },
+    "CMP17Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/AuditReceipt"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
+    },
+    "CMP18Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "artifact_id",
+        "artifact_sha256",
+        "build_revision"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "#/$defs/ServerContext"
+        },
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "build_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CMP18Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "value"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {
+              "$ref": "#/$defs/ProvenanceManifest"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/DomainError"
+            }
+          }
+        }
+      ]
     }
   }
 }
