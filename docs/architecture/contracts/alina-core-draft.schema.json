@@ -2094,7 +2094,14 @@
               "const": true
             },
             "value": {
-              "$ref": "#/$defs/ParseResult"
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ParseResult"
+                },
+                {
+                  "$ref": "#/$defs/TextParseResult"
+                }
+              ]
             }
           }
         },
@@ -2131,7 +2138,14 @@
         "blocks": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/ContentBlock"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ContentBlock"
+              },
+              {
+                "$ref": "#/$defs/TextContentBlock"
+              }
+            ]
           },
           "minItems": 1
         },
@@ -2969,6 +2983,101 @@
           }
         }
       ]
+    },
+    "TextContentBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "source",
+        "locator",
+        "kind",
+        "fragment_sha256",
+        "acl_scope",
+        "offset_start",
+        "offset_end"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/SourceVersionRef"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "TEXT"
+          ]
+        },
+        "fragment_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "acl_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "offset_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offset_end": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "TextParseResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "blocks",
+        "status",
+        "defect_codes",
+        "parser_revision"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/SourceVersionRef"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TextContentBlock"
+          }
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "REVIEW_REQUIRED"
+          ]
+        },
+        "defect_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "parser_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }
