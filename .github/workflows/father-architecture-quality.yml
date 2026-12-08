@@ -36,7 +36,7 @@ jobs:
           python -m pip install --disable-pip-version-check "jsonschema==4.23.0" "PyYAML==6.0.2" "pytest==8.3.4" "openapi-spec-validator==0.7.2"
       - name: Unit/static checks, not runtime qualification
         run: |
-          python -m pytest -q tests/architecture/test_c4_static.py tests/architecture/test_father_arch_contracts.py tests/architecture/test_father_design_dossiers.py tests/architecture/test_capacity_model.py tests/architecture/test_kb_schema_semantics.py tests/architecture/test_agent_design_reference_contract.py tests/architecture/test_security_reference.py tests/architecture/test_domain_ports.py
+          python -m pytest -q tests/architecture/test_c4_static.py tests/architecture/test_father_arch_contracts.py tests/architecture/test_father_design_dossiers.py tests/architecture/test_capacity_model.py tests/architecture/test_kb_schema_semantics.py tests/architecture/test_agent_design_reference_contract.py tests/architecture/test_security_reference.py tests/architecture/test_domain_ports.py tests/architecture/test_full_design_models.py
       - name: Validate OpenAPI 3.1 with canonical JSON Schema bundle
         run: python tools/architecture/validate_openapi.py
   structurizr-dsl:
