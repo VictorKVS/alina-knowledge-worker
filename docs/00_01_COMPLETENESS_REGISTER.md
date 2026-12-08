@@ -226,3 +226,198 @@
 - [docs/architecture/album/verify_ip01.py](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/verify_ip01.py) — классификация OPEN
 
 V00-08 остаётся OPEN: полного дерева нет в доступных операциях GitHub. Следующий шаг: реестр CMP и проверка канонических документов. Процент не повышается за одно наличие файлов.
+
+## Снимок ведомости 00–08 — 08.12.2026
+PR8: 92; PR10: 85; уникальных путей: 176. Снимок списков изменений, не полное дерево. Канонические точки входа кандидатные; содержание в этой итерации не перечитано.
+
+| Том | Название | Точка входа | Незакрытая работа |
+|---|---|---|---|
+| 00 | Регламент | [Документ](00_DEVELOPMENT_PLAN.md) | Утвердить критерии и сверить полное дерево |
+| 01 | Концепция | [Документ](01_CONCEPT_REVIEW.md) | Обследование заказчика, эксперимент, согласование |
+| 02 | Бизнес-анализ | [PR8](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/BRD_ALINA_v0.1.md) | Сверить BA-23, RTM, BPMN/DMN |
+| 03 | Системный анализ | [PR8](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-architecture-album-v0.1/docs/architecture/album/SA-01_SRS.md) | Сверить NFR, AI evaluation и handoff |
+| 04 | ТЗ | Не подтверждена | Сформировать единое ТЗ из утверждённых BR/SYS/AT |
+| 05 | ADR | [Документ](architecture/FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md) | Проверить альтернативы, источники, открытые решения |
+| 06 | Архитектура | [Документ](architecture/ALINA_TARGET_ARCHITECTURE_OTUS_01_30_v0.1.md) | Согласовать C4/IDEF0/DFD и рендер |
+| 07 | LLD | [Документ](architecture/FATHER_ALL_22_COMPONENTS_DETAILED_EXECUTION_v0.1.md) | Проверить паспорта всех CMP и внутренние блоки |
+| 08 | Данные | [Документ](architecture/ALINA_BLOCK_A3_EVIDENCE_KNOWLEDGE_v0.1.md) | Сверить ERD, схемы, ACL, версии и миграции |
+
+### Полный перечень путей текущего снимка
+- `.github/workflows/alina-runtime-baseline.yml` — PR10; INVENTORIED
+- `.github/workflows/father-architecture-quality.yml` — PR10; INVENTORIED
+- `README.md` — PR8 PR10; INVENTORIED
+- `docs/00_01_COMPLETENESS_REGISTER.md` — PR10; INVENTORIED
+- `docs/00_02_COMPONENT_COMPLETENESS_MATRIX.md` — PR10; INVENTORIED
+- `docs/00_03_RUNTIME_RECOVERY_AND_REVIEW.md` — PR10; INVENTORIED
+- `docs/00_DEVELOPMENT_PLAN.md` — PR10; INVENTORIED
+- `docs/01_05_ALTERNATIVES_AND_BUILD_BUY.md` — PR10; INVENTORIED
+- `docs/01_CONCEPT_REVIEW.md` — PR10; INVENTORIED
+- `docs/DEVELOPMENT_DIARY.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_AGENT_PROMPT_RAG_DESIGN_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_API_KEYCLOAK_SECURITY_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_ARCHITECTURE_ACCELERATED_CLOSURE_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_ARCHITECTURE_DELIVERABLES_INDEX_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_ARCHITECTURE_SOURCES_REGISTER_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_ARCHITECTURE_WORKPLAN_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_BLOCK_A3_EVIDENCE_KNOWLEDGE_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_BLOCK_DIAGRAMS_A1_A8_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_BLOCK_PASSPORT_CONTRACT_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_C4_L1_L2_FULL_MVP_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_C4_LITERATURE_AND_QUALITY_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_CAPACITY_ECONOMICS_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_CITATION_POLICY_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_DEVOPS_DEVSECOPS_ALBUM_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_EIGHT_FUNCTIONAL_BLOCKS_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_FUNCTIONAL_DECOMPOSITION_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_IDEF0_A-0_A0_SPEC_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_IDEF0_BOUNDARY_BALANCE_v0.1.json` — PR10; INVENTORIED
+- `docs/architecture/ALINA_IDEF0_CHILDREN_A1_A4_v0.1.json` — PR10; INVENTORIED
+- `docs/architecture/ALINA_KB_BA_SA_ARCH_TRACE_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_KNOWLEDGE_BASE_SECURITY_ARCHITECTURE_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_LITERATURE_ALGORITHM_TRACE_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_OTUS_01_31_SOURCE_TRACE_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_PROGRAM_BLOCKS_AND_BUILD_PLAN_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_RU_GIS_KII_PDN_GOST_REQUIREMENTS_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_SECURITY_TOP100_METHOD_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_SECURITY_TOP100_REGISTER_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/ALINA_TARGET_ARCHITECTURE_OTUS_01_30_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ALINA_ARCHITECTURE_REVIEW_HANDOFF_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ALINA_ENGINEERING_MASTER_PLAN_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ALINA_L3_SEQUENCE_DFD_ER_DEPLOYMENT_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ALL_22_COMPONENTS_DETAILED_EXECUTION_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ARCHITECTURE_CI_EVIDENCE_20261207.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ARCHITECTURE_CI_EVIDENCE_20261207_02.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ARCHITECTURE_CI_EVIDENCE_20261207_03.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ARCHITECTURE_HISTORY_AND_EVIDENCE_STANDARD_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_ARCHITECT_DECISION_CALC_EXAMPLE_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_CMP02_IAM_POLICY_ARCHITECT_DECISION_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_CMP08_09_GRAPHRAG_ARCHITECT_DECISION_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_CMP11_12_PROMPT_RAG_DESIGNER_ARCHITECT_DECISION_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_CMP14_KB_LIFECYCLE_ARCHITECT_DECISION_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_CODEX_PROMPT_RAG_PROFILE_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_DOCUMENT_HISTORY_AUDIT_v0.1.md` — PR10; INVENTORIED
+- `docs/architecture/FATHER_SOFTWARE_ENGINEERING_STANDARD_v1.0.md` — PR10; INVENTORIED
+- `docs/architecture/SEC_LLM_01_THR001_010.md` — PR10; INVENTORIED
+- `docs/architecture/album/ALB-02_BUSINESS_ARCHITECTURE.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALB-03A_COMPARATIVE_EVIDENCE.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALB-03_EVIDENCE_KNOWLEDGE_EXTRACTION.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALB-04A_SOURCE_SYNTHESIS.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALB-04_INTELLIGENCE_PACKAGE.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALB-05_DETAILED_BUSINESS_PROCESSES.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALB-06_PROCESSES.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALB-06_PROCESS_PASSPORTS.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALB-07_12_BUSINESS_BASELINE.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALINA_DECISIONS.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-18.1_PROFESSIONAL_PROFILE.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-18.2_PROMPT_RAG_KB_ENGINEERING.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-18.3_INDEPENDENT_QUALIFICATION.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-18.4_FORMAL_MODEL_EVIDENCE.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-19_DOMAIN_MODEL.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-20_ORGANIZATION_RACI.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-21.2_BIDIRECTIONAL_RTM.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-21_REQUIREMENTS_TRACEABILITY.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-22.2_TECHNO_ECONOMIC_JUSTIFICATION.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-22.3_ECONOMIC_QUALIFICATION.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-22_ECONOMICS_CALCULATIONS.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BA-23_BUSINESS_ANALYSIS_GATE.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BDR_REGISTER.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.01.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.01.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.01.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.02.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.02.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.02.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.03.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.03.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.03.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.04.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.04.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.04.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.05.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.05.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.05.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.06.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.06.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.06.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.07.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.07.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.07.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.08.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.08.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.08.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.08A.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.08B.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.08C.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.08D.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.08E.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.09.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.09.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.09.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.10.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.10.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.10.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.11.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.11.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.11.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.12.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.12.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/BP-01.12.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/BRD_ALINA_v0.1.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/CMP-01.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/DEVELOPMENT_DIARY.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/DEVELOPMENT_PLAN.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/ECON.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/ECON.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/ENGINEERING_ALBUM.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/FORMAL_MODELS_ALBUM.html` — PR8 ; INVENTORIED
+- `docs/architecture/album/INVESTMENT_CONCEPT.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/INVESTMENT_HUMAN_LIFECYCLE.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/IP-01.bpmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/IP-01.dmn` — PR8 ; INVENTORIED
+- `docs/architecture/album/PRODUCT_MANAGEMENT_PORTFOLIO.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/README.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/SA-00_EVIDENCE_BASED_SYSTEMS_ANALYSIS.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/SA-01_SRS.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/SA-02_04_DATA_BEHAVIOR_CONTRACTS.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/SA-05_07_SECURITY_NFR_ACCEPTANCE.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/SA-08_ARCHITECT_HANDOFF.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/SA-AI_EVALUATION_PROTOCOL.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/SA-AI_INTELLIGENT_REQUIREMENTS.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/SA_SOURCE_CITATION_AUDIT.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/SOURCE_CITATION_AUDIT.md` — PR8 ; INVENTORIED
+- `docs/architecture/album/index.html` — PR8 ; INVENTORIED
+- `docs/architecture/album/verify_econ.py` — PR8 ; INVENTORIED
+- `docs/architecture/album/verify_ip01.py` — PR8 ; INVENTORIED
+- `docs/architecture/c4/alina.dsl` — PR10; INVENTORIED
+- `docs/architecture/contracts/alina-architecture.openapi.yaml` — PR10; INVENTORIED
+- `docs/architecture/contracts/alina-core-draft.schema.json` — PR10; INVENTORIED
+- `docs/architecture/diagrams/IDEF0_A-0_ALINA_FULL_v0.1.svg` — PR10; INVENTORIED
+- `docs/architecture/diagrams/IDEF0_A0_ALINA_FULL_v0.1.svg` — PR10; INVENTORIED
+- `docs/architecture/diagrams/IDEF0_A1_ALINA_FULL_v0.1.svg` — PR10; INVENTORIED
+- `docs/architecture/diagrams/IDEF0_A2_ALINA_FULL_v0.1.svg` — PR10; INVENTORIED
+- `docs/architecture/diagrams/IDEF0_A3_ALINA_FULL_v0.1.svg` — PR10; INVENTORIED
+- `docs/architecture/diagrams/IDEF0_A4_ALINA_FULL_v0.1.svg` — PR10; INVENTORIED
+- `docs/architecture/models/capacity_scenarios_v0.1.json` — PR10; INVENTORIED
+- `docs/lld/CMP01_API_GATEWAY_REVIEW_v0.1.md` — PR10; INVENTORIED
+- `docs/lld/CMP03_DATA_FLOW_ALBUM_v0.1.md` — PR10; INVENTORIED
+- `docs/lld/CMP03_ENGINEERING_DOSSIER_v0.1.md` — PR10; INVENTORIED
+- `docs/lld/CMP03_FUNCTIONAL_DESCRIPTIONS_v0.1.md` — PR10; INVENTORIED
+- `docs/lld/CMP03_ICOM_SHEETS_v0.1.md` — PR10; INVENTORIED
+- `docs/lld/CMP03_ICOM_SHEETS_v0.1.svg` — PR10; INVENTORIED
+- `docs/lld/CMP03_RUNTIME_CONTRACT_v0.1.md` — PR10; INVENTORIED
+- `docs/lld/CMP03_TEST_FIRST_MATRIX_v0.1.md` — PR10; INVENTORIED
+- `docs/lld/LLD_01_INTAKE_HANDOFF.md` — PR10; INVENTORIED
+- `tests/architecture/test_agent_design_reference_contract.py` — PR10; INVENTORIED
+- `tests/architecture/test_c4_static.py` — PR10; INVENTORIED
+- `tests/architecture/test_capacity_model.py` — PR10; INVENTORIED
+- `tests/architecture/test_father_arch_contracts.py` — PR10; INVENTORIED
+- `tests/architecture/test_father_design_dossiers.py` — PR10; INVENTORIED
+- `tests/architecture/test_kb_schema_semantics.py` — PR10; INVENTORIED
+- `tests/architecture/test_security_reference.py` — PR10; INVENTORIED
+- `tools/architecture/capacity_model.py` — PR10; INVENTORIED
+- `tools/architecture/validate_agent_design_contract.py` — PR10; INVENTORIED
+- `tools/architecture/validate_openapi.py` — PR10; INVENTORIED
+
+V00-09: матрица 22×25 создана, внутренние блоки и приёмка открыты. V00-08: снимок обновлён, полное дерево OPEN. V00-10: согласование OPEN. Проценты не повышены.
