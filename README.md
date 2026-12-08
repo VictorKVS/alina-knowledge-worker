@@ -16,6 +16,10 @@
 
 ---
 
+## Единое техническое задание
+
+[Том 04 — Единое ТЗ ALINA (редакция 0.2)](docs/04_TECHNICAL_SPECIFICATION.md) — сквозной MVP, 16 обязательств, 9 кандидатных NFR и критерии проверки; [ведомость томов](docs/00_01_COMPLETENESS_REGISTER.md). Проект на рассмотрении; не независимая приёмка.
+
 ## Why ALINA exists
 
 Most AI knowledge systems still follow a simplified pattern:
