@@ -1,5 +1,5 @@
 # 00.2 — Матрица комплектности 22 CMP
-08.12.2026 | INVENTORY DRAFT | 550 позиций верхнего уровня; внутренние блоки отдельно. Основания: [план](00_DEVELOPMENT_PLAN.md), [22 задания](architecture/FATHER_ALL_22_COMPONENTS_DETAILED_EXECUTION_v0.1.md), [8 блоков](architecture/ALINA_EIGHT_FUNCTIONAL_BLOCKS_v0.1.md). Последние два документа прямо ограничивают статус проектом, не реализацией. Цитата из реестра заданий: «Это **план работ** для всех блоков». Локатор: вводный абзац. Это внутренний источник, не внешняя научная публикация.
+08.12.2026 | DESIGN COVERAGE 0.4 / REVIEW_REQUIRED | 550 позиций верхнего уровня; внутренние блоки отдельно. Основания: [план](00_DEVELOPMENT_PLAN.md), [22 задания](architecture/FATHER_ALL_22_COMPONENTS_DETAILED_EXECUTION_v0.1.md), [8 блоков](architecture/ALINA_EIGHT_FUNCTIONAL_BLOCKS_v0.1.md). Последние два документа прямо ограничивают статус проектом, не реализацией. Цитата из реестра заданий: «Это **план работ** для всех блоков». Локатор: вводный абзац. Это внутренний источник, не внешняя научная публикация.
 
 Простыми словами: строка показывает, какие материалы ещё нужно проверить для компонента. P — предварительное описание найдено в двух указанных источниках; ? — не проверено, не означает отсутствия; A — принято с доказательством; N/A — обосновано. P не засчитывается в готовность. Для каждого принятого элемента нужны точный путь, версия, локатор, reviewer, evidence. Для научных источников дополнительно карточка по §12 плана.
 
@@ -49,28 +49,28 @@ flowchart LR
 ## Матрица
 | CMP | BLK | Scope | 01 | 02 | 03 | 04 | 05 | 06 | 07 | 08 | 09 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CMP-01 API | 1 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-02 IAM | 7 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-03 Registry | 2 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-04 Parsing | 2 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-05 Evidence | 3 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-06 Graph | 3 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-07 Embedding | 3 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-08 Retrieval Plan | 4 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-09 Retriever | 4 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-10 Agent | 1 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-11 Prompt | 5 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-12 RAG Designer | 5 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-13 QA | 6 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-14 KB Lifecycle | 3 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-15 Config | 5 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-16 Knowledge API | 5 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-17 Telemetry | 8 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-18 Provenance | 8 | MVP | P | P | P | P | P | P | ? | P | P | P | P | P | P | ? | P | ? | ? | P | ? | P | P | P | P | ? | ? |
-| CMP-19 Profiles | 5 | FULL | P | P | P | ? | P | P | ? | ? | ? | P | P | ? | P | ? | ? | ? | ? | P | ? | ? | P | P | ? | ? | ? |
-| CMP-20 Expert Lab | 4 | FULL | P | P | P | ? | P | P | ? | ? | ? | P | P | ? | P | ? | ? | ? | ? | P | ? | ? | P | P | ? | ? | ? |
-| CMP-21 Backtesting | 4 | FULL | P | P | P | ? | P | P | ? | ? | ? | P | P | ? | P | ? | ? | ? | ? | P | ? | ? | P | P | ? | ? | ? |
-| CMP-22 Knowledge Export | 5 | FULL | P | P | P | ? | P | P | ? | ? | ? | P | P | ? | P | ? | ? | ? | ? | P | ? | ? | P | P | ? | ? | ? |
+| CMP-01 API | 1 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-02 IAM | 7 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-03 Registry | 2 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-04 Parsing | 2 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-05 Evidence | 3 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-06 Graph | 3 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-07 Embedding | 3 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-08 Retrieval Plan | 4 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-09 Retriever | 4 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-10 Agent | 1 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-11 Prompt | 5 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-12 RAG Designer | 5 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-13 QA | 6 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-14 KB Lifecycle | 3 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-15 Config | 5 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-16 Knowledge API | 5 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-17 Telemetry | 8 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-18 Provenance | 8 | MVP | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-19 Profiles | 5 | FULL | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-20 Expert Lab | 4 | FULL | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-21 Backtesting | 4 | FULL | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
+| CMP-22 Knowledge Export | 5 | FULL | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | P | ? | ? |
 
 P в 01/02 — ID и программное задание; 13 — расчётная модель/NFR только эскиз; 21 — кандидат security requirement из групповых инвариантов/испытаний, не threat model; 22 — кандидат испытания, не полный ПМИ. Для всех 22 источник §2 реестра заданий и соответствующий BLK. Исходный снимок до содержательной сверки: 110 предварительных отметок, 440 непроверенных, 0 принятых. Предыдущая матрица после редакции 0.2: 218 предварительных отметок, 332 непроверенных, 0 принятых. Текущая редакция 0.3: 368 предварительных отметок, 182 непроверенных, 0 принятых. Это не процент готовности проекта. Внешние источники ещё не проверены.
 
@@ -84,3 +84,9 @@ P0 CMP01/02/17/18; P1 CMP03–07; P2 CMP08/09/14/16; P3 CMP10–13/15; P4 инт
 
 ## Сверка редакции 0.3 — 08.12.2026
 Владелец в диалоге подтвердил проектную редакцию («да согласовано Дальше»); это согласование направления и комплекта проекта, не независимое принятие 550 позиций (A). [LLD 0.3](architecture/ALINA_PROGRAM_BLOCKS_AND_BUILD_PLAN_v0.1.md) содержит текстовые ICOM-листы, декомпозицию, controls, mechanisms и состояния для 22 CMP. По 05/06/10/11/18 добавлено 110 P (включая эскиз FULL); графический IDEF0, детальные UML и формальная верификация не завершены. По 23 добавлено 18 P: [реестр портов](architecture/contracts/alina-domain-ports.json), [контрактные тесты](../tests/architecture/test_domain_ports.py) проверяют каждый MVP request/result, ошибки, RTM и отдельные семантические оракулы; полной ПМИ и проверок runtime нет. Дополнительно по позиции 03 добавлено 22 P: BR-группы проверены по исходному BRD, связи с функциями кандидатные. Всего +150 P, 368/550 предварительно документированы (66,9%), 182/550 остаются ?, 0 A. Не процент реализации/продуктовой приёмки. 
+
+
+## Сверка редакции 0.4 — 08.12.2026
+[Детальные модели](architecture/ALINA_COMPONENT_DETAILED_MODELS_v0.4.md) и [машинный реестр](architecture/contracts/alina-component-models.json): 22 DFD, 22 UML Class, 22 UML Sequence и семь ERD с кардинальностями, конкретными scoped keys/FK, алгоритмами, error paths и расчётными формулами. Для 22 CMP заполнены источники с точными локаторами (10 открытых первичных/авторских источников); применимость конкретных российских НПА и OTUS требует исходных данных. Добавлены 4 FULL системных трассы, типизированные request/result, FULL-T19–22 и референсные проверки. Схема сохранила 76 прежних определений и содержит 99 defs; отдельный [FULL registry](architecture/contracts/alina-full-ports.json), не изменение MVP. Локально 23 тестовых метода PASS (выбранный набор, включая 6 новых); архитектурный CI 48155111128 PASS: 71 тест, OpenAPI 3.1/99 defs и 10 C4 views; визуальный рендер новых Mermaid отдельно.
+
+**Замороженная классификация:** 23 проектные позиции на CMP = 506, включая контракты, ПМИ и проектные тесты (не все испытания выполнены). Позиции 24–25 — runtime implementation и qualification, обязательны для продукта, не исключаются из исходного знаменателя. По сравнению с 0.3 заполнено +138 P. Матрица верхнего уровня: 506 P / 550 = 92,0% предварительно описано; 44 ? (22 код, 22 квалификация), 0 A. Проектные позиции: 506/506 = 100% **охват содержанием**, не 100% принятия, не подтверждение внутренних подпроцессов, не готовность продукта. Никакая отметка P не является A; независимое review, эксперименты, обследование, runtime и квалификация остаются отдельными gates. 
