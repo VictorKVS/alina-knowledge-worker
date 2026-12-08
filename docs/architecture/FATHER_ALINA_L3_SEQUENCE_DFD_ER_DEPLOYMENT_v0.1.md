@@ -239,3 +239,48 @@ flowchart TB
 **2026-12-06:** C4 L1/L2 и IDEF0 разделены на functional/system views. **2026-12-07:** обнаружена необходимость отдельного KB Producer, Prompt/RAG Designer и всех trust gates; сформированы 28 компонентов на шести C4 L3 views. Теперь добавлены поведенческие схемы S-KB-01, S-AG-02, S-KB-03 и ER/DFD/DEP candidate. Это проектная история по Git/запросам, а не реконструкция коммерческого производства.
 
 **Gate:** независимое моделирование C4 CLI, визуальный review, согласование потоков с SRS/BRD/RTM, реальные API schemas + tests, security+perf benchmark и выпущенный ADR. До этого статус DRAFT / NOT_APPROVED.
+
+
+## HLD v0.2 — вертикальный срез по единому ТЗ (08.12.2026)
+[ТЗ](../04_TECHNICAL_SPECIFICATION.md) TZ-M01–M16. Не изменяются имена C4 контейнеров и CMP. Логические границы сохраняются в модульном монолите; отдельные worker parser и LLM serving для ограничения ресурсов/доверия. SQL + object store authoritative, graph/vector projections закрыты от клиентов. Не публиковать внешние порты БД. Схема — проектное функциональное размещение, не формальный C4/DFD; базовый DSL остаётся неизменным.
+```mermaid
+flowchart TD
+ U[Аналитик или агент] -->|HTTPS scoped request| G[API CMP01]
+ G --> P[PDP CMP02]
+ G --> W[Workflow CMP10]
+ W --> I[Ingest CMP03-04]
+ I --> E[Evidence CMP05-07]
+ E --> K[KB CMP14]
+ K --> Q[Review CMP13]
+ Q -->|receipt| K
+ W --> R[Retrieval CMP08-09]
+ R --> K
+ R --> L[Local LLM]
+ L --> Q
+ Q -->|checked draft| G
+ K --> D[(SQL manifest)]
+ E --> X[(Closed graph/vector)]
+ R --> X
+ P -.-> K
+ P -.-> R
+ P -.-> G
+ classDef trust fill:#dbeafe,stroke:#2563eb,color:#172554
+ classDef data fill:#ede9fe,stroke:#7c3aed,color:#2e1065
+ classDef gate fill:#fef3c7,stroke:#b45309,color:#451a03
+ class U,G,P trust
+ class I,E,K,D,X,R,L,W data
+ class Q gate
+```
+PDP applies to all resource reads/writes; dotted links show representative checkpoints only. CMP11/12/15/16 produce and bind approved agent tuple; CMP17/18 audit/provenance cross-cutting.
+| Flow | Producer → consumer | Contract | Security / fault |
+|---|---|---|---|
+| H01 | CMP01→02/03 | trusted principal + upload admission | unknown scope: no read |
+| H02 | CMP03→04 | SourceVersionRef + bounded file handle | sandbox, no internet, immutable bytes |
+| H03 | CMP04→05→06/07 | ContentBlock→Claim/EvidenceLink→Graph/Index revision | derived ACL, candidate only |
+| H04 | CMP06/07→14→13 | KBCandidate + pinned digests → ReviewDecision | no independent evidence: reject |
+| H05 | CMP14→15/16 | KBVersion + AgentBinding | publish CAS and current epoch |
+| H06 | CMP08→09→10 | RetrievalPlan → scoped evidence and bounded context | no forbidden paths / cache / fallback |
+| H07 | CMP11/12→13→15 | prompt/RAG profiles + config fingerprint | sealed TEST, no self-approval |
+| H08 | CMP10→13→01 | Draft + evidence + reviewer decision | final policy and receipt check; no raw streaming |
+| H09 | CMP02/14→17/18 | revocation/manifest/audit event | transactional receipt, deny stale |
+Physical design: single host, restricted API endpoint, internal network, workers non-root, read-only base FS with bounded scratch, serving network isolated without external egress, local durable volumes, encrypted backup when operationally applicable. Deployment specifics and security hardening require tomes 09/10/14; no production readiness claim. ADR-FTH-009/010/011 proposed. During restore keep API blocked until source hashes, active manifests, policy epoch and projection revisions reconcile. Existing official CLI validation and architectural CI refer to earlier snapshots; new diagram/render and actual runtime NOT_RUN.
