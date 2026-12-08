@@ -18,7 +18,7 @@
 
 ## Единое техническое задание
 
-[Том 04 — Единое ТЗ ALINA (редакция 0.2)](docs/04_TECHNICAL_SPECIFICATION.md) — сквозной MVP, 16 обязательств, 9 кандидатных NFR и критерии проверки; [ведомость томов](docs/00_01_COMPLETENESS_REGISTER.md). Проектная редакция согласована владельцем 08.12.2026; не формальная или независимая приёмка. [Машиночитаемые контракты 18 CMP](docs/architecture/contracts/alina-domain-ports.json) и [LLD 22 CMP](docs/architecture/ALINA_PROGRAM_BLOCKS_AND_BUILD_PLAN_v0.1.md).
+[Том 04 — Единое ТЗ ALINA (редакция 0.2)](docs/04_TECHNICAL_SPECIFICATION.md) — сквозной MVP, 16 обязательств, 9 кандидатных NFR и критерии проверки; [ведомость томов](docs/00_01_COMPLETENESS_REGISTER.md). Проектная редакция согласована владельцем 08.12.2026; не формальная или независимая приёмка. [Машиночитаемые контракты 18 CMP](docs/architecture/contracts/alina-domain-ports.json), [4 FULL candidate contracts](docs/architecture/contracts/alina-full-ports.json) и [детальные модели 22 CMP](docs/architecture/ALINA_COMPONENT_DETAILED_MODELS_v0.4.md). Проектный охват 506/506 верхнеуровневых документарных позиций; общая матрица 506/550 P, 44 runtime/qualification ?, 0 independent A. [Архитектурный CI: 71 тест PASS](https://github.com/VictorKVS/alina-knowledge-worker/actions/runs/48155111128), не доказательство эксплуатации.
 
 ## Why ALINA exists
 
