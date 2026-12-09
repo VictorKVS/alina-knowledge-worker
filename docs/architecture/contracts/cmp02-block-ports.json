@@ -27,7 +27,7 @@
       "method": "resolveAttributes",
       "input": "SubjectScope",
       "output": "AttributeSnapshot",
-      "receiver": "02.04 / 02.05",
+      "receiver": "02.04",
       "error": "PolicyFailure",
       "invariants": "Authoritative typed attributes only; metadata not resource payload. Bind tenant, action, purpose and snapshot revision."
     },
@@ -82,3 +82,4 @@
     "02.08": "CMP-17 audit event (canonical CMP17 port)"
   }
 }
+
