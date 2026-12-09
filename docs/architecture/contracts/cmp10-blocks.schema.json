@@ -1,0 +1,343 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp10-blocks.schema.json",
+  "$defs": {
+    "AuthorizedRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "binding",
+        "authorization_handle",
+        "deadline_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP10Request"
+        },
+        "binding": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/AgentBinding"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deadline_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ApprovedRunManifest": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/AgentDesignManifest"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "APPROVED"
+            },
+            "rag_profile_version": {
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "const": "APPROVED"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PinnedRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "manifest",
+        "dependency_snapshot_handle",
+        "tool_allowlist"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedRun"
+        },
+        "manifest": {
+          "$ref": "#/$defs/ApprovedRunManifest"
+        },
+        "dependency_snapshot_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tool_allowlist": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "ScopedMemory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pinned",
+        "memory",
+        "memory_handle",
+        "memory_tokens"
+      ],
+      "properties": {
+        "pinned": {
+          "$ref": "#/$defs/PinnedRun"
+        },
+        "memory": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/SessionMemory"
+          }
+        },
+        "memory_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "memory_tokens": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "RunCounters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "steps",
+        "tool_calls",
+        "retry_count"
+      ],
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tool_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "retry_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        }
+      }
+    },
+    "ExecutableRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memory",
+        "run_id",
+        "state",
+        "counters",
+        "workflow_revision"
+      ],
+      "properties": {
+        "memory": {
+          "$ref": "#/$defs/ScopedMemory"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "const": "EXECUTABLE"
+        },
+        "counters": {
+          "$ref": "#/$defs/RunCounters"
+        },
+        "workflow_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "RetrievedContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run",
+        "evidence_context",
+        "operation_key",
+        "argument_digest",
+        "counters"
+      ],
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/ExecutableRun"
+        },
+        "evidence_context": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/EvidenceContext"
+        },
+        "operation_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "argument_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "counters": {
+          "$ref": "#/$defs/RunCounters"
+        }
+      }
+    },
+    "BoundedPrompt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "retrieved",
+        "prompt_handle",
+        "template_sha256",
+        "input_tokens",
+        "max_output_tokens"
+      ],
+      "properties": {
+        "retrieved": {
+          "$ref": "#/$defs/RetrievedContext"
+        },
+        "prompt_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "template_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_output_tokens": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "DraftProposals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prompt",
+        "proposal_handle",
+        "output_tokens",
+        "stop_reason"
+      ],
+      "properties": {
+        "prompt": {
+          "$ref": "#/$defs/BoundedPrompt"
+        },
+        "proposal_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stop_reason": {
+          "enum": [
+            "COMPLETE",
+            "TOKEN_LIMIT",
+            "TIMEOUT",
+            "CANCELLED",
+            "ERROR"
+          ]
+        }
+      }
+    },
+    "ValidatedDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposals",
+        "claims",
+        "review_required"
+      ],
+      "properties": {
+        "proposals": {
+          "$ref": "#/$defs/DraftProposals"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/ReportClaim"
+          }
+        },
+        "review_required": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ReviewDisposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "draft",
+        "status",
+        "reason_code",
+        "cancelled",
+        "revocation_epoch",
+        "counters"
+      ],
+      "properties": {
+        "draft": {
+          "$ref": "#/$defs/ValidatedDraft"
+        },
+        "status": {
+          "enum": [
+            "READY_DRAFT",
+            "REVIEW_REQUIRED",
+            "FAILED",
+            "CANCELLED",
+            "BLOCKED"
+          ]
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cancelled": {
+          "type": "boolean"
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "counters": {
+          "$ref": "#/$defs/RunCounters"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "cancelled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "const": "CANCELLED"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
