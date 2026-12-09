@@ -1,0 +1,457 @@
+{
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "routes": [
+    {
+      "source": "CMP-01",
+      "target": "CMP-02",
+      "request": "CMP02Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "resource_id": "request.resource_id",
+        "action": "request.action"
+      },
+      "guard": "before commit; ALLOW explicit, matching scope and epoch",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-03",
+      "target": "CMP-04",
+      "request": "CMP04Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "source": "result.value.source",
+        "profile_revision": "trusted parser profile registry"
+      },
+      "guard": "ok=true; intake receipt tenant matches ctx; source digest resolved",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-04",
+      "target": "CMP-05",
+      "request": "CMP05Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "blocks": "result.value.blocks",
+        "profile_revision": "trusted extraction profile registry"
+      },
+      "guard": "ok=true, COMPLETE; resolve both block variants, exact source and parser revision",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-05",
+      "target": "CMP-06",
+      "request": "CMP06Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "delta": "GraphDelta from result.value claims, validated edges and pinned base revision",
+        "expected_revision": "trusted graph registry CAS revision"
+      },
+      "guard": "ok=true; nonempty verified candidates; no fabricated edges",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-06",
+      "target": "CMP-07",
+      "request": "CMP07Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "block_ids": "trusted graph-to-block projection",
+        "graph_revision": "result.value.revision",
+        "model_revision": "trusted embedding model registry"
+      },
+      "guard": "ok=true; graph tenant/revision match; blocks authorized",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-07",
+      "target": "CMP-14",
+      "request": "CMP14Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "candidate": "trusted KB assembly using index manifest and graph/source versions",
+        "review": "CMP-13 receipt for exact candidate digest",
+        "expected_active_version": "trusted KB registry CAS version"
+      },
+      "guard": "READY index only; all graph/source dependencies pinned; separate review",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-08",
+      "target": "CMP-09",
+      "request": "CMP09Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "plan": "result.value"
+      },
+      "guard": "ok=true; validate plan scope, epoch and budget",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-15",
+      "target": "CMP-10",
+      "request": "CMP10Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "task": "authorized invocation task",
+        "config": "result.value",
+        "budget": "trusted run budget",
+        "memory": "trusted scoped memory"
+      },
+      "guard": "ok=true; manifest APPROVED and active binding; no implicit launch",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-14",
+      "target": "CMP-08",
+      "request": "CMP08Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "query": "authorized invocation query",
+        "kb": "result.value",
+        "budget": "trusted retrieval budget"
+      },
+      "guard": "ok=true; PUBLISHED and current epoch",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-14",
+      "target": "CMP-11",
+      "request": "CMP11Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "requirement_id": "trusted requirement registry",
+        "kb": "result.value"
+      },
+      "guard": "PUBLISHED current KB and authorized requirement",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-14",
+      "target": "CMP-12",
+      "request": "CMP12Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "requirement_id": "trusted requirement registry",
+        "kb": "result.value",
+        "dev_split_sha256": "trusted split registry"
+      },
+      "guard": "PUBLISHED current KB; dev split locked",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-11",
+      "target": "CMP-13",
+      "request": "CMP13Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "candidate_sha256": "trusted candidate digest from result.value",
+        "sealed_test_handle": "trusted evaluator registry",
+        "criterion_sha256": "trusted criteria registry"
+      },
+      "guard": "candidate only; digest exact; independent review",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-12",
+      "target": "CMP-13",
+      "request": "CMP13Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "candidate_sha256": "trusted candidate digest from result.value",
+        "sealed_test_handle": "trusted evaluator registry",
+        "criterion_sha256": "trusted criteria registry"
+      },
+      "guard": "candidate only; digest exact; independent review",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-13",
+      "target": "CMP-15",
+      "request": "CMP15Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "kb": "trusted published KB registry",
+        "prompt": "trusted approved prompt registry",
+        "rag": "trusted approved RAG registry",
+        "model_revision": "trusted model registry",
+        "receipt": "result.value"
+      },
+      "guard": "APPROVED receipt exact tuple; candidate prompt/RAG separately approved",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-16",
+      "target": "CMP-08",
+      "request": "CMP08Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "query": "authorized request.query",
+        "kb": "bound published KB",
+        "budget": "server derived budget"
+      },
+      "guard": "binding current; scope constraint through trusted side channel required",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-10",
+      "target": "CMP-18",
+      "request": "CMP18Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "artifact_id": "trusted report artifact registry",
+        "artifact_sha256": "trusted verified artifact digest",
+        "build_revision": "trusted build registry"
+      },
+      "guard": "artifact registered and immutable; separate attest mandate",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-18",
+      "target": "CMP-22",
+      "request": "CMP22Request",
+      "fields": {
+        "ctx": "trusted server context; reauthorize action and scope",
+        "package_id": "authorized package identifier",
+        "manifest_sha256": "trusted export manifest digest, distinct from provenance digest",
+        "review_receipt_id": "independent export review",
+        "recipient_id": "trusted recipient registry",
+        "export_scope": "authorized export scope",
+        "expires_at": "authorized deadline",
+        "members": "verified dependency closure"
+      },
+      "guard": "FULL only; separate export mandate and independent review",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-01",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-02",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-03",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-04",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-05",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-06",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-07",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-08",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-09",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-10",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-11",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-12",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-13",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-14",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-15",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-16",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-18",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-19",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-20",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-21",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    },
+    {
+      "source": "CMP-22",
+      "target": "CMP-17",
+      "request": "CMP17Request",
+      "fields": {
+        "ctx": "trusted audit producer context",
+        "event": "allowlisted server-generated AuditEvent; bind tenant, trace, policy, epoch, opaque object_ref and outcome"
+      },
+      "guard": "mandatory audit where prescribed; no recursive CMP-17 authorization audit; receipt only after durable append",
+      "status": "DESIGN_REVIEW_REQUIRED"
+    }
+  ]
+}
