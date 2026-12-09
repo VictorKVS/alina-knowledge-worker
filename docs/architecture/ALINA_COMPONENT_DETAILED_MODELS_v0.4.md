@@ -22363,6 +22363,1146 @@ sequenceDiagram
 - Отрицательный oracle: sink failure blocks protected output; mismatch CONFLICT.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `AuditReceipt`, привязанный к `event_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T13; runtime NOT_RUN.
 
+### CMP-17 — детализация 17.01–17.08 (09.12.2026)
+
+**DESIGN / REVIEW_REQUIRED.** TZ-M13 → TZ-T13, ADR-FTH-004/009. CMP17Request содержит ctx,event; CMP17Result возвращает AuditReceipt. Обязательный аудит отделён от необязательной телеметрии. Не принимать содержимое документов, секреты и raw query. Производитель события — доверенная служба; субъект отказанной операции не должен получать права записи аудита.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Protected component"] --> B["17.01 Admission"]
+ B --> C["17.02 Metadata"]
+ C --> D["17.03 Identity"]
+ D --> E["17.04 Durable append"]
+ E --> F["17.08 Receipt release"]
+ F --> G["AuditReceipt"]
+ E --> H["17.05 Integrity"]
+ H --> I["17.06 Telemetry"]
+ H --> J["17.07 Retention"]
+ B & C & D & E & F --> X["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** tenant, producer identity, event policy snapshot, current producer policy, epoch, trace_id, deadline закреплены внутренними DTO. Событие исторического решения может содержать прежнюю policy revision, но полномочия записи оцениваются по текущему контексту. Не подменять исторический snapshot. Integrity/telemetry/retention — отдельные контрольные контуры; не обещать WORM или SIEM интеграцию без испытаний.
+
+#### CMP-17.01 — Приём и мандат производителя события / ALINA-CMP17-ALG01
+
+**1. Назначение:** Приём и мандат производителя события. Трасса TZ-M13/TZ-T13, ADR-FTH-004/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP17Request | Policy, strict event schema, durability, deadline | AuthorizedAuditEvent → 17.02 | CMP-02 Policy, service identity |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| ctx | ServerContext | доверенный контекст |
+| event | AuditEvent | событие |
+| producer_id | string | служба |
+| tenant_id | string | namespace |
+
+Источники: предыдущий подблок, доверенная служба, CMP-02, AuditStore, локальные collectors. Постоянные: ALG01, schema enum, типы ошибок. Условно-постоянные: policy, canonical format, quotas, retention profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** AuthorizedAuditEvent → 17.02; нарушение → typed failure или зафиксированный дефект контрольного контура, не выдавать ложный durable receipt.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP17Request"] --> B["AuditAdmissionGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, service identity"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedAuditEvent"| D["17.02"]
+ B -->|"Typed failure"| X["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class AuditAdmissionGate {
+  +execute(CMP17Request input) TypedResult
+ }
+ AuditAdmissionGate ..> CMP17Request
+ AuditAdmissionGate ..> AuthorizedAuditEvent
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as AuditAdmissionGate
+ participant C as CMP-02 Policy, service identity
+ participant D as 17.02
+ A->>B: CMP17Request
+ B->>C: Проверить DTO и идентичность службы
+ C-->>B: scoped result
+ B->>B: Сверить tenant и trace
+ B->>B: Проверить scope операции record
+ alt checks pass
+  B-->>D: AuthorizedAuditEvent
+ else checks fail
+  B-->>A: typed failure
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Производитель разрешён
+ Checked --> Processed: Контекст совпадает
+ Processed --> Ready: Мандат действителен
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow=valid∧producer_authorized∧tenant_match∧trace_bound.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и идентичность службы"]
+ A --> Q{"Производитель разрешён?"}
+ Q -->|Да| B["Сверить tenant и trace"]
+ Q -->|Нет| X["Typed failure"]
+ B --> W{"Контекст совпадает?"}
+ W -->|Да| C["Проверить scope операции record"]
+ W -->|Нет| X
+ C --> R{"Мандат действителен?"}
+ R -->|Да| O["AuthorizedAuditEvent"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить DTO и идентичность службы; require(Производитель разрешён); Сверить tenant и trace; require(Контекст совпадает); Проверить scope операции record; require(Мандат действителен); return validated output. При неопределённом commit проверить исходную запись по event_id и digest.
+
+**6. Выбор и альтернативы:** Событие DENY должно записываться доверенной службой с собственным мандатом аудита, не полномочиями отказанного субъекта. Не рекурсировать CMP-02→CMP-17→CMP-02.
+
+**7. Источники:** NIST SP 800-92, Karen Kent, Murugiah Souppaya, §2–4; RFC 5848, John Kelsey, Jon Callas, Alexander Clemm; RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AUD-01-T1 | spoof producer → DENIED | NOT_RUN |
+| AUD-01-T2 | cross-tenant → DENIED | NOT_RUN |
+| AUD-01-T3 | trace mismatch → INVALID | NOT_RUN |
+| AUD-01-T4 | DENY event от доверенного producer → accepted | NOT_RUN |
+| AUD-01-T5 | невалидный DTO → INVALID | NOT_RUN |
+
+#### CMP-17.02 — Валидация метаданных и минимизация данных / ALINA-CMP17-ALG02
+
+**1. Назначение:** Валидация метаданных и минимизация данных. Трасса TZ-M13/TZ-T13, ADR-FTH-004/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedAuditEvent | Policy, strict event schema, durability, deadline | SanitizedAuditEvent → 17.03 | SchemaValidator, reference registry |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| event_id | string | ID |
+| event_type | enum | тип |
+| object_ref | string | непрозрачная ссылка |
+| outcome | enum | результат |
+| policy_revision | string | версия |
+| revocation_epoch | uint | epoch |
+
+Источники: предыдущий подблок, доверенная служба, CMP-02, AuditStore, локальные collectors. Постоянные: ALG02, schema enum, типы ошибок. Условно-постоянные: policy, canonical format, quotas, retention profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** SanitizedAuditEvent → 17.03; нарушение → typed failure или зафиксированный дефект контрольного контура, не выдавать ложный durable receipt.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedAuditEvent"] --> B["AuditDataGate"]
+ B -->|"Проверка"| C["SchemaValidator, reference registry"]
+ C -->|"Scoped result"| B
+ B -->|"SanitizedAuditEvent"| D["17.03"]
+ B -->|"Typed failure"| X["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class AuditDataGate {
+  +execute(AuthorizedAuditEvent input) TypedResult
+ }
+ AuditDataGate ..> AuthorizedAuditEvent
+ AuditDataGate ..> SanitizedAuditEvent
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as AuditDataGate
+ participant C as SchemaValidator, reference registry
+ participant D as 17.03
+ A->>B: AuthorizedAuditEvent
+ B->>C: Проверить strict schema и enum
+ C-->>B: scoped result
+ B->>B: Проверить object_ref и пределы длины
+ B->>B: Сверить policy snapshot события
+ alt checks pass
+  B-->>D: SanitizedAuditEvent
+ else checks fail
+  B-->>A: typed failure
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Все поля разрешены
+ Checked --> Processed: Нет содержимого и секретов
+ Processed --> Ready: Метаданные согласованы
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** fields(event)=allowed_schema_fields; O(B).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить strict schema и enum"]
+ A --> Q{"Все поля разрешены?"}
+ Q -->|Да| B["Проверить object_ref и пределы длины"]
+ Q -->|Нет| X["Typed failure"]
+ B --> W{"Нет содержимого и секретов?"}
+ W -->|Да| C["Сверить policy snapshot события"]
+ W -->|Нет| X
+ C --> R{"Метаданные согласованы?"}
+ R -->|Да| O["SanitizedAuditEvent"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить strict schema и enum; require(Все поля разрешены); Проверить object_ref и пределы длины; require(Нет содержимого и секретов); Сверить policy snapshot события; require(Метаданные согласованы); return validated output. При неопределённом commit проверить исходную запись по event_id и digest.
+
+**6. Выбор и альтернативы:** Allowlist метаданных, не произвольное сообщение. object_ref/trace_id могут быть чувствительными, использовать непрозрачные refs и ограниченный доступ. Не переписывать исход события незаметно.
+
+**7. Источники:** NIST SP 800-92, Karen Kent, Murugiah Souppaya, §2–4; RFC 5848, John Kelsey, Jon Callas, Alexander Clemm; RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AUD-02-T1 | лишнее поле → INVALID | NOT_RUN |
+| AUD-02-T2 | token в object_ref → BLOCKED | NOT_RUN |
+| AUD-02-T3 | неизвестный enum → INVALID | NOT_RUN |
+| AUD-02-T4 | слишком длинный ref → INVALID по профилю | NOT_RUN |
+| AUD-02-T5 | валидное событие → SanitizedAuditEvent | NOT_RUN |
+
+#### CMP-17.03 — Канонизация и идемпотентность события / ALINA-CMP17-ALG03
+
+**1. Назначение:** Канонизация и идемпотентность события. Трасса TZ-M13/TZ-T13, ADR-FTH-004/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| SanitizedAuditEvent | Policy, strict event schema, durability, deadline | UniqueAuditEvent → 17.04 | Canonical serializer, AuditStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| event_sha256 | hex64 | хеш |
+| canonical_bytes | bytes | сериализация |
+| event_id | string | ключ |
+| existing_receipt | record | повтор |
+
+Источники: предыдущий подблок, доверенная служба, CMP-02, AuditStore, локальные collectors. Постоянные: ALG03, schema enum, типы ошибок. Условно-постоянные: policy, canonical format, quotas, retention profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** UniqueAuditEvent → 17.04; нарушение → typed failure или зафиксированный дефект контрольного контура, не выдавать ложный durable receipt.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["SanitizedAuditEvent"] --> B["AuditIdentityGate"]
+ B -->|"Проверка"| C["Canonical serializer, AuditStore"]
+ C -->|"Scoped result"| B
+ B -->|"UniqueAuditEvent"| D["17.04"]
+ B -->|"Typed failure"| X["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class AuditIdentityGate {
+  +execute(SanitizedAuditEvent input) TypedResult
+ }
+ AuditIdentityGate ..> SanitizedAuditEvent
+ AuditIdentityGate ..> UniqueAuditEvent
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as AuditIdentityGate
+ participant C as Canonical serializer, AuditStore
+ participant D as 17.04
+ A->>B: SanitizedAuditEvent
+ B->>C: Канонизировать точный event payload
+ C-->>B: scoped result
+ B->>B: Вычислить SHA-256 и найти ключ
+ B->>B: Разрешить повтор или новую запись
+ alt checks pass
+  B-->>D: UniqueAuditEvent
+ else checks fail
+  B-->>A: typed failure
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Сериализация определена
+ Checked --> Processed: Нет конфликта digest
+ Processed --> Ready: Результат однозначен
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** digest=SHA256(JCS(event)); unique(tenant,event_id). O(B+F log F).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Канонизировать точный event payload"]
+ A --> Q{"Сериализация определена?"}
+ Q -->|Да| B["Вычислить SHA-256 и найти ключ"]
+ Q -->|Нет| X["Typed failure"]
+ B --> W{"Нет конфликта digest?"}
+ W -->|Да| C["Разрешить повтор или новую запись"]
+ W -->|Нет| X
+ C --> R{"Результат однозначен?"}
+ R -->|Да| O["UniqueAuditEvent"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Канонизировать точный event payload; require(Сериализация определена); Вычислить SHA-256 и найти ключ; require(Нет конфликта digest); Разрешить повтор или новую запись; require(Результат однозначен); return validated output. При неопределённом commit проверить исходную запись по event_id и digest.
+
+**6. Выбор и альтернативы:** Повтор того же ID и digest возвращает исходную квитанцию при текущем допуске, не создаёт дубликат. Различный digest → CONFLICT.
+
+**7. Источники:** NIST SP 800-92, Karen Kent, Murugiah Souppaya, §2–4; RFC 5848, John Kelsey, Jon Callas, Alexander Clemm; RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AUD-03-T1 | одинаковый event → same receipt | NOT_RUN |
+| AUD-03-T2 | ID с иным digest → CONFLICT | NOT_RUN |
+| AUD-03-T3 | разный tenant → раздельные ключи | NOT_RUN |
+| AUD-03-T4 | перестановка ключей → same digest | NOT_RUN |
+| AUD-03-T5 | валидный новый → UniqueAuditEvent | NOT_RUN |
+
+#### CMP-17.04 — Надёжная добавочная запись и квитанция / ALINA-CMP17-ALG04
+
+**1. Назначение:** Надёжная добавочная запись и квитанция. Трасса TZ-M13/TZ-T13, ADR-FTH-004/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| UniqueAuditEvent | Policy, strict event schema, durability, deadline | DurableAuditRecord → 17.08 and integrity workflow | AppendOnlySink, AuditStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| audit_id | string | ключ квитанции |
+| recorded_at | datetime | серверное время |
+| event_sha256 | hex64 | хеш |
+| sequence | uint | локальный порядок |
+| receipt | AuditReceipt | выход |
+
+Источники: предыдущий подблок, доверенная служба, CMP-02, AuditStore, локальные collectors. Постоянные: ALG04, schema enum, типы ошибок. Условно-постоянные: policy, canonical format, quotas, retention profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** DurableAuditRecord → 17.08 and integrity workflow; нарушение → typed failure или зафиксированный дефект контрольного контура, не выдавать ложный durable receipt.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["UniqueAuditEvent"] --> B["DurableAppendGate"]
+ B -->|"Проверка"| C["AppendOnlySink, AuditStore"]
+ C -->|"Scoped result"| B
+ B -->|"DurableAuditRecord"| D["17.08 and integrity workflow"]
+ B -->|"Typed failure"| X["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class DurableAppendGate {
+  +execute(UniqueAuditEvent input) TypedResult
+ }
+ DurableAppendGate ..> UniqueAuditEvent
+ DurableAppendGate ..> DurableAuditRecord
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as DurableAppendGate
+ participant C as AppendOnlySink, AuditStore
+ participant D as 17.08 and integrity workflow
+ A->>B: UniqueAuditEvent
+ B->>C: Записать event и receipt в транзакции
+ C-->>B: scoped result
+ B->>B: Сверить фактическую запись и digest
+ B->>B: Вернуть неизменяемую квитанцию
+ alt checks pass
+  B-->>D: DurableAuditRecord
+ else checks fail
+  B-->>A: typed failure
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Commit durable
+ Checked --> Processed: Запись целостна
+ Processed --> Ready: Trace и event_id совпадают
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** atomic(event,receipt,sequence); latency=commit_ack−admit; O(B) payload write.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Записать event и receipt в транзакции"]
+ A --> Q{"Commit durable?"}
+ Q -->|Да| B["Сверить фактическую запись и digest"]
+ Q -->|Нет| X["Typed failure"]
+ B --> W{"Запись целостна?"}
+ W -->|Да| C["Вернуть неизменяемую квитанцию"]
+ W -->|Нет| X
+ C --> R{"Trace и event_id совпадают?"}
+ R -->|Да| O["DurableAuditRecord"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Записать event и receipt в транзакции; require(Commit durable); Сверить фактическую запись и digest; require(Запись целостна); Вернуть неизменяемую квитанцию; require(Trace и event_id совпадают); return validated output. При неопределённом commit проверить исходную запись по event_id и digest.
+
+**6. Выбор и альтернативы:** Append-only права запрещают UPDATE/DELETE штатным producer, физический WORM требует отдельного доказательства. Не возвращать receipt после volatile buffer. Не гарантировать глобальный порядок между shards.
+
+**7. Источники:** NIST SP 800-92, Karen Kent, Murugiah Souppaya, §2–4; RFC 5848, John Kelsey, Jon Callas, Alexander Clemm; RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AUD-04-T1 | sink failure → BLOCKED | NOT_RUN |
+| AUD-04-T2 | crash before commit → no receipt | NOT_RUN |
+| AUD-04-T3 | lost ack → resolve same ID | NOT_RUN |
+| AUD-04-T4 | digest mismatch → CONFLICT | NOT_RUN |
+| AUD-04-T5 | durable commit → DurableAuditRecord | NOT_RUN |
+
+#### CMP-17.05 — Контроль целостности и обнаружение изменений / ALINA-CMP17-ALG05
+
+**1. Назначение:** Контроль целостности и обнаружение изменений. Трасса TZ-M13/TZ-T13, ADR-FTH-004/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| DurableAuditRecord | Policy, strict event schema, durability, deadline | IntegrityCheckedRecord → 17.06 | Audit verifier, protected checkpoint store |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| prev_hash | hex64 | предыдущий hash |
+| record_hash | hex64 | цепочка |
+| sequence | uint | порядок |
+| checkpoint_digest | hex64 | checkpoint |
+
+Источники: предыдущий подблок, доверенная служба, CMP-02, AuditStore, локальные collectors. Постоянные: ALG05, schema enum, типы ошибок. Условно-постоянные: policy, canonical format, quotas, retention profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** IntegrityCheckedRecord → 17.06; нарушение → typed failure или зафиксированный дефект контрольного контура, не выдавать ложный durable receipt.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["DurableAuditRecord"] --> B["AuditIntegrityVerifier"]
+ B -->|"Проверка"| C["Audit verifier, protected checkpoint store"]
+ C -->|"Scoped result"| B
+ B -->|"IntegrityCheckedRecord"| D["17.06"]
+ B -->|"Typed failure"| X["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class AuditIntegrityVerifier {
+  +execute(DurableAuditRecord input) TypedResult
+ }
+ AuditIntegrityVerifier ..> DurableAuditRecord
+ AuditIntegrityVerifier ..> IntegrityCheckedRecord
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as AuditIntegrityVerifier
+ participant C as Audit verifier, protected checkpoint store
+ participant D as 17.06
+ A->>B: DurableAuditRecord
+ B->>C: Проверить canonical event digest
+ C-->>B: scoped result
+ B->>B: Проверить порядковый номер и предыдущий hash
+ B->>B: Сверить независимый checkpoint
+ alt checks pass
+  B-->>D: IntegrityCheckedRecord
+ else checks fail
+  B-->>A: typed failure
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Хеш совпадает
+ Checked --> Processed: Цепочка непрерывна
+ Processed --> Ready: Нет подтверждённой подмены
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** h_i=SHA256(canonical(tenant,partition,i,h_prev,event_digest)); O(B) append, O(N·B) full verification.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить canonical event digest"]
+ A --> Q{"Хеш совпадает?"}
+ Q -->|Да| B["Проверить порядковый номер и предыдущий hash"]
+ Q -->|Нет| X["Typed failure"]
+ B --> W{"Цепочка непрерывна?"}
+ W -->|Да| C["Сверить независимый checkpoint"]
+ W -->|Нет| X
+ C --> R{"Нет подтверждённой подмены?"}
+ R -->|Да| O["IntegrityCheckedRecord"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить canonical event digest; require(Хеш совпадает); Проверить порядковый номер и предыдущий hash; require(Цепочка непрерывна); Сверить независимый checkpoint; require(Нет подтверждённой подмены); return validated output. При неопределённом commit проверить исходную запись по event_id и digest.
+
+**6. Выбор и альтернативы:** Цепочка и подписанные checkpoints предлагаются как внутреннее расширение, не часть AuditReceipt. Hash chain без независимого anchor не защищает от полной перезаписи или усечения. Алгоритм подписи и WORM OPEN.
+
+**7. Источники:** NIST SP 800-92, Karen Kent, Murugiah Souppaya, §2–4; RFC 5848, John Kelsey, Jon Callas, Alexander Clemm; RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AUD-05-T1 | изменённый payload → defect | NOT_RUN |
+| AUD-05-T2 | пропуск sequence → defect | NOT_RUN |
+| AUD-05-T3 | перестановка → defect | NOT_RUN |
+| AUD-05-T4 | усечение после anchor → detection по checkpoint | NOT_RUN |
+| AUD-05-T5 | валидная запись → IntegrityCheckedRecord | NOT_RUN |
+
+#### CMP-17.06 — Корреляция трасс и безопасная телеметрия / ALINA-CMP17-ALG06
+
+**1. Назначение:** Корреляция трасс и безопасная телеметрия. Трасса TZ-M13/TZ-T13, ADR-FTH-004/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| IntegrityCheckedRecord | Policy, strict event schema, durability, deadline | TelemetryProjection → 17.07 | Local metrics and trace collector |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| trace_id | string | корреляция |
+| event_type | enum | тип |
+| outcome | enum | результат |
+| latency_ms | uint | замер |
+| metric_labels | map | ограниченные labels |
+
+Источники: предыдущий подблок, доверенная служба, CMP-02, AuditStore, локальные collectors. Постоянные: ALG06, schema enum, типы ошибок. Условно-постоянные: policy, canonical format, quotas, retention profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** TelemetryProjection → 17.07; нарушение → typed failure или зафиксированный дефект контрольного контура, не выдавать ложный durable receipt.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["IntegrityCheckedRecord"] --> B["TelemetryProjector"]
+ B -->|"Проверка"| C["Local metrics and trace collector"]
+ C -->|"Scoped result"| B
+ B -->|"TelemetryProjection"| D["17.07"]
+ B -->|"Typed failure"| X["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class TelemetryProjector {
+  +execute(IntegrityCheckedRecord input) TypedResult
+ }
+ TelemetryProjector ..> IntegrityCheckedRecord
+ TelemetryProjector ..> TelemetryProjection
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as TelemetryProjector
+ participant C as Local metrics and trace collector
+ participant D as 17.07
+ A->>B: IntegrityCheckedRecord
+ B->>C: Связать event с разрешённой трассой
+ C-->>B: scoped result
+ B->>B: Сформировать агрегаты без payload
+ B->>B: Передать local collector в пределах квоты
+ alt checks pass
+  B-->>D: TelemetryProjection
+ else checks fail
+  B-->>A: typed failure
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Trace binding подтверждён
+ Checked --> Processed: Нет секретов и high-cardinality labels
+ Processed --> Ready: Projection безопасна
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** rate=count/Δt, error_rate=failed/total, p95 pinned quantile; O(N) aggregation.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Связать event с разрешённой трассой"]
+ A --> Q{"Trace binding подтверждён?"}
+ Q -->|Да| B["Сформировать агрегаты без payload"]
+ Q -->|Нет| X["Typed failure"]
+ B --> W{"Нет секретов и high-cardinality labels?"}
+ W -->|Да| C["Передать local collector в пределах квоты"]
+ W -->|Нет| X
+ C --> R{"Projection безопасна?"}
+ R -->|Да| O["TelemetryProjection"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Связать event с разрешённой трассой; require(Trace binding подтверждён); Сформировать агрегаты без payload; require(Нет секретов и high-cardinality labels); Передать local collector в пределах квоты; require(Projection безопасна); return validated output. При неопределённом commit проверить исходную запись по event_id и digest.
+
+**6. Выбор и альтернативы:** Observability отделена от обязательного audit: сбой необязательной метрики не отменяет durable receipt. Не использовать trace_id, object_ref, principal как metric labels. OTel adapter проектный.
+
+**7. Источники:** NIST SP 800-92, Karen Kent, Murugiah Souppaya, §2–4; RFC 5848, John Kelsey, Jon Callas, Alexander Clemm; RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AUD-06-T1 | секрет в label → reject projection | NOT_RUN |
+| AUD-06-T2 | trace mismatch → defect | NOT_RUN |
+| AUD-06-T3 | collector outage → audit persists | NOT_RUN |
+| AUD-06-T4 | нулевой denominator → N/A | NOT_RUN |
+| AUD-06-T5 | валидные агрегаты → TelemetryProjection | NOT_RUN |
+
+#### CMP-17.07 — Хранение, доступ и контроль срока / ALINA-CMP17-ALG07
+
+**1. Назначение:** Хранение, доступ и контроль срока. Трасса TZ-M13/TZ-T13, ADR-FTH-004/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| TelemetryProjection | Policy, strict event schema, durability, deadline | RetentionCheckedAudit → Authorized auditor | AuditStore, restricted audit reader, retention policy |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| retention_days | uint | срок |
+| mean_bytes | uint | размер |
+| event_rate | uint | события в день |
+| legal_hold | bool | ограничение |
+| storage_budget | uint | квота |
+
+Источники: предыдущий подблок, доверенная служба, CMP-02, AuditStore, локальные collectors. Постоянные: ALG07, schema enum, типы ошибок. Условно-постоянные: policy, canonical format, quotas, retention profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** RetentionCheckedAudit → Authorized auditor; нарушение → typed failure или зафиксированный дефект контрольного контура, не выдавать ложный durable receipt.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["TelemetryProjection"] --> B["AuditRetentionGate"]
+ B -->|"Проверка"| C["AuditStore, restricted audit reader, retention policy"]
+ C -->|"Scoped result"| B
+ B -->|"RetentionCheckedAudit"| D["Authorized auditor"]
+ B -->|"Typed failure"| X["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class AuditRetentionGate {
+  +execute(TelemetryProjection input) TypedResult
+ }
+ AuditRetentionGate ..> TelemetryProjection
+ AuditRetentionGate ..> RetentionCheckedAudit
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as AuditRetentionGate
+ participant C as AuditStore, restricted audit reader, retention policy
+ participant D as Authorized auditor
+ A->>B: TelemetryProjection
+ B->>C: Проверить доступ к журналу по отдельному мандату
+ C-->>B: scoped result
+ B->>B: Проверить retention и доступную ёмкость
+ B->>B: Применить lifecycle без скрытого удаления
+ alt checks pass
+  B-->>D: RetentionCheckedAudit
+ else checks fail
+  B-->>A: typed failure
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Чтение разрешено
+ Checked --> Processed: Срок и capacity утверждены
+ Processed --> Ready: Audit evidence защищено
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** raw_bytes≈events_per_day·mean_bytes·retention_days; replication/index overhead отдельно.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить доступ к журналу по отдельному мандату"]
+ A --> Q{"Чтение разрешено?"}
+ Q -->|Да| B["Проверить retention и доступную ёмкость"]
+ Q -->|Нет| X["Typed failure"]
+ B --> W{"Срок и capacity утверждены?"}
+ W -->|Да| C["Применить lifecycle без скрытого удаления"]
+ W -->|Нет| X
+ C --> R{"Audit evidence защищено?"}
+ R -->|Да| O["RetentionCheckedAudit"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить доступ к журналу по отдельному мандату; require(Чтение разрешено); Проверить retention и доступную ёмкость; require(Срок и capacity утверждены); Применить lifecycle без скрытого удаления; require(Audit evidence защищено); return validated output. При неопределённом commit проверить исходную запись по event_id и digest.
+
+**6. Выбор и альтернативы:** Отдельный read/retention API вне CMP17Request. Не удалять данные для освобождения места без утверждённого правилa. При исчерпании обязательного sink fail closed. Legal hold и WORM требуют согласования.
+
+**7. Источники:** NIST SP 800-92, Karen Kent, Murugiah Souppaya, §2–4; RFC 5848, John Kelsey, Jon Callas, Alexander Clemm; RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AUD-07-T1 | чужой auditor → DENIED | NOT_RUN |
+| AUD-07-T2 | нет retention policy → REVIEW_REQUIRED | NOT_RUN |
+| AUD-07-T3 | capacity exhausted → BLOCKED writes | NOT_RUN |
+| AUD-07-T4 | hold → no deletion | NOT_RUN |
+| AUD-07-T5 | валидный lifecycle → RetentionCheckedAudit | NOT_RUN |
+
+#### CMP-17.08 — Разрешающая выдача AuditReceipt и отказоустойчивость / ALINA-CMP17-ALG08
+
+**1. Назначение:** Разрешающая выдача AuditReceipt и отказоустойчивость. Трасса TZ-M13/TZ-T13, ADR-FTH-004/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| DurableAuditRecord | Policy, strict event schema, durability, deadline | CMP17Result → Authorized producer | AuditStore, producer control gate |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| event_id | string | ID |
+| audit_id | string | квитанция |
+| event_sha256 | hex64 | хеш |
+| recorded_at | datetime | время |
+| trace_id | string | трасса |
+
+Источники: предыдущий подблок, доверенная служба, CMP-02, AuditStore, локальные collectors. Постоянные: ALG08, schema enum, типы ошибок. Условно-постоянные: policy, canonical format, quotas, retention profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** CMP17Result → Authorized producer; нарушение → typed failure или зафиксированный дефект контрольного контура, не выдавать ложный durable receipt.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["DurableAuditRecord"] --> B["AuditReleaseGate"]
+ B -->|"Проверка"| C["AuditStore, producer control gate"]
+ C -->|"Scoped result"| B
+ B -->|"CMP17Result"| D["Authorized producer"]
+ B -->|"Typed failure"| X["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class AuditReleaseGate {
+  +execute(DurableAuditRecord input) TypedResult
+ }
+ AuditReleaseGate ..> DurableAuditRecord
+ AuditReleaseGate ..> CMP17Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as AuditReleaseGate
+ participant C as AuditStore, producer control gate
+ participant D as Authorized producer
+ A->>B: DurableAuditRecord
+ B->>C: Проверить строгий AuditReceipt
+ C-->>B: scoped result
+ B->>B: Перепроверить текущий мандат producer
+ B->>B: Выдать квитанцию управляющему компоненту
+ alt checks pass
+  B-->>D: CMP17Result
+ else checks fail
+  B-->>A: typed failure
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Поля и digest соответствуют
+ Checked --> Processed: Доступ актуален
+ Processed --> Ready: Durability подтверждена
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** release=valid_receipt∧durable∧current_access; O(1) receipt lookup.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить строгий AuditReceipt"]
+ A --> Q{"Поля и digest соответствуют?"}
+ Q -->|Да| B["Перепроверить текущий мандат producer"]
+ Q -->|Нет| X["Typed failure"]
+ B --> W{"Доступ актуален?"}
+ W -->|Да| C["Выдать квитанцию управляющему компоненту"]
+ W -->|Нет| X
+ C --> R{"Durability подтверждена?"}
+ R -->|Да| O["CMP17Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить строгий AuditReceipt; require(Поля и digest соответствуют); Перепроверить текущий мандат producer; require(Доступ актуален); Выдать квитанцию управляющему компоненту; require(Durability подтверждена); return validated output. При неопределённом commit проверить исходную запись по event_id и digest.
+
+**6. Выбор и альтернативы:** Обязательный audit failure блокирует защищённую операцию. Для distributed business commit использовать transactional outbox и согласованный release fence, не считать отдельный audit append атомарным с business store. Telemetry и retention не обязательные synchronous gates.
+
+**7. Источники:** NIST SP 800-92, Karen Kent, Murugiah Souppaya, §2–4; RFC 5848, John Kelsey, Jon Callas, Alexander Clemm; RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AUD-08-T1 | нет durable receipt → BLOCKED | NOT_RUN |
+| AUD-08-T2 | отзыв producer → DENIED | NOT_RUN |
+| AUD-08-T3 | повтор после lost ack → same receipt | NOT_RUN |
+| AUD-08-T4 | сбой необязательной telemetry → receipt допустим | NOT_RUN |
+| AUD-08-T5 | валидный receipt → CMP17Result | NOT_RUN |
+
+### CMP-17 — информационная модель и контроль эксплуатации
+
+<details>
+<summary><strong>ERD</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ AUDIT_EVENT ||--|| AUDIT_RECEIPT : records
+ AUDIT_EVENT ||--o| INTEGRITY_RECORD : anchors
+ AUDIT_EVENT {
+ string tenant_id PK
+ string event_id PK
+ string event_type
+ string object_ref
+ string trace_id
+ string outcome
+ string policy_revision
+ int revocation_epoch
+ }
+ AUDIT_RECEIPT {
+ string tenant_id PK
+ string audit_id PK
+ string event_id FK
+ string event_sha256
+ string recorded_at
+ }
+ INTEGRITY_RECORD {
+ string tenant_id PK
+ string partition_id PK
+ int sequence PK
+ string event_id FK
+ string previous_hash
+ string record_hash
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход |
+|---|---|---|
+| record | CMP17Request | CMP17Result |
+| success | durable AuditEvent | AuditReceipt |
+| integrity/telemetry/retention | authorized internal control | proposed internal records |
+| failure | rejected gate | DomainError |
+
+**Инварианты:** unique(tenant,event_id), receipt FK к точному событию; trace index scoped. AuditEvent enum ADMIT/DECIDE/READ/BUILD/RUN/REVIEW/PUBLISH/REVOKE/DELIVER/ATTEST, outcome ALLOW/DENY/BLOCKED/COMPLETED. AuditReceipt содержит event_id,audit_id,event_sha256,recorded_at,trace_id. Серверное время UTC, локальный порядок sequence не выводится из timestamp. Hash chain проверяется отдельно, подписи и внешние anchors требуют ADR. Обязательные операции не выпускают protected output без receipt; атомарность между бизнес-транзакцией и аудитом требует outbox/fence, не подразумевается автоматически.
+
+**Будущий сайт:** защищённый Audit Explorer с фильтрами типа, времени, результата и trace, только разрешённые записи; dashboard агрегированных latency/error/throughput и sink capacity. Не показывать секреты, raw query, скрытые IDs. Read API, роли аудиторов и экспорт отдельно согласуются.
+
+**ПМИ:** проверять crash/retry, durable append, конфликт ID, подмену digest, потерю ack, отказ sink, отсутствие секретов, spoof producer, cross-tenant read, retention hold. Измерять append latency p95, failure rate, outbox lag, storage utilization, integrity defects, no unauthorized disclosures в тестовом наборе. Пример sizing: 100000 events/day × 512 bytes × 30 days = 1.536 GB до overhead, не фактический замер. 40 оракулов NOT_RUN.
+
+**Источники:** 
+- Karen Kent, Murugiah Souppaya. *Guide to Computer Security Log Management*, 2006, [NIST SP 800-92](https://csrc.nist.gov/pubs/sp/800/92/final), §2–4. Организация, хранение и защита журналов.
+- John Kelsey, Jon Callas, Alexander Clemm. *Signed Syslog Messages*, 2010, [RFC 5848](https://www.ietf.org/ietf-ftp/rfc/rfc5848.html). Подписанные сообщения и выявление нарушения последовательности как рассматриваемая альтернатива.
+- Anders Rundgren, Brady Jordan, Samuel Erdtman. [RFC 8785 §3](https://www.rfc-editor.org/rfc/rfc8785.html#section-3).
+- Luc Moreau, Paolo Missier. [W3C PROV-DM](https://www.w3.org/TR/prov-dm/), §5.1–5.2.
+
+**Открытые ADR:** producer service identity, несквозная авторизация без рекурсии, durable sink/WORM, chain checkpoints, policy fence, outbox, retention, read API, OpenTelemetry integration. Формальная экспертиза ГОСТ Р 59795-2021 и ГОСТ 19.701-90 не завершена. Реализация и квалификация NOT_QUALIFIED.
+
 ## CMP-18 — Provenance (MVP)
 **Трасса:** TZ-M13 → TZ-T13; ADR-FTH-002, ADR-FTH-009; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [JCS](https://www.rfc-editor.org/rfc/rfc8785.html#section-3), [BAGIT](https://www.rfc-editor.org/rfc/rfc8493.html). Контракт: `CMP18Request` / `CMP18Result`.
 
