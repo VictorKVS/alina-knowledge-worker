@@ -1,0 +1,21 @@
+test_cmp01_admission (unittest.loader._FailedTest.test_cmp01_admission) ... ERROR
+
+======================================================================
+ERROR: test_cmp01_admission (unittest.loader._FailedTest.test_cmp01_admission)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_cmp01_admission
+Traceback (most recent call last):
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/unittest/loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/unittest/loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "/workspace/scratch/5c35f2b55dc8/tests/gateway/test_cmp01_admission.py", line 5, in <module>
+    from alina.gateway.admission import Admission, Limits, Metadata, Reject
+ModuleNotFoundError: No module named 'alina.gateway.admission'
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
