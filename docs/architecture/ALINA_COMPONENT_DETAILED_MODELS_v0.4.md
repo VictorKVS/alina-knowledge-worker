@@ -255,6 +255,737 @@ finally:
 
 **Источники и применимость:** [ГОСТ Р 59795-2021, 10.1.2–10.1.7](https://e-ecolog.ru/docs/jUroNRie3iFWkQwD8TL3f/full) — структура описания алгоритма; [ГОСТ 19.701-90, разделы 3–4](https://www.swrit.ru/doc/espd/19.701-90.pdf) — обозначения схем; [ГОСТ 34.201-2020](https://protect.gost.ru/gost/details/765f2a29-e368-4e1e-9eed-aeb1dc36a924) — комплектность документации; Roy T. Fielding, Mark Nottingham, Julian Reschke, [RFC 9110 §15](https://www.rfc-editor.org/rfc/rfc9110.html#section-15), [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3) — HTTP семантика и framing. Проектные лимиты и алгоритм bounded reader — инженерное решение ALINA; не нормативные значения. Формальная приёмка схемы/параметров, ADR согласования и испытания не выполнены.
 
+### CMP-01.01 — уточнение моделей и интерфейса
+Связь с ALINA-CMP01-ALG01: эталонное ядро admission.py и 10 локальных тестов, commit bccc99de56f6af67c81687b1dca64dcc62c6a01c. Не production.
+```mermaid
+flowchart TD
+ C[HTTP client] -->|message| A[Transport adapter]
+ A -->|metadata and bounded read| B[Admission]
+ B -->|envelope and lease| I[01.02]
+ B -->|transport reject| R[01.06]
+```
+```mermaid
+classDiagram
+ class Admission {
+ +admit(Metadata, Read) Envelope
+ }
+ class Limits
+ class Metadata
+ class Envelope {
+ +release()
+ }
+ Admission --> Limits
+ Admission ..> Metadata
+ Admission ..> Envelope
+```
+```mermaid
+sequenceDiagram
+ participant A as Transport adapter
+ participant B as Admission
+ participant I as 01.02
+ A->>B: metadata and reader
+ loop until complete within deadline
+ B->>A: bounded read
+ A-->>B: bytes and EOS
+ end
+ alt accepted
+ B-->>I: envelope and permit
+ else reject
+ B-->>A: safe error and release
+ end
+```
+```mermaid
+stateDiagram-v2
+ [*] --> MetadataChecked
+ MetadataChecked --> Reading: permit acquired
+ MetadataChecked --> Rejected: invalid or overload
+ Reading --> Reading: valid fragment
+ Reading --> Transferred: complete and valid
+ Reading --> Rejected: limit or timeout
+ Reading --> Cancelled: cancellation
+ Rejected --> [*]
+ Cancelled --> [*]
+ Transferred --> [*]
+```
+ERD неприменима: нет персистентных записей; in-memory DTO Metadata/Limits/Envelope, lease привязана к одному принятому запросу. Формальное графическое ревью OPEN.
+
+### CMP-01 — межблочный контракт и сквозная проверка
+| Граница | Тип данных | Правило передачи |
+|---|---|---|
+| UI → 01.01 | HTTP request | Public body не содержит доверенный ServerContext |
+| 01.01 → 01.02 | TransportEnvelope + lease | После полного ограниченного чтения |
+| 01.02 → 01.03 | ServerContext + envelope | Credential не переносится в domain DTO |
+| 01.03 → 01.04 | CMP01Request | Существующий JSON Schema; digest вычислен сервером |
+| 01.04 → 01.05 | AuthorizedAdmission | Внутренний кандидатный DTO; scope и epoch |
+| 01.05 → 01.06 | JobReceipt | Только после durable commit |
+| 01.01–05 → 01.06 | TransportReject / DomainError | Независимые транспортные и доменные ошибки |
+| 01.06 → UI / CMP-17 | safe response / audit metric | lease release при любом исходе |
+
+Кандидатный внешний API для обсуждения: POST /v1/jobs (action, resource_id, idempotency_key), GET /v1/jobs/{job_id} только при отдельном scoped read. Действующий OpenAPI не содержит этих маршрутов; не изменён в данной редакции. Внешний response не обязан раскрывать tenant_id или digest; internal JobReceipt не копируется автоматически. Кандидатный mapper: INVALID→400; DENIED→403 (401 только для отсутствующей/невалидной аутентификации, с корректным challenge); CONFLICT→409; BLOCKED→503; TIMEOUT→504 только при upstream timeout, ingress timeout→408; REVIEW_REQUIRED — отдельный бизнес-результат, не автоматически 2xx/4xx. Успешный новый job→202, replay→200/202 после согласования. Неизвестная ошибка→500 без деталей. 405 требует Allow. Корректность HTTP отображения проверить по RFC 9110, UI contract тесты обязательны.
+
+**UI ALINA Workspace:** форма действия и ресурса; ключ повтора сохраняется на одну логическую операцию, после timeout повтор с тем же ключом, изменение содержания — новый ключ; состояния idle/submitting/accepted/conflict/denied/unavailable. Экран задания показывает только разрешённые статусы и trace, не secrets. FATHER Engineering Studio показывает read-only доказательства по CMP, версиям и тестам; доступ к инженерным материалам отдельная policy. Клавиатурная навигация, labels, live status, контраст и адаптивность подлежат E2E/доступности. Нет утверждения о существующей реализации сайта.
+
+**Открытые архитектурные решения:** профиль opaque/JWT и IAM; точный public DTO и digest semantics, включая immutable source/version; согласование policy epoch и транзакционной границы; durable audit/outbox; endpoint/status mapping, лимиты, retention, release check и правовая применимость ГОСТ. Не переходить к production code, пока не согласованы. Никаких изменений действующих ADR/JSON Schema/OpenAPI без отдельного решения.
+
+**Матрица 25 позиций (проектное покрытие, не acceptance):**
+| Позиции | 01.01 | 01.02 | 01.03 | 01.04 | 01.05 | 01.06 |
+|---|---|---|---|---|---|---|
+| 1–4 назначение/ТЗ | P | P | P | P | P | P |
+| 5–12 схемы/модели | P | P | P/N-A ERD | P | P | P |
+| 13–22 алгоритм, данные, параметры и сложность | P | P | P | P | P | P |
+| 23 источники | P | P | P | P | P | P |
+| 24 интерфейс и ИБ | P | P | P | P | P | P |
+| 25 тестовые сценарии | P | P | P | P | P | P |
+P = проектный материал присутствует, полная графическая проверка и независимое принятие OPEN. N/A обосновано отсутствием собственных persistent entities; требует принятия. 01.01 reference unit 10 PASS, остальные runtime NOT_RUN. Не заявляется 150/150 accepted или квалификация. Общая матрица 550 не пересчитана, поскольку её знаменатель — верхнеуровневые позиции, а эта детализация — иной уровень.
+
+
+### CMP-01 — детальные спецификации 01.02–01.06 (09.12.2026)
+Проектная редакция REVIEW_REQUIRED. Все схемы — проектные; UML не извлечён из кода. ГОСТ Р 59795-2021 §10.1.2 задаёт структуру описания алгоритмов; ГОСТ 19.701-90 §§3–4 — условные обозначения. Mermaid — представление для GitHub, графическая формальная приёмка OPEN. Трасса всех блоков TZ-M01/M08 → TZ-T01/T08; код и критерии — FATHER Software Engineering Standard v1.0 §§4–7,9–13.
+
+#### CMP-01.02 — Идентификация и доверенный контекст (ALINA-CMP01-ALG02)
+
+**1. Назначение и характеристики.** Установить личность и разрешённый tenant до обработки команды. Не решает вопрос доступа к конкретному ресурсу. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
+
+**IDEF0 / ICOM:**
+```mermaid
+flowchart TD
+ I["I: вход"] --> A["01.02 Идентификация и доверенный контекст"]
+ C["C: правила и ограничения"] --> A
+ M["M: механизмы"] --> A
+ A --> O["O: выход или отказ"]
+```
+
+| I | C | O | M |
+|---|---|---|---|
+| TransportEnvelope от 01.01; credential только через доверенный транспортный адаптер; trace_id; запрошенная цель и tenant рассматриваются как недоверенные подсказки. | Доверенный issuer, audience, допустимые алгоритмы, ключи, clock skew, срок сессии, каталог membership, актуальные policy_revision/epoch. | ServerContext в 01.03; отказ в 01.06; минимизированное событие в CMP-17. | IdentityAdapter, CMP-02 / IAM, локальные часы, каталог субъектов. |
+
+**2. Используемая информация.**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| credential | opaque secret | из адаптера; не логировать |
+| claims | verified mapping | только результат проверки credential |
+| principal_id, tenant_id | nonempty string | каталог IAM, tenant membership |
+| purpose | nonempty string | разрешённая сервером цель |
+| policy_revision, revocation_epoch | string, uint | актуальный IAM snapshot |
+| trace_id | string | серверный идентификатор запроса |
+| now, expires_at | instant | проверка срока |
+
+Условно-постоянные параметры: Доверенный issuer, audience, допустимые алгоритмы, ключи, clock skew, срок сессии, каталог membership, актуальные policy_revision/epoch. Значения загружаются из доверенной версионированной конфигурации, не из клиентского JSON. Константы: фиксированные enum/идентификаторы контрактов; начальное состояние отказ при неопределённости. Переменные: перечисленные выше локальны на попытку; общие хранилища принадлежат указанным компонентам. Лимиты длины, таймауты и retention — OPEN, не произвольные production defaults.
+
+**3. Результаты решения.** ServerContext в 01.03; отказ в 01.06; минимизированное событие в CMP-17.
+
+DFD (логические потоки, не сетевые порты):
+```mermaid
+flowchart TD
+ U["Предыдущий блок"] -->|TransportEnvelope| A["IdentityGate"]
+ A -->|bounded call| D["IAMAdapter"]
+ D -->|typed outcome| A
+ A -->|ServerContext| N["Следующий блок"]
+ A -->|redacted error| E["01.06 или клиент"]
+```
+
+UML Class (проектные интерфейсы):
+```mermaid
+classDiagram
+ class IdentityGate {
+ +execute(TransportEnvelope input) Result
+ }
+ class IAMAdapter {
+ +invoke() TypedResult
+ }
+ class TransportEnvelope
+ class ServerContext
+ IdentityGate --> IAMAdapter
+ IdentityGate ..> TransportEnvelope
+ IdentityGate ..> ServerContext
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Previous
+ participant S as IdentityGate
+ participant D as IAMAdapter
+ participant N as Next
+ P->>S: TransportEnvelope
+ S->>D: bounded call
+ D-->>S: typed result
+ alt all gates satisfied
+ S-->>N: ServerContext
+ else rejected
+ S-->>P: redacted error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Verified: credential valid
+ Verified --> Bound: membership valid
+ Bound --> Ready: snapshot current
+ Received --> Rejected: invalid
+ Verified --> Rejected: no membership
+ Bound --> Rejected: stale or unavailable
+ Ready --> [*]
+
+```
+
+Информационная модель / ERD: Персистентные сущности принадлежат CMP-02: Principal, Tenant, Membership (составной PK tenant/principal), PolicySnapshot. 01.02 не хранит credential; временный ServerContext не является SQL entity.
+
+**4. Математическое описание.** Valid = verified ∧ active ∧ member(principal,tenant) ∧ purpose_allowed ∧ fresh. При отсутствии хотя бы одного факта результат DENIED/BLOCKED, не anonymous fallback.
+Сложность и ресурсы: O(s) для разбора credential длиной s плюс стоимость криптографии и запросов IAM; сетевой deadline обязателен, измерения отсутствуют.
+
+**5. Алгоритм решения.**
+```mermaid
+flowchart TD
+ S([Начало]) --> A[Проверить credential]
+ A --> B{Подтверждён?}
+ B -->|Нет| X[DENIED]
+ B -->|Да| C[Получить membership]
+ C --> D{Допустимо?}
+ D -->|Нет| X
+ D -->|Да| E[Получить policy snapshot]
+ E --> F{Доступен и актуален?}
+ F -->|Нет| Y[BLOCKED]
+ F -->|Да| O[/ServerContext/]
+ O & X & Y --> T([Конец])
+```
+
+Псевдокод: verify credential через утверждённый адаптер; если недействителен — DENIED; resolve principal и membership; если unknown/expired — DENIED; получить policy snapshot; при недоступности — BLOCKED; вернуть immutable ServerContext.
+
+Обоснование и альтернативы: Opaque server-side session и JWT — альтернативы; выбор механизма остаётся ADR. При JWT обязательны проверка подписи, алгоритма, issuer и audience; самостоятельная реализация криптографии запрещена. Локальный IAM вместо внешнего API сохраняет air-gap.
+
+Источник: Yaron Sheffer, Dick Hardt, Michael B. Jones, [RFC 8725 §§3.1, 3.8, 3.9](https://www.rfc-editor.org/rfc/rfc8725.html#section-3) — JWT только при выбранном профиле. Нормативная применимость ГОСТ фиксируется отдельно; ссылка не является аттестацией.
+
+Тестовые оракулы до кода (все NOT_RUN, независимое ревью OPEN):
+| ID | Стимул и ожидаемый результат |
+|---|---|
+| GW-02-T01 | Отсутствие credential → DENIED |
+| GW-02-T02 | Просроченный credential → DENIED |
+| GW-02-T03 | Недоверенный issuer/audience → DENIED (JWT profile) |
+| GW-02-T04 | Подмена tenant → DENIED |
+| GW-02-T05 | IAM недоступен → BLOCKED |
+| GW-02-T06 | Действительный credential и membership → ServerContext только из IAM |
+
+
+#### CMP-01.03 — Валидация и канонизация команды (ALINA-CMP01-ALG03)
+
+**1. Назначение и характеристики.** Преобразовать ограниченный запрос и ServerContext в CMP01Request, исключить неизвестные поля, неоднозначную сериализацию и подмену контекста. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
+
+**IDEF0 / ICOM:**
+```mermaid
+flowchart TD
+ I["I: вход"] --> A["01.03 Валидация и канонизация команды"]
+ C["C: правила и ограничения"] --> A
+ M["M: механизмы"] --> A
+ A --> O["O: выход или отказ"]
+```
+
+| I | C | O | M |
+|---|---|---|---|
+| TransportEnvelope 01.01 и ServerContext 01.02; public command DTO (проектный, action/resource_id/idempotency_key). | JSON Schema draft, action enum INGEST/QUERY, размер/глубина JSON, длины идентификаторов, профиль JCS и SHA-256; численные лимиты требуют согласования. | CMP01Request в 01.04; INVALID в 01.06; raw bytes не передаются в аудит. | Строгий JSON parser, schema validator, JCS library, SHA-256. |
+
+**2. Используемая информация.**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| raw | bounded bytes | из 01.01 |
+| ctx | ServerContext | из 01.02 |
+| obj | JSON object | строгий декодер, duplicate keys запрещены |
+| action | enum | INGEST или QUERY |
+| resource_id, idempotency_key | string | непустые, ограниченные |
+| canon | bytes | каноническое семантическое представление |
+| request_sha256 | 64 lowercase hex | серверный SHA-256 |
+
+Условно-постоянные параметры: JSON Schema draft, action enum INGEST/QUERY, размер/глубина JSON, длины идентификаторов, профиль JCS и SHA-256; численные лимиты требуют согласования. Значения загружаются из доверенной версионированной конфигурации, не из клиентского JSON. Константы: фиксированные enum/идентификаторы контрактов; начальное состояние отказ при неопределённости. Переменные: перечисленные выше локальны на попытку; общие хранилища принадлежат указанным компонентам. Лимиты длины, таймауты и retention — OPEN, не произвольные production defaults.
+
+**3. Результаты решения.** CMP01Request в 01.04; INVALID в 01.06; raw bytes не передаются в аудит.
+
+DFD (логические потоки, не сетевые порты):
+```mermaid
+flowchart TD
+ U["Предыдущий блок"] -->|EnvelopeAndContext| A["CommandValidator"]
+ A -->|bounded call| D["Canonicalizer"]
+ D -->|typed outcome| A
+ A -->|CMP01Request| N["Следующий блок"]
+ A -->|redacted error| E["01.06 или клиент"]
+```
+
+UML Class (проектные интерфейсы):
+```mermaid
+classDiagram
+ class CommandValidator {
+ +execute(EnvelopeAndContext input) Result
+ }
+ class Canonicalizer {
+ +invoke() TypedResult
+ }
+ class EnvelopeAndContext
+ class CMP01Request
+ CommandValidator --> Canonicalizer
+ CommandValidator ..> EnvelopeAndContext
+ CommandValidator ..> CMP01Request
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Previous
+ participant S as CommandValidator
+ participant D as Canonicalizer
+ participant N as Next
+ P->>S: EnvelopeAndContext
+ S->>D: bounded call
+ D-->>S: typed result
+ alt all gates satisfied
+ S-->>N: CMP01Request
+ else rejected
+ S-->>P: redacted error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Parsed: strict JSON
+ Parsed --> Validated: schema valid
+ Validated --> Ready: digest computed
+ Received --> Rejected: invalid JSON
+ Parsed --> Rejected: invalid schema
+ Validated --> Rejected: canonicalization error
+ Ready --> [*]
+
+```
+
+Информационная модель / ERD: ERD новых таблиц неприменима: преобразование in-memory. Связи DTO: один envelope и один ServerContext → максимум один CMP01Request. Persist только в 01.05.
+
+**4. Математическое описание.** d = SHA256(JCS(S)); S включает версию профиля, action, resource_id и immutable версию целевого содержимого, если предусмотрена контрактом. Точный состав S и привязка resource_id к версии требуют ADR; до этого реализация digest не квалифицируется.
+Сложность и ресурсы: O(n) разбор/хеширование плюс сортировка ключей O(k log k) сравнений на объект; память O(n), ограниченная ingress.
+
+**5. Алгоритм решения.**
+```mermaid
+flowchart TD
+ S([Начало]) --> A[/Raw bytes и ctx/]
+ A --> B[Строгий JSON parse]
+ B --> C{Однозначен?}
+ C -->|Нет| X[INVALID]
+ C -->|Да| D[Проверить DTO и лимиты]
+ D --> E{Допустим?}
+ E -->|Нет| X
+ E -->|Да| F[Канонизация и SHA-256]
+ F --> G{Успешно?}
+ G -->|Нет| X
+ G -->|Да| O[/CMP01Request/]
+ O & X --> T([Конец])
+```
+
+Псевдокод: parse strict; reject duplicate keys/NaN/unknown fields; validate public schema; bind trusted ctx; canonicalize semantic command using approved profile; compute digest; validate internal CMP01Request; return.
+
+Обоснование и альтернативы: Сравнение raw bytes создаёт ложные конфликты при перестановке ключей; сортировка строк вручную не гарантирует JCS. Выбрана библиотека RFC 8785 после тестовых векторов. Контекст и digest нельзя принимать от клиента.
+
+Источник: Anders Rundgren, Bryce Jordan, Samuel Erdtman, [RFC 8785 §3](https://www.rfc-editor.org/rfc/rfc8785.html#section-3) — канонизация. Нормативная применимость ГОСТ фиксируется отдельно; ссылка не является аттестацией.
+
+Тестовые оракулы до кода (все NOT_RUN, независимое ревью OPEN):
+| ID | Стимул и ожидаемый результат |
+|---|---|
+| GW-03-T01 | Невалидный UTF-8 → INVALID |
+| GW-03-T02 | Повторяющийся JSON key → INVALID |
+| GW-03-T03 | Клиент прислал ctx или request_sha256 → INVALID |
+| GW-03-T04 | Неизвестный action → INVALID |
+| GW-03-T05 | Пустой key → INVALID |
+| GW-03-T06 | Порядок ключей различается, семантика та же → одинаковый digest после утверждения профиля |
+
+
+#### CMP-01.04 — Авторизация действия и ресурса (ALINA-CMP01-ALG04)
+
+**1. Назначение и характеристики.** Проверить право субъекта на действие в tenant scope перед обращением к JobStore; не реализовывать собственный PDP. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
+
+**IDEF0 / ICOM:**
+```mermaid
+flowchart TD
+ I["I: вход"] --> A["01.04 Авторизация действия и ресурса"]
+ C["C: правила и ограничения"] --> A
+ M["M: механизмы"] --> A
+ A --> O["O: выход или отказ"]
+```
+
+| I | C | O | M |
+|---|---|---|---|
+| CMP01Request из 01.03; доверенное время и актуальный policy snapshot. | CMP-02 policy, deny by default, tenant ACL, purpose, epoch, deadline; право на replay не подразумевается разрешением на создание. | AuthorizedAdmission (внутренний DTO, request + decision binding) в 01.05; DENIED/BLOCKED в 01.06. | PEP API Gateway, PDP CMP-02, policy repository. |
+
+**2. Используемая информация.**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| req | CMP01Request | из 01.03 |
+| decision | PolicyDecision | ответ CMP-02 |
+| current_epoch | uint | актуальный policy store |
+| scope | subject/resource/action/purpose | из доверенного контекста и запроса |
+| decision_ref | opaque ID | привязка допуска к запросу |
+| deadline | instant | ограничение вызова PDP |
+
+Условно-постоянные параметры: CMP-02 policy, deny by default, tenant ACL, purpose, epoch, deadline; право на replay не подразумевается разрешением на создание. Значения загружаются из доверенной версионированной конфигурации, не из клиентского JSON. Константы: фиксированные enum/идентификаторы контрактов; начальное состояние отказ при неопределённости. Переменные: перечисленные выше локальны на попытку; общие хранилища принадлежат указанным компонентам. Лимиты длины, таймауты и retention — OPEN, не произвольные production defaults.
+
+**3. Результаты решения.** AuthorizedAdmission (внутренний DTO, request + decision binding) в 01.05; DENIED/BLOCKED в 01.06.
+
+DFD (логические потоки, не сетевые порты):
+```mermaid
+flowchart TD
+ U["Предыдущий блок"] -->|CMP01Request| A["AuthorizationGate"]
+ A -->|bounded call| D["PolicyPort"]
+ D -->|typed outcome| A
+ A -->|AuthorizedAdmission| N["Следующий блок"]
+ A -->|redacted error| E["01.06 или клиент"]
+```
+
+UML Class (проектные интерфейсы):
+```mermaid
+classDiagram
+ class AuthorizationGate {
+ +execute(CMP01Request input) Result
+ }
+ class PolicyPort {
+ +invoke() TypedResult
+ }
+ class CMP01Request
+ class AuthorizedAdmission
+ AuthorizationGate --> PolicyPort
+ AuthorizationGate ..> CMP01Request
+ AuthorizationGate ..> AuthorizedAdmission
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Previous
+ participant S as AuthorizationGate
+ participant D as PolicyPort
+ participant N as Next
+ P->>S: CMP01Request
+ S->>D: bounded call
+ D-->>S: typed result
+ alt all gates satisfied
+ S-->>N: AuthorizedAdmission
+ else rejected
+ S-->>P: redacted error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Evaluated: PDP responds
+ Evaluated --> Bound: explicit allow
+ Bound --> Ready: current epoch
+ Received --> Rejected: PDP failure
+ Evaluated --> Rejected: deny
+ Bound --> Rejected: stale
+ Ready --> [*]
+
+```
+
+Информационная модель / ERD: PolicyDecision и PolicySnapshot принадлежат CMP-02; FK/версионность определяются его ERD. Gateway передаёт временную привязку к scope, не создаёт копию ACL.
+
+**4. Математическое описание.** Allow = explicit_allow ∧ scope_equal ∧ revision_equal ∧ epoch_equal ∧ not_expired. Unknown, error или inconsistent => fail closed.
+Сложность и ресурсы: O(1) сверка фиксированного набора атрибутов плюс сложность PDP; число правил и I/O измеряются отдельно.
+
+**5. Алгоритм решения.**
+```mermaid
+flowchart TD
+ S([Начало]) --> A[Вызвать CMP-02]
+ A --> B{Ответ достоверен?}
+ B -->|Нет| X[BLOCKED]
+ B -->|Да| C{ALLOW и scope совпадают?}
+ C -->|Нет| Y[DENIED]
+ C -->|Да| D{Epoch актуален?}
+ D -->|Нет| X
+ D -->|Да| O[/AuthorizedAdmission/]
+ O & X & Y --> T([Конец])
+```
+
+Псевдокод: evaluate(ctx,resource,action); при ошибке BLOCKED; при deny DENIED; bind decision to request digest/scope; verify revision/epoch; return only bounded authorization. 01.05 повторно проверяет полномочия в согласованной транзакционной границе.
+
+Обоснование и альтернативы: Централизованный PDP вместо дублированных проверок в gateway: единообразие policy и ревокации. Кэш разрешений не вводится до ADR, допускающий устаревший кэш небезопасен.
+
+Источник: Vincent C. Hu et al., [NIST SP 800-162, Abstract](https://csrc.nist.gov/pubs/sp/800/162/upd2/final) — ABAC; epoch — собственная модель ALINA. Нормативная применимость ГОСТ фиксируется отдельно; ссылка не является аттестацией.
+
+Тестовые оракулы до кода (все NOT_RUN, независимое ревью OPEN):
+| ID | Стимул и ожидаемый результат |
+|---|---|
+| GW-04-T01 | Explicit deny → DENIED |
+| GW-04-T02 | Unknown → BLOCKED |
+| GW-04-T03 | Истёкший epoch → BLOCKED |
+| GW-04-T04 | Другой resource/tenant → DENIED |
+| GW-04-T05 | Сбой PDP → BLOCKED |
+| GW-04-T06 | Allow с актуальным scope → admission; JobStore ещё не вызван |
+
+
+#### CMP-01.05 — Транзакционная запись и идемпотентность (ALINA-CMP01-ALG05)
+
+**1. Назначение и характеристики.** Создать максимум одно задание на tenant/key; обеспечить обязательную durable receipt, безопасный повтор и отсутствие побочного эффекта при конфликте. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
+
+**IDEF0 / ICOM:**
+```mermaid
+flowchart TD
+ I["I: вход"] --> A["01.05 Транзакционная запись и идемпотентность"]
+ C["C: правила и ограничения"] --> A
+ M["M: механизмы"] --> A
+ A --> O["O: выход или отказ"]
+```
+
+| I | C | O | M |
+|---|---|---|---|
+| AuthorizedAdmission 01.04; актуальная политика; JobStore и обязательный audit mechanism CMP-17. | UNIQUE(tenant_id,idempotency_key), tenant-scoped FK, atomic job+receipt, повторное разрешение, ограничение retries; решение о согласовании epoch/commit не принято. | JobReceipt в 01.06, либо CONFLICT/DENIED/BLOCKED; durable job доступен downstream только после commit. | TransactionManager, JobStore, CMP-02, CMP-17; SQL store кандидат. |
+
+**2. Используемая информация.**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| key | (tenant_id,idempotency_key) | составной ключ |
+| digest | SHA-256 | из request |
+| existing | Job/none | только scoped lookup после allow |
+| job_id, audit_id | opaque ID | серверная генерация |
+| epoch | uint | проверяемая ревизия |
+| attempt | uint | счётчик ограниченных retry |
+| committed | bool | результат DB transaction |
+
+Условно-постоянные параметры: UNIQUE(tenant_id,idempotency_key), tenant-scoped FK, atomic job+receipt, повторное разрешение, ограничение retries; решение о согласовании epoch/commit не принято. Значения загружаются из доверенной версионированной конфигурации, не из клиентского JSON. Константы: фиксированные enum/идентификаторы контрактов; начальное состояние отказ при неопределённости. Переменные: перечисленные выше локальны на попытку; общие хранилища принадлежат указанным компонентам. Лимиты длины, таймауты и retention — OPEN, не произвольные production defaults.
+
+**3. Результаты решения.** JobReceipt в 01.06, либо CONFLICT/DENIED/BLOCKED; durable job доступен downstream только после commit.
+
+DFD (логические потоки, не сетевые порты):
+```mermaid
+flowchart TD
+ U["Предыдущий блок"] -->|AuthorizedAdmission| A["AdmissionTransaction"]
+ A -->|bounded call| D["JobStore"]
+ D -->|typed outcome| A
+ A -->|JobReceipt| N["Следующий блок"]
+ A -->|redacted error| E["01.06 или клиент"]
+```
+
+UML Class (проектные интерфейсы):
+```mermaid
+classDiagram
+ class AdmissionTransaction {
+ +execute(AuthorizedAdmission input) Result
+ }
+ class JobStore {
+ +invoke() TypedResult
+ }
+ class AuthorizedAdmission
+ class JobReceipt
+ AdmissionTransaction --> JobStore
+ AdmissionTransaction ..> AuthorizedAdmission
+ AdmissionTransaction ..> JobReceipt
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Previous
+ participant S as AdmissionTransaction
+ participant D as JobStore
+ participant N as Next
+ P->>S: AuthorizedAdmission
+ S->>D: bounded call
+ D-->>S: typed result
+ alt all gates satisfied
+ S-->>N: JobReceipt
+ else rejected
+ S-->>P: redacted error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Guarded: current policy
+ Guarded --> Existing: key found
+ Guarded --> New: absent
+ Existing --> Ready: same digest and authorized
+ Existing --> Rejected: conflict or deny
+ New --> Ready: commit confirmed
+ New --> Retry: uniqueness race
+ Retry --> Guarded: budget remaining
+ Retry --> Rejected: exhausted
+ New --> Uncertain: commit result lost
+ Guarded --> Rejected: policy stale
+ Ready --> [*]
+
+```
+
+Информационная модель / ERD: ERD — родительская CMP-01: JOB (tenant_id,job_id PK; UNIQUE tenant_id,idempotency_key; digest), ADMISSION_RECEIPT (tenant_id,job_id PK/FK, audit_id). Отдельный outbox не утверждён. Retention ключей согласовать, удаление ключа разрешает повторное создание.
+
+**4. Математическое описание.** ∀tenant,key: count(Job)≤1; success ⇒ committed(job∧receipt)∧authorized_at_linearization. Same key and digest ⇒ same job ID, но только при текущих правах. Разный digest ⇒ CONFLICT без insert.
+Сложность и ресурсы: Индекс B-tree lookup ориентировочно O(log N); I/O, contention, retry и sync durability определяют фактическую задержку; ограниченная очередь обязательна.
+
+**5. Алгоритм решения.**
+```mermaid
+flowchart TD
+ S([Начало]) --> A[Транзакция и policy guard]
+ A --> B{Guard действителен?}
+ B -->|Нет| X[BLOCKED]
+ B -->|Да| C{Ключ существует?}
+ C -->|Да| D{Digest совпадает?}
+ D -->|Нет| Y[CONFLICT]
+ D -->|Да| E{Доступ к job разрешён?}
+ E -->|Нет| Z[DENIED]
+ E -->|Да| R[Прочитать committed receipt]
+ C -->|Нет| F[Insert job и receipt]
+ F --> G{Commit подтверждён?}
+ G -->|Да| R
+ G -->|Нет| H{Гонка и есть retry budget?}
+ H -->|Да| A
+ H -->|Нет| X
+ R --> O[/JobReceipt/]
+ O & X & Y & Z --> T([Конец])
+```
+
+Псевдокод: authorize/read within agreed guard; lookup key; if exists: require same digest and current rights to same job, return receipt; else insert job and receipt in one transaction; on uniqueness race rollback and retry scoped lookup, with bounded attempts. On uncertain commit do not claim failure implies no write; retry same key after fresh auth. Outbox candidate for downstream delivery, no exactly-once promise.
+
+Обоснование и альтернативы: DB uniqueness + transaction вместо check-then-insert in memory: конкурентные запросы и restart не ломают уникальность. PostgreSQL serializable либо explicit locking — варианты; атомарность внешнего audit и policy epoch должна быть решена ADR, иначе BLOCKED.
+
+Источник: [PostgreSQL Documentation §13.2](https://www.postgresql.org/docs/current/transaction-iso.html) — isolation/retry; Roy T. Fielding et al., [RFC 9110 §9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) — идемпотентность эффекта. Нормативная применимость ГОСТ фиксируется отдельно; ссылка не является аттестацией.
+
+Тестовые оракулы до кода (все NOT_RUN, независимое ревью OPEN):
+| ID | Стимул и ожидаемый результат |
+|---|---|
+| GW-05-T01 | Два одновременных одинаковых запроса → один job |
+| GW-05-T02 | Разный digest при том же key → CONFLICT |
+| GW-05-T03 | Одинаковый key в разных tenants → изоляция |
+| GW-05-T04 | Отказ receipt → rollback или BLOCKED без ложного success |
+| GW-05-T05 | Отзыв до commit → нет неразрешённого результата |
+| GW-05-T06 | Потеря commit response → повтор возвращает прежний job при актуальных правах |
+
+
+#### CMP-01.06 — Ответ, аудит и освобождение ресурсов (ALINA-CMP01-ALG06)
+
+**1. Назначение и характеристики.** Отобразить типизированный результат в безопасный ответ клиенту, сохранить трассируемость и освободить permit при всех исходах. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
+
+**IDEF0 / ICOM:**
+```mermaid
+flowchart TD
+ I["I: вход"] --> A["01.06 Ответ, аудит и освобождение ресурсов"]
+ C["C: правила и ограничения"] --> A
+ M["M: механизмы"] --> A
+ A --> O["O: выход или отказ"]
+```
+
+| I | C | O | M |
+|---|---|---|---|
+| JobReceipt от 01.05 либо TransportReject/DomainError от 01.01–05; trace_id, permit ownership. | Error mapping, политика минимизации, обязательный durable audit_id для success, текущий access guard, deadline, retention policy. | CMP01Result для внутреннего интерфейса, HTTP response клиенту, минимизированная метрика CMP-17, release permit. | ResponseAdapter, CMP-17 audit/metrics, limiter, HTTP server. |
+
+**2. Используемая информация.**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| result | CMP01Result/TransportReject | из pipeline |
+| status | HTTP integer | детерминированное отображение |
+| trace_id | opaque id | текущий запрос |
+| audit_id | opaque id/none | из committed JobReceipt |
+| permit | lease/none | владение 01.01 |
+| sent | bool | результат транспорта |
+| elapsed | duration | метрика без секретов |
+
+Условно-постоянные параметры: Error mapping, политика минимизации, обязательный durable audit_id для success, текущий access guard, deadline, retention policy. Значения загружаются из доверенной версионированной конфигурации, не из клиентского JSON. Константы: фиксированные enum/идентификаторы контрактов; начальное состояние отказ при неопределённости. Переменные: перечисленные выше локальны на попытку; общие хранилища принадлежат указанным компонентам. Лимиты длины, таймауты и retention — OPEN, не произвольные production defaults.
+
+**3. Результаты решения.** CMP01Result для внутреннего интерфейса, HTTP response клиенту, минимизированная метрика CMP-17, release permit.
+
+DFD (логические потоки, не сетевые порты):
+```mermaid
+flowchart TD
+ U["Предыдущий блок"] -->|PipelineOutcome| A["ResponseGate"]
+ A -->|bounded call| D["AuditAndTransport"]
+ D -->|typed outcome| A
+ A -->|HttpResponse| N["Следующий блок"]
+ A -->|redacted error| E["01.06 или клиент"]
+```
+
+UML Class (проектные интерфейсы):
+```mermaid
+classDiagram
+ class ResponseGate {
+ +execute(PipelineOutcome input) Result
+ }
+ class AuditAndTransport {
+ +invoke() TypedResult
+ }
+ class PipelineOutcome
+ class HttpResponse
+ ResponseGate --> AuditAndTransport
+ ResponseGate ..> PipelineOutcome
+ ResponseGate ..> HttpResponse
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Previous
+ participant S as ResponseGate
+ participant D as AuditAndTransport
+ participant N as Next
+ P->>S: PipelineOutcome
+ S->>D: bounded call
+ D-->>S: typed result
+ alt all gates satisfied
+ S-->>N: HttpResponse
+ else rejected
+ S-->>P: redacted error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Validated: typed outcome
+ Validated --> Authorized: release guard
+ Authorized --> Sent: transport succeeds
+ Authorized --> Disconnected: send fails
+ Received --> Rejected: invalid receipt
+ Validated --> Rejected: revoked
+ Sent --> Cleaned
+ Disconnected --> Cleaned
+ Rejected --> Cleaned
+ Cleaned --> [*]
+
+```
+
+Информационная модель / ERD: AuditEvent принадлежит CMP-17; связь по trace_id и audit_id с ADMISSION_RECEIPT. Никаких отдельных таблиц ответов в CMP-01.06. Логирование не является заменой durable receipt.
+
+**4. Математическое описание.** success_response ⇒ valid_receipt ∧ current_permission; releases(permit)=1 при завершении, включая cancel; audit payload ∩ secrets = ∅. Отказ доставки не отменяет уже совершённый commit.
+Сложность и ресурсы: O(r) сериализация bounded response размера r; освобождение permit O(1); storage/transport latency отдельно.
+
+**5. Алгоритм решения.**
+```mermaid
+flowchart TD
+ S([Начало]) --> A[Проверить результат]
+ A --> B{Успех с durable receipt?}
+ B -->|Нет| C[Сформировать безопасную ошибку]
+ B -->|Да| D{Выдача разрешена?}
+ D -->|Нет| C
+ D -->|Да| E[Сериализовать receipt]
+ C & E --> F[Отправить если связь доступна]
+ F --> G[Записать итог и finally release]
+ G --> T([Конец])
+```
+
+Псевдокод: if success require bound receipt and current policy; map result to status; emit bounded response without stack/token/body; record outcome; finally release owned permit exactly once. If send fails, preserve durable job and permit release; do not retry send blindly.
+
+Обоснование и альтернативы: Единый mapper вместо произвольных ошибок каждого блока; стабильный typed error упрощает UI и тесты. RFC 9457 внешний problem details — кандидат; не менять существующий DomainError без ADR.
+
+Источник: Mark Nottingham, Erik Wilde, Sanjay Dalal, [RFC 9457 §§3, 5](https://www.rfc-editor.org/rfc/rfc9457.html#section-3) — machine-readable errors and security considerations. Нормативная применимость ГОСТ фиксируется отдельно; ссылка не является аттестацией.
+
+Тестовые оракулы до кода (все NOT_RUN, независимое ревью OPEN):
+| ID | Стимул и ожидаемый результат |
+|---|---|
+| GW-06-T01 | Receipt отсутствует → BLOCKED, нет success |
+| GW-06-T02 | После отзыва → DENIED |
+| GW-06-T03 | Ошибка с credential/stack → секрет не в ответе/логах |
+| GW-06-T04 | Disconnect после commit → job сохранён, permit released |
+| GW-06-T05 | Повторная cleanup → permit освобождён один раз |
+| GW-06-T06 | Valid receipt → типизированный ответ, audit_id и trace_id |
+
 ## CMP-02 — Identity Policy (MVP)
 **Трасса:** TZ-M01, TZ-M06, TZ-M12, TZ-M14 → TZ-T01, TZ-T06, TZ-T12, TZ-T14; ADR-FTH-004, ADR-FTH-009; источники: [ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final). Контракт: `CMP02Request` / `CMP02Result`.
 
