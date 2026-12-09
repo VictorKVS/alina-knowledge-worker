@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://alina.internal.invalid/contracts/cmp01-blocks.schema.json",
+  "title": "CMP-01 process-local design DTOs (opaque handles, never public JSON)",
+  "$defs": {
+    "TransportMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "target",
+        "header_bytes",
+        "header_count",
+        "media_type",
+        "content_encoding",
+        "declared_length",
+        "framing_valid"
+      ],
+      "properties": {
+        "method": {
+          "const": "POST"
+        },
+        "target": {
+          "const": "/jobs"
+        },
+        "header_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "header_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "media_type": {
+          "const": "application/json"
+        },
+        "content_encoding": {
+          "const": "identity"
+        },
+        "declared_length": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "framing_valid": {
+          "const": true
+        }
+      }
+    },
+    "EnvelopeRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trace_id",
+        "body_handle",
+        "permit_handle",
+        "metadata"
+      ],
+      "properties": {
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "body_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "permit_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metadata": {
+          "$ref": "#/$defs/TransportMetadata"
+        }
+      }
+    },
+    "IdentityInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "envelope",
+        "credential_handle",
+        "tenant_hint",
+        "purpose_hint"
+      ],
+      "properties": {
+        "envelope": {
+          "$ref": "#/$defs/EnvelopeRef"
+        },
+        "credential_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_hint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose_hint": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ValidationInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "envelope",
+        "ctx"
+      ],
+      "properties": {
+        "envelope": {
+          "$ref": "#/$defs/EnvelopeRef"
+        },
+        "ctx": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ServerContext"
+        }
+      }
+    },
+    "AuthorizedAdmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "decision_ref",
+        "policy_revision",
+        "revocation_epoch",
+        "authorization_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP01Request"
+        },
+        "decision_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ResponseInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "result",
+        "trace_id",
+        "permit_handle"
+      ],
+      "properties": {
+        "result": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP01Result"
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "permit_handle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "TransportReject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "trace_id"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            400,
+            404,
+            405,
+            408,
+            413,
+            415,
+            431,
+            503
+          ]
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ResponseTransportRejectInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reject",
+        "permit_handle"
+      ],
+      "properties": {
+        "reject": {
+          "$ref": "#/$defs/TransportReject"
+        },
+        "permit_handle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "ResponseOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "trace_id",
+        "sent",
+        "permit_released"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            202,
+            400,
+            401,
+            403,
+            404,
+            405,
+            408,
+            409,
+            413,
+            415,
+            431,
+            503
+          ]
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sent": {
+          "type": "boolean"
+        },
+        "permit_released": {
+          "const": true
+        }
+      }
+    }
+  }
+}
