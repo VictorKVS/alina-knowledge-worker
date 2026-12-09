@@ -5070,6 +5070,1325 @@ sequenceDiagram
 - Отрицательный oracle: unresolved ground → REVIEW_REQUIRED; no automatic VERIFIED.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `ClaimCandidate`, привязанный к `claim_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T03; runtime NOT_RUN.
 
+### CMP-05 — детализация 05.01–05.08 (09.12.2026)
+
+**Статус:** DESIGN / REVIEW_REQUIRED. Трасса TZ-M03 → TZ-T03, ADR-FTH-003. Все внутренние DTO проектные, не расширяют публичную JSON Schema. CMP-05 создаёт кандидатов, а не установленные факты. Передача в CMP-06 разрешена только после фиксации и повторной проверки полномочий. Профиль выбирается локально, внешних API и инструментов модели нет.
+
+<details>
+<summary><strong>Структурная схема CMP-05</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP-04: blocks"] --> B["05.01 Допуск"]
+ B --> C["05.02 Целостность"]
+ C --> D["05.03 Сегментация"]
+ D --> E["05.04 Извлечение"]
+ E --> F["05.05 Точная цитата"]
+ F --> G["05.06 Классификация"]
+ G --> H["05.07 ACL и дедупликация"]
+ H --> I["05.08 Commit"]
+ I --> J["CMP-06: candidates"]
+ B & C & D & E & F & G & H & I --> K["Typed error / review"]
+```
+
+</details>
+
+
+**Общие требования:** лимиты числа блоков, байтов, окон, кандидатов, времени и памяти задаются версионированным профилем. Числа не утверждены (OPEN). Не принимать профиль без границ. Политика fail closed. Невозможность полностью обработать пакет возвращает DomainError, не успешный частичный ответ. Допускается явный REVIEW_REQUIRED кандидат только если его DTO валиден и источник разрешён. Произвольный текст не входит в аудит. Условия остановки проверяются на каждом оконном и кандидатном цикле. Результат schema-valid не равен доказательству истинности.
+
+#### CMP-05.01 — Приём и допуск пакета блоков / ALINA-CMP05-ALG01
+
+**1. Назначение:** Приём и допуск пакета блоков. Владелец CMP-05. Трасса TZ-M03/TZ-T03. Применяется на каждую попытку обработки соответствующего пакета.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP05Request | Серверный ctx, tenant, policy_revision, revocation_epoch, pinned profile | AuthorizedBatch → 05.02 | CMP-02 Policy, RepresentationStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Источник | Назначение |
+|---|---|---|---|
+| ctx | ServerContext | CMP-01/CMP-02 | контекст только от сервера |
+| blocks | ContentBlock[] / TextContentBlock[] | CMP-04 | проверяемый пакет |
+| profile_revision | string | CMP-16 | фиксированная версия |
+| allowed | bool | локальная | решение допуска |
+
+**Постоянные:** идентификатор ALG01, утверждённые типы и enum. **Условно-постоянные:** Серверный ctx, tenant, policy_revision, revocation_epoch, pinned profile. **Оперативные:** локальные значения таблицы, ограниченные контекстом tenant и попытки. Вход не мутировать. Секреты и содержимое не писать в трассировку.
+
+**3. Выход:** AuthorizedBatch → 05.02. При нарушениях — типизированный DomainError либо REVIEW_REQUIRED только в рамках валидного ClaimCandidate, если применимо. Никакого обхода проверки.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP05Request"] --> B["EvidenceInputGate"]
+ B -->|"Проверка или операция"| C["CMP-02 Policy, RepresentationStore"]
+ C -->|"Локальный результат"| B
+ B -->|"AuthorizedBatch"| D["05.02"]
+ B -->|"Ошибка или review"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class EvidenceInputGate {
+  +execute(CMP05Request input) TypedResult
+ }
+ class CMP05Request {
+  +validate() bool
+ }
+ class AuthorizedBatch {
+  +validate() bool
+ }
+ EvidenceInputGate ..> CMP05Request
+ EvidenceInputGate ..> AuthorizedBatch
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as EvidenceInputGate
+ participant C as CMP-02 Policy, RepresentationStore
+ participant D as 05.02
+ A->>B: CMP05Request
+ B->>C: Проверить DTO и границы пакета
+ C-->>B: bounded result
+ B->>B: Разрешить каждый блок по текущей политике
+ B->>B: Сверить версию профиля и epoch
+ alt checks pass
+  B-->>D: AuthorizedBatch
+ else gate fails
+  B-->>A: typed error or valid review
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема и лимиты соблюдены
+ Received --> Rejected: input failure
+ Checked --> Processed: Все блоки разрешены
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Версии актуальны
+ Processed --> Review: unresolved
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+
+**4. Математическое обоснование и сложность:** A = schema_valid ∧ profile_pinned ∧ ∀b: allow(ctx,b) ∧ epoch_current. O(n) проверок политики плюс стоимость хранилища.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и границы пакета"]
+ A --> Q{"Схема и лимиты соблюдены?"}
+ Q -->|Да| B["Разрешить каждый блок по текущей политике"]
+ Q -->|Нет| X["Typed error или review"]
+ B --> W{"Все блоки разрешены?"}
+ W -->|Да| C["Сверить версию профиля и epoch"]
+ W -->|Нет| X
+ C --> R{"Версии актуальны?"}
+ R -->|Да| O["AuthorizedBatch"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+input := validate_input(snapshot, ctx, pinned_profile)
+for item in bounded_work_units(input):
+    check_deadline_and_quota()
+    Проверить DTO и границы пакета
+    require(Схема и лимиты соблюдены)
+    Разрешить каждый блок по текущей политике
+    require(Все блоки разрешены)
+    Сверить версию профиля и epoch
+    require(Версии актуальны)
+return validate_output(AuthorizedBatch)
+on failure: discard_uncommitted_state(); return typed_error_or_valid_review()
+```
+
+**6. Выбор алгоритма и альтернативы:** Проверка всего пакета до извлечения предотвращает смешение tenants. Частичный допуск не выбран: контракт не сообщает полноту отброшенной части.
+
+**7. Источник обоснования:** PROV-DM §5.1; NIST AI 600-1, §2. См. библиографию ниже. Источник не устанавливает проектные лимиты и не подтверждает реализацию.
+
+**8. Контракт тестирования**
+
+| ID | Условие и ожидаемый результат | Состояние |
+|---|---|---|
+| EVD-01-T1 | чужой tenant → DENIED, ноль вызовов модели | NOT_RUN |
+| EVD-01-T2 | нет обязательного поля → INVALID | NOT_RUN |
+| EVD-01-T3 | отозванный epoch → DENIED | NOT_RUN |
+| EVD-01-T4 | неизвестный профиль → BLOCKED | NOT_RUN |
+| EVD-01-T5 | валидный пакет → AuthorizedBatch | NOT_RUN |
+
+#### CMP-05.02 — Восстановление исходного фрагмента и контроль целостности / ALINA-CMP05-ALG02
+
+**1. Назначение:** Восстановление исходного фрагмента и контроль целостности. Владелец CMP-05. Трасса TZ-M03/TZ-T03. Применяется на каждую попытку обработки соответствующего пакета.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedBatch | Неизменяемые source_id, edition_id, locator, parser revision, digest | GroundedFragments → 05.03 | CMP-04 RepresentationStore, immutable source registry |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Источник | Назначение |
+|---|---|---|---|
+| block_id | string | CMP-04 | поиск канонической записи |
+| locator | string | CMP-04 | точный адрес представления |
+| fragment_sha256 | hex64 | CMP-04 | эталон целостности |
+| canonical_bytes | bytes | RepresentationStore | материализация без доверия клиенту |
+| actual_digest | hex64 | локальная | проверка SHA-256 |
+
+**Постоянные:** идентификатор ALG02, утверждённые типы и enum. **Условно-постоянные:** Неизменяемые source_id, edition_id, locator, parser revision, digest. **Оперативные:** локальные значения таблицы, ограниченные контекстом tenant и попытки. Вход не мутировать. Секреты и содержимое не писать в трассировку.
+
+**3. Выход:** GroundedFragments → 05.03. При нарушениях — типизированный DomainError либо REVIEW_REQUIRED только в рамках валидного ClaimCandidate, если применимо. Никакого обхода проверки.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedBatch"] --> B["FragmentResolver"]
+ B -->|"Проверка или операция"| C["CMP-04 RepresentationStore, immutable source registry"]
+ C -->|"Локальный результат"| B
+ B -->|"GroundedFragments"| D["05.03"]
+ B -->|"Ошибка или review"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class FragmentResolver {
+  +execute(AuthorizedBatch input) TypedResult
+ }
+ class AuthorizedBatch {
+  +validate() bool
+ }
+ class GroundedFragments {
+  +validate() bool
+ }
+ FragmentResolver ..> AuthorizedBatch
+ FragmentResolver ..> GroundedFragments
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as FragmentResolver
+ participant C as CMP-04 RepresentationStore, immutable source registry
+ participant D as 05.03
+ A->>B: AuthorizedBatch
+ B->>C: Разрешить локатор и версию в хранилище
+ C-->>B: bounded result
+ B->>B: Сверить канонические байты и метаданные
+ B->>B: Проверить доступность текстового представления
+ alt checks pass
+  B-->>D: GroundedFragments
+ else gate fails
+  B-->>A: typed error or valid review
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Фрагмент однозначно найден
+ Received --> Rejected: input failure
+ Checked --> Processed: Дайджест и источник совпадают
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Есть пригодный текст
+ Processed --> Review: unresolved
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+
+**4. Математическое обоснование и сложность:** h = SHA256(canonical_bytes); h = fragment_sha256. O(B) времени на B байт. OCR-текст доказывает содержание представления, не идентичность оригинальному изображению.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить локатор и версию в хранилище"]
+ A --> Q{"Фрагмент однозначно найден?"}
+ Q -->|Да| B["Сверить канонические байты и метаданные"]
+ Q -->|Нет| X["Typed error или review"]
+ B --> W{"Дайджест и источник совпадают?"}
+ W -->|Да| C["Проверить доступность текстового представления"]
+ W -->|Нет| X
+ C --> R{"Есть пригодный текст?"}
+ R -->|Да| O["GroundedFragments"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+input := validate_input(snapshot, ctx, pinned_profile)
+for item in bounded_work_units(input):
+    check_deadline_and_quota()
+    Разрешить локатор и версию в хранилище
+    require(Фрагмент однозначно найден)
+    Сверить канонические байты и метаданные
+    require(Дайджест и источник совпадают)
+    Проверить доступность текстового представления
+    require(Есть пригодный текст)
+return validate_output(GroundedFragments)
+on failure: discard_uncommitted_state(); return typed_error_or_valid_review()
+```
+
+**6. Выбор алгоритма и альтернативы:** Не доверять повторно присланному text; повторное извлечение из живой версии недетерминировано. Непригодный блок → REVIEW_REQUIRED, не выдумывать текст.
+
+**7. Источник обоснования:** PROV-DM §5.2, derivation. См. библиографию ниже. Источник не устанавливает проектные лимиты и не подтверждает реализацию.
+
+**8. Контракт тестирования**
+
+| ID | Условие и ожидаемый результат | Состояние |
+|---|---|---|
+| EVD-02-T1 | подмена байта → CONFLICT | NOT_RUN |
+| EVD-02-T2 | устаревшая редакция → BLOCKED | NOT_RUN |
+| EVD-02-T3 | локатор другой версии → CONFLICT | NOT_RUN |
+| EVD-02-T4 | FIGURE без текста → REVIEW_REQUIRED | NOT_RUN |
+| EVD-02-T5 | совпадающая запись → GroundedFragments | NOT_RUN |
+
+#### CMP-05.03 — Сегментация и формирование входа извлекателя / ALINA-CMP05-ALG03
+
+**1. Назначение:** Сегментация и формирование входа извлекателя. Владелец CMP-05. Трасса TZ-M03/TZ-T03. Применяется на каждую попытку обработки соответствующего пакета.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| GroundedFragments | Профиль токенизатора, максимальное окно, overlap, общий бюджет, запрет внешней сети | ExtractionWindows → 05.04 | Local tokenizer, offset map |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Источник | Назначение |
+|---|---|---|---|
+| text | string | 05.02 | проверенный текст |
+| token_ids | int[] | локальный tokenizer | расчёт окна |
+| start,end | uint | локальная | полуоткрытый интервал в UTF-8 bytes |
+| window_budget | uint | профиль | предел токенов |
+| offset_map | map | локальная | связь токенов с байтами |
+
+**Постоянные:** идентификатор ALG03, утверждённые типы и enum. **Условно-постоянные:** Профиль токенизатора, максимальное окно, overlap, общий бюджет, запрет внешней сети. **Оперативные:** локальные значения таблицы, ограниченные контекстом tenant и попытки. Вход не мутировать. Секреты и содержимое не писать в трассировку.
+
+**3. Выход:** ExtractionWindows → 05.04. При нарушениях — типизированный DomainError либо REVIEW_REQUIRED только в рамках валидного ClaimCandidate, если применимо. Никакого обхода проверки.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["GroundedFragments"] --> B["SpanSegmenter"]
+ B -->|"Проверка или операция"| C["Local tokenizer, offset map"]
+ C -->|"Локальный результат"| B
+ B -->|"ExtractionWindows"| D["05.04"]
+ B -->|"Ошибка или review"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class SpanSegmenter {
+  +execute(GroundedFragments input) TypedResult
+ }
+ class GroundedFragments {
+  +validate() bool
+ }
+ class ExtractionWindows {
+  +validate() bool
+ }
+ SpanSegmenter ..> GroundedFragments
+ SpanSegmenter ..> ExtractionWindows
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as SpanSegmenter
+ participant C as Local tokenizer, offset map
+ participant D as 05.04
+ A->>B: GroundedFragments
+ B->>C: Токенизировать без изменения канонических байтов
+ C-->>B: bounded result
+ B->>B: Разбить на окна с перекрытием
+ B->>B: Привязать окна к исходному блоку
+ alt checks pass
+  B-->>D: ExtractionWindows
+ else gate fails
+  B-->>A: typed error or valid review
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Карта смещений обратима
+ Received --> Rejected: input failure
+ Checked --> Processed: Окна в пределах бюджета
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Покрытие полное
+ Processed --> Review: unresolved
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+
+**4. Математическое обоснование и сложность:** Для N токенов, W>O≥0: K=max(1, ceil((N−O)/(W−O))) при N>0. O(N+K·O); пустой текст не образует окно.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Токенизировать без изменения канонических байтов"]
+ A --> Q{"Карта смещений обратима?"}
+ Q -->|Да| B["Разбить на окна с перекрытием"]
+ Q -->|Нет| X["Typed error или review"]
+ B --> W{"Окна в пределах бюджета?"}
+ W -->|Да| C["Привязать окна к исходному блоку"]
+ W -->|Нет| X
+ C --> R{"Покрытие полное?"}
+ R -->|Да| O["ExtractionWindows"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+input := validate_input(snapshot, ctx, pinned_profile)
+for item in bounded_work_units(input):
+    check_deadline_and_quota()
+    Токенизировать без изменения канонических байтов
+    require(Карта смещений обратима)
+    Разбить на окна с перекрытием
+    require(Окна в пределах бюджета)
+    Привязать окна к исходному блоку
+    require(Покрытие полное)
+return validate_output(ExtractionWindows)
+on failure: discard_uncommitted_state(); return typed_error_or_valid_review()
+```
+
+**6. Выбор алгоритма и альтернативы:** Окна с перекрытием уменьшают потерю границы, но не гарантируют извлечение всех фактов. Склейка из разных ACL запрещена.
+
+**7. Источник обоснования:** SQuAD, Rajpurkar et al., §2–3 (span extraction); проектное правило окна. См. библиографию ниже. Источник не устанавливает проектные лимиты и не подтверждает реализацию.
+
+**8. Контракт тестирования**
+
+| ID | Условие и ожидаемый результат | Состояние |
+|---|---|---|
+| EVD-03-T1 | кириллица и emoji → корректные byte offsets | NOT_RUN |
+| EVD-03-T2 | граница предложения → покрыта overlap | NOT_RUN |
+| EVD-03-T3 | O≥W → INVALID | NOT_RUN |
+| EVD-03-T4 | превышение общего бюджета → BLOCKED | NOT_RUN |
+| EVD-03-T5 | пустой текст → REVIEW_REQUIRED | NOT_RUN |
+
+#### CMP-05.04 — Предложение атомарных утверждений локальной моделью / ALINA-CMP05-ALG04
+
+**1. Назначение:** Предложение атомарных утверждений локальной моделью. Владелец CMP-05. Трасса TZ-M03/TZ-T03. Применяется на каждую попытку обработки соответствующего пакета.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ExtractionWindows | Профиль/хеш модели и prompt, fixed schema, timeout, no tools/no egress | RawProposals → 05.05 | LocalExtractor, schema constrained decoder |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Источник | Назначение |
+|---|---|---|---|
+| window | ExtractionWindow | 05.03 | единственный разрешённый контекст |
+| proposal | internal DTO | локальная модель | statement, kind, quote, offsets |
+| model_digest | hex64 | CMP-16 | версия весов |
+| deadline | instant | профиль | ограничение времени |
+| candidate_limit | uint | профиль | ограничение выхода |
+
+**Постоянные:** идентификатор ALG04, утверждённые типы и enum. **Условно-постоянные:** Профиль/хеш модели и prompt, fixed schema, timeout, no tools/no egress. **Оперативные:** локальные значения таблицы, ограниченные контекстом tenant и попытки. Вход не мутировать. Секреты и содержимое не писать в трассировку.
+
+**3. Выход:** RawProposals → 05.05. При нарушениях — типизированный DomainError либо REVIEW_REQUIRED только в рамках валидного ClaimCandidate, если применимо. Никакого обхода проверки.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ExtractionWindows"] --> B["CandidateExtractor"]
+ B -->|"Проверка или операция"| C["LocalExtractor, schema constrained decoder"]
+ C -->|"Локальный результат"| B
+ B -->|"RawProposals"| D["05.05"]
+ B -->|"Ошибка или review"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class CandidateExtractor {
+  +execute(ExtractionWindows input) TypedResult
+ }
+ class ExtractionWindows {
+  +validate() bool
+ }
+ class RawProposals {
+  +validate() bool
+ }
+ CandidateExtractor ..> ExtractionWindows
+ CandidateExtractor ..> RawProposals
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as CandidateExtractor
+ participant C as LocalExtractor, schema constrained decoder
+ participant D as 05.05
+ A->>B: ExtractionWindows
+ B->>C: Сформировать вход с явным отделением данных от инструкций
+ C-->>B: bounded result
+ B->>B: Запустить ограниченное извлечение
+ B->>B: Проверить строгий внутренний DTO
+ alt checks pass
+  B-->>D: RawProposals
+ else gate fails
+  B-->>A: typed error or valid review
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Профиль модели и схема валидны
+ Received --> Rejected: input failure
+ Checked --> Processed: Ответ получен в бюджете
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет лишних полей и вызовов
+ Processed --> Review: unresolved
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+
+**4. Математическое обоснование и сложность:** P = ∪ Extract(window_i); |P|≤K·L при лимите L на окно. Время Σ T_model(window_i), не считать O(N) для LLM.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сформировать вход с явным отделением данных от инструкций"]
+ A --> Q{"Профиль модели и схема валидны?"}
+ Q -->|Да| B["Запустить ограниченное извлечение"]
+ Q -->|Нет| X["Typed error или review"]
+ B --> W{"Ответ получен в бюджете?"}
+ W -->|Да| C["Проверить строгий внутренний DTO"]
+ W -->|Нет| X
+ C --> R{"Нет лишних полей и вызовов?"}
+ R -->|Да| O["RawProposals"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+input := validate_input(snapshot, ctx, pinned_profile)
+for item in bounded_work_units(input):
+    check_deadline_and_quota()
+    Сформировать вход с явным отделением данных от инструкций
+    require(Профиль модели и схема валидны)
+    Запустить ограниченное извлечение
+    require(Ответ получен в бюджете)
+    Проверить строгий внутренний DTO
+    require(Нет лишних полей и вызовов)
+return validate_output(RawProposals)
+on failure: discard_uncommitted_state(); return typed_error_or_valid_review()
+```
+
+**6. Выбор алгоритма и альтернативы:** OpenIE/правила подходят для регулярных отношений, LLM — для разнообразной прозы, но только как генератор кандидатов. Внешний агент и автоматический VERIFIED запрещены.
+
+**7. Источник обоснования:** Banko et al. 2007, IJCAI 429; NIST AI 600-1 §2.2. См. библиографию ниже. Источник не устанавливает проектные лимиты и не подтверждает реализацию.
+
+**8. Контракт тестирования**
+
+| ID | Условие и ожидаемый результат | Состояние |
+|---|---|---|
+| EVD-04-T1 | prompt injection в документе → нет tool calls | NOT_RUN |
+| EVD-04-T2 | невалидный JSON → INVALID или BLOCKED согласно профилю | NOT_RUN |
+| EVD-04-T3 | timeout → TIMEOUT без частичного publish | NOT_RUN |
+| EVD-04-T4 | лишнее поле → INVALID | NOT_RUN |
+| EVD-04-T5 | явное утверждение → RawProposals | NOT_RUN |
+
+#### CMP-05.05 — Сопоставление цитаты с точным локатором / ALINA-CMP05-ALG05
+
+**1. Назначение:** Сопоставление цитаты с точным локатором. Владелец CMP-05. Трасса TZ-M03/TZ-T03. Применяется на каждую попытку обработки соответствующего пакета.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| RawProposals | Исходный immutable fragment, exact match, допустимые диапазоны | SpanCheckedProposals → 05.06 | Canonical byte slice, offset map, digest verifier |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Источник | Назначение |
+|---|---|---|---|
+| quote | string | 05.04 | цитата модели |
+| start,end | uint | 05.03/05.04 | границы внутри блока |
+| canonical_bytes | bytes | 05.02 | источник сравнения |
+| match | bool | локальная | проверка совпадения |
+| fragment_sha256 | hex64 | CMP-04 | хеш всего канонического фрагмента |
+
+**Постоянные:** идентификатор ALG05, утверждённые типы и enum. **Условно-постоянные:** Исходный immutable fragment, exact match, допустимые диапазоны. **Оперативные:** локальные значения таблицы, ограниченные контекстом tenant и попытки. Вход не мутировать. Секреты и содержимое не писать в трассировку.
+
+**3. Выход:** SpanCheckedProposals → 05.06. При нарушениях — типизированный DomainError либо REVIEW_REQUIRED только в рамках валидного ClaimCandidate, если применимо. Никакого обхода проверки.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["RawProposals"] --> B["ExactGroundChecker"]
+ B -->|"Проверка или операция"| C["Canonical byte slice, offset map, digest verifier"]
+ C -->|"Локальный результат"| B
+ B -->|"SpanCheckedProposals"| D["05.06"]
+ B -->|"Ошибка или review"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ExactGroundChecker {
+  +execute(RawProposals input) TypedResult
+ }
+ class RawProposals {
+  +validate() bool
+ }
+ class SpanCheckedProposals {
+  +validate() bool
+ }
+ ExactGroundChecker ..> RawProposals
+ ExactGroundChecker ..> SpanCheckedProposals
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ExactGroundChecker
+ participant C as Canonical byte slice, offset map, digest verifier
+ participant D as 05.06
+ A->>B: RawProposals
+ B->>C: Проверить диапазон и границы UTF-8
+ C-->>B: bounded result
+ B->>B: Сравнить quote с каноническим срезом
+ B->>B: Привязать доказательство к locator блока
+ alt checks pass
+  B-->>D: SpanCheckedProposals
+ else gate fails
+  B-->>A: typed error or valid review
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: 0 ≤ start < end ≤ length
+ Received --> Rejected: input failure
+ Checked --> Processed: Байты совпали
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Версия и digest подтверждены
+ Processed --> Review: unresolved
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+
+**4. Математическое обоснование и сложность:** match = encodeUTF8(quote) = bytes[start:end]. O(q) на q байт, не использовать fuzzy match как доказательство.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить диапазон и границы UTF-8"]
+ A --> Q{"0 ≤ start < end ≤ length?"}
+ Q -->|Да| B["Сравнить quote с каноническим срезом"]
+ Q -->|Нет| X["Typed error или review"]
+ B --> W{"Байты совпали?"}
+ W -->|Да| C["Привязать доказательство к locator блока"]
+ W -->|Нет| X
+ C --> R{"Версия и digest подтверждены?"}
+ R -->|Да| O["SpanCheckedProposals"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+input := validate_input(snapshot, ctx, pinned_profile)
+for item in bounded_work_units(input):
+    check_deadline_and_quota()
+    Проверить диапазон и границы UTF-8
+    require(0 ≤ start < end ≤ length)
+    Сравнить quote с каноническим срезом
+    require(Байты совпали)
+    Привязать доказательство к locator блока
+    require(Версия и digest подтверждены)
+return validate_output(SpanCheckedProposals)
+on failure: discard_uncommitted_state(); return typed_error_or_valid_review()
+```
+
+**6. Выбор алгоритма и альтернативы:** Точная цитата подтверждает наличие текста, а не истинность или логическое следование. EvidenceLink не имеет span fields: хранить внутренний span только в защищённом receipt; публичный locator остаётся локатором блока.
+
+**7. Источник обоснования:** Rajpurkar et al. §3; PROV-DM §5.2. См. библиографию ниже. Источник не устанавливает проектные лимиты и не подтверждает реализацию.
+
+**8. Контракт тестирования**
+
+| ID | Условие и ожидаемый результат | Состояние |
+|---|---|---|
+| EVD-05-T1 | вставленная буква → REVIEW_REQUIRED | NOT_RUN |
+| EVD-05-T2 | повтор цитаты без offset → REVIEW_REQUIRED | NOT_RUN |
+| EVD-05-T3 | смещение внутри UTF-8 → INVALID | NOT_RUN |
+| EVD-05-T4 | подмена digest → CONFLICT | NOT_RUN |
+| EVD-05-T5 | точный срез → SpanCheckedProposals | NOT_RUN |
+
+#### CMP-05.06 — Классификация утверждений и проверка смысла / ALINA-CMP05-ALG06
+
+**1. Назначение:** Классификация утверждений и проверка смысла. Владелец CMP-05. Трасса TZ-M03/TZ-T03. Применяется на каждую попытку обработки соответствующего пакета.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| SpanCheckedProposals | OBSERVATION, INTERPRETATION, UNKNOWN, запрет VERIFIED, сохранение отрицания и времени | ClassifiedClaims → 05.07 | RuleGate, local semantic review adapter |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Источник | Назначение |
+|---|---|---|---|
+| statement | string | 05.04 | утверждение |
+| kind | enum | локальная | тип утверждения |
+| evidence | EvidenceLink[] | 05.05 | точные источники |
+| status | enum | локальная | CANDIDATE / REVIEW_REQUIRED |
+| modality | internal enum | локальная | условность и отрицание |
+
+**Постоянные:** идентификатор ALG06, утверждённые типы и enum. **Условно-постоянные:** OBSERVATION, INTERPRETATION, UNKNOWN, запрет VERIFIED, сохранение отрицания и времени. **Оперативные:** локальные значения таблицы, ограниченные контекстом tenant и попытки. Вход не мутировать. Секреты и содержимое не писать в трассировку.
+
+**3. Выход:** ClassifiedClaims → 05.07. При нарушениях — типизированный DomainError либо REVIEW_REQUIRED только в рамках валидного ClaimCandidate, если применимо. Никакого обхода проверки.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["SpanCheckedProposals"] --> B["ClaimClassifier"]
+ B -->|"Проверка или операция"| C["RuleGate, local semantic review adapter"]
+ C -->|"Локальный результат"| B
+ B -->|"ClassifiedClaims"| D["05.07"]
+ B -->|"Ошибка или review"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ClaimClassifier {
+  +execute(SpanCheckedProposals input) TypedResult
+ }
+ class SpanCheckedProposals {
+  +validate() bool
+ }
+ class ClassifiedClaims {
+  +validate() bool
+ }
+ ClaimClassifier ..> SpanCheckedProposals
+ ClaimClassifier ..> ClassifiedClaims
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ClaimClassifier
+ participant C as RuleGate, local semantic review adapter
+ participant D as 05.07
+ A->>B: SpanCheckedProposals
+ B->>C: Выделить дословное наблюдение либо интерпретацию
+ C-->>B: bounded result
+ B->>B: Проверить отрицание, время, субъект и модальность
+ B->>B: Назначить kind и status по схеме
+ alt checks pass
+  B-->>D: ClassifiedClaims
+ else gate fails
+  B-->>A: typed error or valid review
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Смысл подтверждён без добавления факта
+ Received --> Rejected: input failure
+ Checked --> Processed: Контекст не потерян
+ Checked --> Rejected: operation failure
+ Processed --> Ready: OBSERVATION имеет evidence
+ Processed --> Review: unresolved
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+
+**4. Математическое обоснование и сложность:** OBSERVATION ⇒ |E|≥1; UNKNOWN ⇒ REVIEW_REQUIRED (проектное правило). Exact ground ≠ entailment; метрика grounded rate = valid links / proposed links, при 0 N/A.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Выделить дословное наблюдение либо интерпретацию"]
+ A --> Q{"Смысл подтверждён без добавления факта?"}
+ Q -->|Да| B["Проверить отрицание, время, субъект и модальность"]
+ Q -->|Нет| X["Typed error или review"]
+ B --> W{"Контекст не потерян?"}
+ W -->|Да| C["Назначить kind и status по схеме"]
+ W -->|Нет| X
+ C --> R{"OBSERVATION имеет evidence?"}
+ R -->|Да| O["ClassifiedClaims"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+input := validate_input(snapshot, ctx, pinned_profile)
+for item in bounded_work_units(input):
+    check_deadline_and_quota()
+    Выделить дословное наблюдение либо интерпретацию
+    require(Смысл подтверждён без добавления факта)
+    Проверить отрицание, время, субъект и модальность
+    require(Контекст не потерян)
+    Назначить kind и status по схеме
+    require(OBSERVATION имеет evidence)
+return validate_output(ClassifiedClaims)
+on failure: discard_uncommitted_state(); return typed_error_or_valid_review()
+```
+
+**6. Выбор алгоритма и альтернативы:** Семантическая модель может ошибаться, поэтому спорный вывод маркируется REVIEW_REQUIRED. Не возвращать OBSERVATION без ссылки, преобразовать в UNKNOWN с review или отклонить.
+
+**7. Источник обоснования:** NIST AI 600-1 §2.2; Banko et al. 2007. См. библиографию ниже. Источник не устанавливает проектные лимиты и не подтверждает реализацию.
+
+**8. Контракт тестирования**
+
+| ID | Условие и ожидаемый результат | Состояние |
+|---|---|---|
+| EVD-06-T1 | цитата с отрицанием, statement без отрицания → REVIEW_REQUIRED | NOT_RUN |
+| EVD-06-T2 | интерпретация без основания → REVIEW_REQUIRED | NOT_RUN |
+| EVD-06-T3 | OBSERVATION без evidence → INVALID | NOT_RUN |
+| EVD-06-T4 | условный срок не превращается в факт → REVIEW_REQUIRED | NOT_RUN |
+| EVD-06-T5 | дословное наблюдение → CANDIDATE, не VERIFIED | NOT_RUN |
+
+#### CMP-05.07 — Дедупликация, ACL и происхождение кандидатов / ALINA-CMP05-ALG07
+
+**1. Назначение:** Дедупликация, ACL и происхождение кандидатов. Владелец CMP-05. Трасса TZ-M03/TZ-T03. Применяется на каждую попытку обработки соответствующего пакета.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ClassifiedClaims | Каноническая сериализация, tenant namespace, пересечение разрешений, не объединять противоречия | ScopedClaims → 05.08 | Claim identity store, CMP-02 Policy |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Источник | Назначение |
+|---|---|---|---|
+| claim_id | string | локальная | устойчивый ключ утверждения |
+| statement | string | 05.06 | содержание без изменения смысла |
+| acl_scope | string[] | CMP-02 | разрешения результата |
+| ground_key | tuple | 05.05 | source, edition, locator, digest |
+| seen | map | локальная | дедупликация |
+
+**Постоянные:** идентификатор ALG07, утверждённые типы и enum. **Условно-постоянные:** Каноническая сериализация, tenant namespace, пересечение разрешений, не объединять противоречия. **Оперативные:** локальные значения таблицы, ограниченные контекстом tenant и попытки. Вход не мутировать. Секреты и содержимое не писать в трассировку.
+
+**3. Выход:** ScopedClaims → 05.08. При нарушениях — типизированный DomainError либо REVIEW_REQUIRED только в рамках валидного ClaimCandidate, если применимо. Никакого обхода проверки.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ClassifiedClaims"] --> B["ClaimAssembler"]
+ B -->|"Проверка или операция"| C["Claim identity store, CMP-02 Policy"]
+ C -->|"Локальный результат"| B
+ B -->|"ScopedClaims"| D["05.08"]
+ B -->|"Ошибка или review"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ClaimAssembler {
+  +execute(ClassifiedClaims input) TypedResult
+ }
+ class ClassifiedClaims {
+  +validate() bool
+ }
+ class ScopedClaims {
+  +validate() bool
+ }
+ ClaimAssembler ..> ClassifiedClaims
+ ClaimAssembler ..> ScopedClaims
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ClaimAssembler
+ participant C as Claim identity store, CMP-02 Policy
+ participant D as 05.08
+ A->>B: ClassifiedClaims
+ B->>C: Построить стабильный ключ из tenant, kind и точного statement
+ C-->>B: bounded result
+ B->>B: Удалить повторные ground keys, сохранить противоречия
+ B->>B: Вычислить область доступа по политике всех оснований
+ alt checks pass
+  B-->>D: ScopedClaims
+ else gate fails
+  B-->>A: typed error or valid review
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Ключ и каноническое представление однозначны
+ Received --> Rejected: input failure
+ Checked --> Processed: Нет совпадения ключа с разным содержимым
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Доступ непуст и текущий
+ Processed --> Review: unresolved
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+
+**4. Математическое обоснование и сложность:** key=SHA256(canonical_tuple(tenant,kind,statement)); E=unique(ground_key); A=∩ Auth(E_i) по семантике политики, не механическое пересечение строк при сложных ACL. O(p+e) expected hash map, collision check обязательна.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Построить стабильный ключ из tenant, kind и точного statement"]
+ A --> Q{"Ключ и каноническое представление однозначны?"}
+ Q -->|Да| B["Удалить повторные ground keys, сохранить противоречия"]
+ Q -->|Нет| X["Typed error или review"]
+ B --> W{"Нет совпадения ключа с разным содержимым?"}
+ W -->|Да| C["Вычислить область доступа по политике всех оснований"]
+ W -->|Нет| X
+ C --> R{"Доступ непуст и текущий?"}
+ R -->|Да| O["ScopedClaims"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+input := validate_input(snapshot, ctx, pinned_profile)
+for item in bounded_work_units(input):
+    check_deadline_and_quota()
+    Построить стабильный ключ из tenant, kind и точного statement
+    require(Ключ и каноническое представление однозначны)
+    Удалить повторные ground keys, сохранить противоречия
+    require(Нет совпадения ключа с разным содержимым)
+    Вычислить область доступа по политике всех оснований
+    require(Доступ непуст и текущий)
+return validate_output(ScopedClaims)
+on failure: discard_uncommitted_state(); return typed_error_or_valid_review()
+```
+
+**6. Выбор алгоритма и альтернативы:** Приоритет точного равенства над embedding clustering: семантическая дедупликация может стереть отрицание и различия редакций. Идентификатор не служит полномочием.
+
+**7. Источник обоснования:** PROV-DM §5.2; проектный ADR-FTH-003. См. библиографию ниже. Источник не устанавливает проектные лимиты и не подтверждает реализацию.
+
+**8. Контракт тестирования**
+
+| ID | Условие и ожидаемый результат | Состояние |
+|---|---|---|
+| EVD-07-T1 | повтор окна → одна связь | NOT_RUN |
+| EVD-07-T2 | разные редакции → разные evidence links | NOT_RUN |
+| EVD-07-T3 | противоречащие statements → оба кандидата | NOT_RUN |
+| EVD-07-T4 | пустой effective scope → DENIED | NOT_RUN |
+| EVD-07-T5 | hash collision с разным payload → CONFLICT | NOT_RUN |
+
+#### CMP-05.08 — Транзакционная фиксация и выдача кандидатов / ALINA-CMP05-ALG08
+
+**1. Назначение:** Транзакционная фиксация и выдача кандидатов. Владелец CMP-05. Трасса TZ-M03/TZ-T03. Применяется на каждую попытку обработки соответствующего пакета.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ScopedClaims | Текущий epoch, идемпотентность, строгая схема результата, durable receipt, запрет VERIFIED | CMP05Result → CMP-06 Graph Builder | ClaimStore, audit outbox, CMP-02 Policy |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Источник | Назначение |
+|---|---|---|---|
+| claims | ClaimCandidate[] | 05.07 | контракт результата |
+| request_key | hex64 | локальная | связь tenant, profile, ordered block digests |
+| receipt | internal DTO | ClaimStore | квитанция commit |
+| epoch | uint | CMP-02 | повторная проверка |
+| trace_id | string | ctx | аудит без текста |
+
+**Постоянные:** идентификатор ALG08, утверждённые типы и enum. **Условно-постоянные:** Текущий epoch, идемпотентность, строгая схема результата, durable receipt, запрет VERIFIED. **Оперативные:** локальные значения таблицы, ограниченные контекстом tenant и попытки. Вход не мутировать. Секреты и содержимое не писать в трассировку.
+
+**3. Выход:** CMP05Result → CMP-06 Graph Builder. При нарушениях — типизированный DomainError либо REVIEW_REQUIRED только в рамках валидного ClaimCandidate, если применимо. Никакого обхода проверки.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ScopedClaims"] --> B["EvidenceCommitGate"]
+ B -->|"Проверка или операция"| C["ClaimStore, audit outbox, CMP-02 Policy"]
+ C -->|"Локальный результат"| B
+ B -->|"CMP05Result"| D["CMP-06 Graph Builder"]
+ B -->|"Ошибка или review"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class EvidenceCommitGate {
+  +execute(ScopedClaims input) TypedResult
+ }
+ class ScopedClaims {
+  +validate() bool
+ }
+ class CMP05Result {
+  +validate() bool
+ }
+ EvidenceCommitGate ..> ScopedClaims
+ EvidenceCommitGate ..> CMP05Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as EvidenceCommitGate
+ participant C as ClaimStore, audit outbox, CMP-02 Policy
+ participant D as CMP-06 Graph Builder
+ A->>B: ScopedClaims
+ B->>C: Валидировать весь результат и ключ повторения
+ C-->>B: bounded result
+ B->>B: Повторно проверить права и epoch в точке записи
+ B->>B: Атомарно сохранить claims, links и outbox
+ alt checks pass
+  B-->>D: CMP05Result
+ else gate fails
+  B-->>A: typed error or valid review
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема и digest совпадают
+ Received --> Rejected: input failure
+ Checked --> Processed: Разрешение актуально
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Квитанция получена
+ Processed --> Review: unresolved
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+
+**4. Математическое обоснование и сложность:** commit_allowed = schema_valid ∧ policy_current ∧ idempotency_ok; atomic(claims,links,outbox). O(p+e) записей плюс транзакционная стоимость.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Валидировать весь результат и ключ повторения"]
+ A --> Q{"Схема и digest совпадают?"}
+ Q -->|Да| B["Повторно проверить права и epoch в точке записи"]
+ Q -->|Нет| X["Typed error или review"]
+ B --> W{"Разрешение актуально?"}
+ W -->|Да| C["Атомарно сохранить claims, links и outbox"]
+ W -->|Нет| X
+ C --> R{"Квитанция получена?"}
+ R -->|Да| O["CMP05Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+input := validate_input(snapshot, ctx, pinned_profile)
+for item in bounded_work_units(input):
+    check_deadline_and_quota()
+    Валидировать весь результат и ключ повторения
+    require(Схема и digest совпадают)
+    Повторно проверить права и epoch в точке записи
+    require(Разрешение актуально)
+    Атомарно сохранить claims, links и outbox
+    require(Квитанция получена)
+return validate_output(CMP05Result)
+on failure: discard_uncommitted_state(); return typed_error_or_valid_review()
+```
+
+**6. Выбор алгоритма и альтернативы:** Не выпускать неподтверждённое хранилищем состояние. Успешный пустой массив допустим только после полной обработки валидного пакета без предложений; неполная обработка → typed error.
+
+**7. Источник обоснования:** PROV-DM §5.1; NIST AI 600-1 MEASURE 2.9. См. библиографию ниже. Источник не устанавливает проектные лимиты и не подтверждает реализацию.
+
+**8. Контракт тестирования**
+
+| ID | Условие и ожидаемый результат | Состояние |
+|---|---|---|
+| EVD-08-T1 | отзыв между извлечением и записью → DENIED | NOT_RUN |
+| EVD-08-T2 | сбой записи link → rollback | NOT_RUN |
+| EVD-08-T3 | повтор идентичного запроса → тот же результат без дублей | NOT_RUN |
+| EVD-08-T4 | один блок не обработан → не ok empty | NOT_RUN |
+| EVD-08-T5 | полностью обработан без кандидатов → ok true, value [] | NOT_RUN |
+
+### CMP-05 — информационная модель, контракт и критерии приёмки
+
+<details>
+<summary><strong>ERD — кандидаты и источники</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ CLAIM ||--o{ EVIDENCE_LINK : contains
+ SOURCE_EDITION ||--o{ EVIDENCE_LINK : identifies
+ CLAIM ||--o{ CLAIM_RECEIPT : records
+ CLAIM {
+ string tenant_id PK
+ string claim_id PK
+ string kind
+ string statement
+ string status
+ }
+ EVIDENCE_LINK {
+ string tenant_id PK
+ string claim_id PK
+ string source_id PK
+ string edition_id PK
+ string locator PK
+ string fragment_sha256 PK
+ }
+ SOURCE_EDITION {
+ string tenant_id PK
+ string source_id PK
+ string edition_id PK
+ }
+ CLAIM_RECEIPT {
+ string tenant_id PK
+ string receipt_id PK
+ string claim_id FK
+ string profile_revision
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход | Ограничения |
+|---|---|---|---|
+| extract | CMP05Request | CMP05Result | ctx server-derived, blocks minItems 1, profile_revision обязателен |
+| success | ClaimCandidate[] | CMP-06 | statement ≤ 16384 символов, kind OBSERVATION/INTERPRETATION/UNKNOWN, status CANDIDATE/REVIEW_REQUIRED |
+| evidence | EvidenceLink | ClaimCandidate | claim_id, source_id, edition_id, locator, fragment_sha256 обязательны |
+| failure | DomainError | caller | DENIED/BLOCKED/INVALID/CONFLICT/REVIEW_REQUIRED/NO_EVIDENCE/TIMEOUT, trace_id |
+
+**Индексы и инварианты:** composite FK (tenant_id, claim_id) и (tenant_id, source_id, edition_id); отдельная защищённая квитанция span с offset и digest; no cross-tenant join. При записи verification_status, если задан, только CANDIDATE или REVIEW_REQUIRED. Никакого VERIFIED от CMP-05. Для evidence-less UNKNOWN отдельная область допуска определяется исходными разрешёнными блоками и политикой, не универсальным scope.
+
+**Метрики:** precision = TP/(TP+FP), recall=TP/(TP+FN), F1=2PR/(P+R), нулевой знаменатель N/A с явным счётчиком. TP определяется независимой разметкой атомарного утверждения и валидного основания, а не модельной уверенностью. Exact span accuracy отдельно от semantic precision. Измерять latency p50/p95, долю отказов и долю неполных пакетов отдельно. Пороговые значения OPEN до утверждения корпуса и профиля. Корпус с русскоязычными документами, таблицами, OCR, отрицанием, неоднозначными сроками и adversarial cases. Разделить по source/edition, не по окнам, чтобы избежать leakage.
+
+**Библиография и применимость:**
+- Michele Banko, Michael J. Cafarella, Stephen Soderland, Matt Broadhead, Oren Etzioni. *Open Information Extraction from the Web*, IJCAI 2007, [публикация 429](https://ijcai.org/Abstract/07/429). Обоснование извлечения отношений без фиксированного словаря, не гарантия точности ALINA.
+- Pranav Rajpurkar, Jian Zhang, Konstantin Lopyrev, Percy Liang. *SQuAD: 100,000+ Questions for Machine Comprehension of Text*, EMNLP 2016, pp. 2383–2392, [DOI 10.18653/v1/D16-1264](https://aclanthology.org/D16-1264/). Span-based подход и оценивание, не прямой benchmark для русских нормативных документов.
+- Luc Moreau, Paolo Missier (ред.). *PROV-DM: The PROV Data Model*, W3C Recommendation 30.04.2013, [§5.1–5.2](https://www.w3.org/TR/prov-dm/#component1). Модель сущности, деятельности и происхождения.
+- NIST AI 600-1, *Generative Artificial Intelligence Profile*, 2024, [§2.2 Confabulation и MEASURE 2.9](https://doi.org/10.6028/NIST.AI.600-1). Риск ложных утверждений и контроль, не подтверждение сертификации.
+
+**Открытые ADR/ограничения:** формат канонической сериализации и span receipt, атомарность policy epoch и claim store, версия локальной модели, границы ресурсов, утверждение разметки и критериев качества. До реализации уточнить транзакционный протокол. Нотации — проектные IDEF0/ICOM, DFD, UML и ERD, блок-схемы ориентированы на ГОСТ 19.701-90, документ структурирован с учётом ГОСТ Р 59795-2021. Формальное соответствие и независимая графическая экспертиза не установлены.
+
+**Итог:** 8 подблоков, 40 проектных тестовых оракулов. Реализация, исполняемые тесты, интеграция, CI, квалификация — NOT_RUN / NOT_QUALIFIED.
+
 ## CMP-06 — Graph Builder (MVP)
 **Трасса:** TZ-M03 → TZ-T03, TZ-T07; ADR-FTH-003, ADR-FTH-009; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [GRAPH](https://arxiv.org/abs/2404.16130). Контракт: `CMP06Request` / `CMP06Result`.
 
