@@ -1,0 +1,399 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp05-blocks.schema.json",
+  "$defs": {
+    "AuthorizedBatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle",
+        "parser_revision"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP05Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parser_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "GroundedFragment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "canonical_handle",
+        "actual_digest",
+        "byte_length"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "canonical_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actual_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "byte_length": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "GroundedFragments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "batch",
+        "fragments"
+      ],
+      "properties": {
+        "batch": {
+          "$ref": "#/$defs/AuthorizedBatch"
+        },
+        "fragments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroundedFragment"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "ExtractionWindow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "window_id",
+        "block_id",
+        "start",
+        "end",
+        "token_count",
+        "offset_map_handle"
+      ],
+      "properties": {
+        "window_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "token_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "offset_map_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ExtractionWindows": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grounded",
+        "windows",
+        "tokenizer_revision",
+        "window_budget",
+        "overlap_tokens",
+        "total_budget"
+      ],
+      "properties": {
+        "grounded": {
+          "$ref": "#/$defs/GroundedFragments"
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExtractionWindow"
+          }
+        },
+        "tokenizer_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "window_budget": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "overlap_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_budget": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "RawProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal_id",
+        "window_id",
+        "statement",
+        "kind",
+        "quote",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "proposal_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "window_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "kind": {
+          "enum": [
+            "OBSERVATION",
+            "INTERPRETATION",
+            "UNKNOWN"
+          ]
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "RawProposals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "windows",
+        "proposals",
+        "model_digest",
+        "prompt_digest"
+      ],
+      "properties": {
+        "windows": {
+          "$ref": "#/$defs/ExtractionWindows"
+        },
+        "proposals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RawProposal"
+          }
+        },
+        "model_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "prompt_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "SpanCheckedProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal",
+        "block_id",
+        "source",
+        "locator",
+        "fragment_sha256"
+      ],
+      "properties": {
+        "proposal": {
+          "$ref": "#/$defs/RawProposal"
+        },
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/SourceVersionRef"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fragment_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "SpanCheckedProposals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "raw",
+        "checked",
+        "rejected_proposal_ids"
+      ],
+      "properties": {
+        "raw": {
+          "$ref": "#/$defs/RawProposals"
+        },
+        "checked": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpanCheckedProposal"
+          }
+        },
+        "rejected_proposal_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "ClassifiedClaim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "checked",
+        "kind",
+        "status",
+        "modality"
+      ],
+      "properties": {
+        "checked": {
+          "$ref": "#/$defs/SpanCheckedProposal"
+        },
+        "kind": {
+          "enum": [
+            "OBSERVATION",
+            "INTERPRETATION",
+            "UNKNOWN"
+          ]
+        },
+        "status": {
+          "enum": [
+            "CANDIDATE",
+            "REVIEW_REQUIRED"
+          ]
+        },
+        "modality": {
+          "enum": [
+            "AFFIRMED",
+            "NEGATED",
+            "CONDITIONAL",
+            "UNKNOWN"
+          ]
+        }
+      }
+    },
+    "ClassifiedClaims": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spans",
+        "claims"
+      ],
+      "properties": {
+        "spans": {
+          "$ref": "#/$defs/SpanCheckedProposals"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClassifiedClaim"
+          }
+        }
+      }
+    },
+    "UnverifiedEvidence": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/EvidenceLink"
+        },
+        {
+          "properties": {
+            "verification_status": {
+              "enum": [
+                "CANDIDATE",
+                "REVIEW_REQUIRED"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ScopedClaimCandidate": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ClaimCandidate"
+        },
+        {
+          "properties": {
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/UnverifiedEvidence"
+              }
+            },
+            "acl_scope": {
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
+    },
+    "ScopedClaims": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "classified",
+        "claims",
+        "request_key"
+      ],
+      "properties": {
+        "classified": {
+          "$ref": "#/$defs/ClassifiedClaims"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScopedClaimCandidate"
+          }
+        },
+        "request_key": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    }
+  }
+}
