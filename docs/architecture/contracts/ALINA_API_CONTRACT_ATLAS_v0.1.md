@@ -205,11 +205,11 @@ Path parameter: `version` — string; minLength=1; required=True
 
 ### POST /v1/agents/knowledge/query
 
-Компонент: CMP-08/09; operationId: `scopedAgentKnowledgeQuery`. Agent-scoped retrieval; never allow direct DB access
+Компонент: CMP-16/08/09; operationId: `scopedAgentKnowledgeQuery`. Agent-scoped retrieval; never allow direct DB access
 
 **Вход:**
 
-Ссылка: [ScopedRetrievalRequest](#scopedretrievalrequest)
+Ссылка: [AgentQueryCommand](#agentquerycommand)
 
 **Выходы:**
 
@@ -219,8 +219,10 @@ Path parameter: `version` — string; minLength=1; required=True
 | 403 | Тело не задано | Authenticated caller lacks permission; no sensitive details |
 | 409 | Тело не задано | Invalid version, lifecycle transition, or configuration fingerprint |
 | 503 | Тело не задано | Policy cannot be evaluated; never allow unrestricted fallback |
+| 400 | [DomainError](#domainerror) | Redacted domain error, no raw command or credential |
+| 401 | Тело не задано | Authentication required |
 
-**Открыто:** транспортный binding к внутреннему порту, валидация серверных полей и lifecycle требуют согласования; не использовать DTO как доверенный контекст.
+**Граница:** публичная команда отделена от внутреннего ctx.
 
 ### POST /v1/agents/designs
 
@@ -228,17 +230,20 @@ Path parameter: `version` — string; minLength=1; required=True
 
 **Вход:**
 
-Ссылка: [AgentDesignManifest](#agentdesignmanifest)
+Ссылка: [AgentDesignCommand](#agentdesigncommand)
 
 **Выходы:**
 
 | HTTP | Контракт | Описание |
 |---|---|---|
-| 202 | [AgentDesignManifest](#agentdesignmanifest) | Candidate design; not approved for agent runtime |
+| 202 | [AgentDesignCandidateReceipt](#agentdesigncandidatereceipt) | Candidate design; not approved for agent runtime |
 | 403 | Тело не задано | Authenticated caller lacks permission; no sensitive details |
 | 409 | Тело не задано | Invalid version, lifecycle transition, or configuration fingerprint |
+| 400 | [DomainError](#domainerror) | Redacted domain error, no raw command or credential |
+| 401 | Тело не задано | Authentication required |
+| 503 | Тело не задано | Policy cannot be evaluated; never allow unrestricted fallback |
 
-**Открыто:** транспортный binding к внутреннему порту, валидация серверных полей и lifecycle требуют согласования; не использовать DTO как доверенный контекст.
+**Граница:** публичная команда отделена от внутреннего ctx.
 
 ## 2.1. Матрица транспортных преобразований (проектная)
  
@@ -250,8 +255,8 @@ Path parameter: `version` — string; minLength=1; required=True
 | reviewKBVersion | CMP-14 lifecycle | path + KBReviewCommand → ReviewDecision | reviewer из IAM, independent mandate; binding DESIGN |
 | publishKBVersion | CMP-14 publish | path + KBPublishCommand → CMP14Request | CAS, review and audit; binding DESIGN |
 | revokeKBVersion | CMP-14 lifecycle | path + KBRevokeCommand → RevocationRecord → KBRevocationReceipt | actor/epoch/time server-owned; binding DESIGN |
-| scopedAgentKnowledgeQuery | CMP-08 plan / CMP-09 retrieve | query + exact KB → plan and evidence; ctx from IAM, budgets server config | scoped retrieval, recheck, no direct DB; binding OPEN |
-| proposeAgentDesign | CMP-11/12 + CMP-15 | requirement and exact KB → prompt/RAG candidates → reviewed binding | existing manifest DTO is not the internal request; binding OPEN |
+| scopedAgentKnowledgeQuery | CMP-16 query_agent → CMP-08/09 | AgentQueryCommand → trusted binding + ctx → plan/evidence | exact KB and scope, budget, current epoch, audit; binding DESIGN |
+| proposeAgentDesign | CMP-11/12 | AgentDesignCommand → prompt/RAG candidates | CMP-15 only after separate evaluation; binding DESIGN |
  
 Различия не маскируются: существующая HTTP схема сохраняется до согласования DTO, а перечисленные преобразования — требования к будущим адаптерам. 
  
@@ -321,6 +326,68 @@ flowchart TD
 Первичная публикация: зарезервированный expected_active_version=NONE, запрещённый как фактическая версия; CAS сравнивает с отсутствием активной версии. Повтор exact command разрешён только при действующем мандате, неизменном digest и подтверждённой квитанции. Смена тела при той же идентичности — CONFLICT. Создание версии использует уникальный серверный ID; повтор создания без delivery key не гарантирует идемпотентность, gateway transport binding требует отдельного решения. Review и revoke — операции lifecycle, а не несуществующие публичные внутренние порты. Только publish имеет CMP14Request/CMP14Result; остальные локальные операции CMP-14 требуют собственных внутренних интерфейсов при детализации блоков.
 
 Ошибки: 400 invalid DTO; 401 authentication; 403 denied; 409 stale version/digest or invalid lifecycle transition; 503 policy/audit unavailable. Не выдавать данные чужого tenant. Отзыв не означает удаление исторических данных: сначала атомарный запрет чтения, затем инвалидация кэша и индекса, повторная авторизация при выдаче. Контракты структурно проверяются, фактические транзакции и независимая экспертиза NOT_RUN. ADR-FTH-004/009; источники ABAC NIST SP 800-162 и PROV-DM W3C.
+
+## 2.4. CMP-16/08/09 — поиск агента
+
+```mermaid
+sequenceDiagram
+ participant U as Authenticated agent
+ participant G as Gateway
+ participant K as CMP-16
+ participant P as CMP-08
+ participant R as CMP-09
+ U->>G: AgentQueryCommand
+ G->>K: CMP16Request with trusted binding
+ K->>P: CMP08Request with exact KB and budget
+ P-->>K: RetrievalPlan
+ K->>R: CMP09Request with same context
+ R-->>K: EvidenceContext
+ K->>K: Recheck policy and durable audit
+ K-->>G: CMP16Result
+ G-->>U: ScopedRetrievalResponse
+```
+
+| Вход | Источник и преобразование |
+|---|---|
+| agent_id, kb_id, kb_version | Клиентские ссылки, разрешить ровно одну текущую запись AgentBinding по tenant, principal, purpose и точной версии |
+| query | Клиент, UTF-8 bounded, 1..16384 символов; не трактовать как полномочия |
+| ctx | IAM, policy snapshot и gateway trace |
+| binding | Доверенный реестр, проверка expiry, scope и policy; не принимать от клиента |
+| kb | CMP-14, точная PUBLISHED версия, не latest |
+| budget | CMP-15 pinned policy, не клиент; не выше RetrievalBudget и оценённого профиля |
+| plan | CMP-08 результат, текущий epoch, exact KB и scope |
+| evidence | CMP-09 результат, только разрешённые ссылки и версии |
+
+CMP16Result.value → ScopedRetrievalResponse: trace_id из ctx, status FOUND/NO_EVIDENCE/REVIEW_REQUIRED, evidence только после проверки каждой ссылки, policy_revision и kb_version из текущего snapshot. NO_EVIDENCE требует пустого массива; FOUND требует непустого. Не выдавать скрытые counts, пути или сырые векторы. При DENIED → 403, stale versions → 409, недоступном policy/audit → 503; не маскировать отказ пустым результатом. Реальные полномочия и транзакция остаются runtime NOT_RUN. ADR и условия портов CMP-08/09/16 сохраняются.
+
+## 2.5. CMP-11/12 — проектирование агента
+
+```mermaid
+flowchart TD
+ A["AgentDesignCommand"] --> B["Resolve trusted ctx and exact KB"]
+ B --> C["CMP-11 Prompt candidate"]
+ B --> D["CMP-12 RAG candidate"]
+ C --> E["Store candidate pair and audit"]
+ D --> E
+ E --> F["202 Candidate receipt"]
+ F --> G["Separate CMP-13 evaluation"]
+ G --> H["CMP-15 binding gate"]
+```
+
+| Поле | Источник и преобразование |
+|---|---|
+| requirement_id | Клиентская ссылка на точное утверждённое требование; сервер проверяет доступ |
+| kb_id, kb_version | Клиентские ссылки; сервер разрешает точную версию KBVersion |
+| ctx | IAM и актуальная policy |
+| dev_split_sha256 | Доверенный реестр экспериментальных выборок CMP-12; отдельная dev выборка, не sealed test |
+| prompt | CMP11Result.value, только CANDIDATE |
+| rag | CMP12Result.value, только CANDIDATE, KB и policy совпадают |
+| design_id | Сервер, уникальная идентичность кандидата |
+| status | Сервер, неизменяемое CANDIDATE в ответе 202 |
+
+Нельзя принимать готовый AgentDesignManifest или выдуманную evaluation receipt от клиента. Два кандидата фиксируются вместе с точными revision, digest, мандатом и обязательной квитанцией; при частичном отказе не выдавать 202. После независимой CMP-13 оценки отдельный внутренний CMP15Request получает ctx, exact KB, утверждённые prompt/RAG, model_revision и доверенный EvaluationReceipt. Публичный proposeAgentDesign не вызывает автоматическую активацию и не объявляет APPROVED. Повтор create без delivery key не гарантирует идемпотентность, требуется отдельный transport binding. 400 invalid, 401 unauthenticated, 403 denied, 409 conflict, 503 blocked. Источники ABAC, PROV-DM и NIST AI 600-1 из основного альбома; runtime NOT_RUN.
+
+**Итог транспортного проектирования:** 8/8 HTTP операций имеют выделенный входной контракт и проектное отображение полей. Статус DESIGN / REVIEW_REQUIRED, не утверждённая или работающая реализация. Открыты runtime binding, отдельные внутренние lifecycle операции, idempotency, точные лимиты, интеграция и независимая квалификация.
 
 ## 3. Реестр всех 22 внутренних API
 
@@ -1133,6 +1200,8 @@ string; pattern=^[a-f0-9]{64}$
 | `evidence` | array of [EvidenceLink](#evidencelink) | Да |
 | `policy_revision` | string | Нет |
 | `kb_version` | string | Нет |
+
+Условные ограничения: см. точную машинную схему.
 
 
 ### ReviewDecision
@@ -2371,4 +2440,33 @@ Minimal public projection of a current, audited policy decision. Not an authoriz
 | `version` | string; minLength=1 | Да |
 | `revocation_epoch` | integer; minimum=1 | Да |
 | `status` | any; const: REVOKED | Да |
+
+
+### AgentQueryCommand
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `agent_id` | string; minLength=1 | Да |
+| `kb_id` | string; minLength=1 | Да |
+| `kb_version` | string; minLength=1 | Да |
+| `query` | string; minLength=1; maxLength=16384 | Да |
+
+
+### AgentDesignCommand
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `requirement_id` | string; minLength=1 | Да |
+| `kb_id` | string; minLength=1 | Да |
+| `kb_version` | string; minLength=1 | Да |
+
+
+### AgentDesignCandidateReceipt
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `design_id` | string; minLength=1 | Да |
+| `prompt` | any | Да |
+| `rag` | any | Да |
+| `status` | any; const: CANDIDATE | Да |
 
