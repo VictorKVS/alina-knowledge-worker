@@ -1156,13 +1156,13 @@ sequenceDiagram
  alt denied or stale
   C-->>A: typed error, redacted trace
  else permitted
-  C->>X: verify source hash and media; bounded worker
-  X-->>C: PDF enumerate page, text/scan OCR; TXT/MD normalize UTF-8
+  C->>X: verify source hash and media, bounded worker
+  X-->>C: PDF enumerate page, text/scan OCR, TXT/MD normalize UTF-8
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
   else gate passes
-   C->>D: write blocks and coverage; report defects
+   C->>D: write blocks and coverage, report defects
    D-->>C: durable result or receipt
    C-->>A: ParseResult / TextParseResult
   end
@@ -1283,7 +1283,7 @@ sequenceDiagram
   C-->>A: typed error, redacted trace
  else permitted
   C->>X: check base revision and ground visibility
-  X-->>C: upsert stable claim keys and typed edges; retain contradiction
+  X-->>C: upsert stable claim keys and typed edges, retain contradiction
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
@@ -1472,7 +1472,7 @@ sequenceDiagram
   C-->>A: typed error, redacted trace
  else permitted
   C->>X: verify plan, prefilter permitted candidates
-  X-->>C: search only authorized subgraph; validate nodes/edges/grounds; stable ranking
+  X-->>C: search only authorized subgraph, validate nodes/edges/grounds, stable ranking
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
@@ -1535,12 +1535,12 @@ sequenceDiagram
   C-->>A: typed error, redacted trace
  else permitted
   C->>X: admit run and pin model/prompt/KB/policy
-  X-->>C: bounded local retrieval/inference with allowlist; checkpoint each side effect
+  X-->>C: bounded local retrieval/inference with allowlist, checkpoint each side effect
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
   else gate passes
-   C->>D: schema validate, record draft and receipt; no authoritative release
+   C->>D: schema validate, record draft and receipt, no authoritative release
    D-->>C: durable result or receipt
    C-->>A: DraftReport
   end
@@ -1603,7 +1603,7 @@ sequenceDiagram
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
   else gate passes
-   C->>D: digest immutable CANDIDATE; submit for independent evaluation
+   C->>D: digest immutable CANDIDATE, submit for independent evaluation
    D-->>C: durable result or receipt
    C-->>A: PromptTemplateVersion
   end
@@ -1661,12 +1661,12 @@ sequenceDiagram
   C-->>A: typed error, redacted trace
  else permitted
   C->>X: freeze DEV splits, criteria and candidate options
-  X-->>C: compare lexical/dense/hybrid/graph under same budgets; record all runs
+  X-->>C: compare lexical/dense/hybrid/graph under same budgets, record all runs
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
   else gate passes
-   C->>D: freeze candidate; hand off sealed TEST to CMP13
+   C->>D: freeze candidate, hand off sealed TEST to CMP13
    D-->>C: durable result or receipt
    C-->>A: RAGProfileVersion
   end
@@ -1792,7 +1792,7 @@ sequenceDiagram
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
   else gate passes
-   C->>D: expose only published version; revoke marks dependent reads denied
+   C->>D: expose only published version, revoke marks dependent reads denied
    D-->>C: durable result or receipt
    C-->>A: KBVersion
   end
@@ -1850,12 +1850,12 @@ sequenceDiagram
   C-->>A: typed error, redacted trace
  else permitted
   C->>X: validate tuple, immutable versions and matching eval digest
-  X-->>C: check compatibility; canonicalize and hash tuple
+  X-->>C: check compatibility, canonicalize and hash tuple
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
   else gate passes
-   C->>D: store approved binding only with approval; rollback rechecks current policy
+   C->>D: store approved binding only with approval, rollback rechecks current policy
    D-->>C: durable result or receipt
    C-->>A: AgentDesignManifest
   end
@@ -1912,7 +1912,7 @@ sequenceDiagram
  alt denied or stale
   C-->>A: typed error, redacted trace
  else permitted
-  C->>X: derive service identity from trusted context; check expiry/scope
+  C->>X: derive service identity from trusted context, check expiry/scope
   X-->>C: call CMP08/09 with bound KB and budgets
   C->>P: recheck dependencies and receipt
   alt gate fails
@@ -1976,7 +1976,7 @@ sequenceDiagram
   C-->>A: typed error, redacted trace
  else permitted
   C->>X: validate metadata allowlist and omit content/secrets
-  X-->>C: dedup event_id+digest; persist durable append
+  X-->>C: dedup event_id+digest, persist durable append
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
@@ -2039,12 +2039,12 @@ sequenceDiagram
   C-->>A: typed error, redacted trace
  else permitted
   C->>X: validate authorized builder and immutable artifact input
-  X-->>C: hash artifact and dependencies; bind SBOM/model/license metadata
+  X-->>C: hash artifact and dependencies, bind SBOM/model/license metadata
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
   else gate passes
-   C->>D: verify signature at release; record manifest and receipt
+   C->>D: verify signature at release, record manifest and receipt
    D-->>C: durable result or receipt
    C-->>A: ProvenanceManifest
   end
@@ -2107,7 +2107,7 @@ sequenceDiagram
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
   else gate passes
-   C->>D: issue CANDIDATE or REVIEW_REQUIRED; never claim competence from model text
+   C->>D: issue CANDIDATE or REVIEW_REQUIRED, never claim competence from model text
    D-->>C: durable result or receipt
    C-->>A: MethodPackage
   end
@@ -2164,8 +2164,8 @@ sequenceDiagram
  alt denied or stale
   C-->>A: typed error, redacted trace
  else permitted
-  C->>X: freeze hypotheses, context and authorized evidence; verify mandates
-  X-->>C: collect separate opinions before aggregation; preserve dissent
+  C->>X: freeze hypotheses, context and authorized evidence, verify mandates
+  X-->>C: collect separate opinions before aggregation, preserve dissent
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
@@ -2228,7 +2228,7 @@ sequenceDiagram
   C-->>A: typed error, redacted trace
  else permitted
   C->>X: freeze dataset, cutoff, horizon, algorithm and baseline
-  X-->>C: rolling-origin train only earlier known records; score later observed truth
+  X-->>C: rolling-origin train only earlier known records, score later observed truth
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
@@ -2291,12 +2291,12 @@ sequenceDiagram
   C-->>A: typed error, redacted trace
  else permitted
   C->>X: check separate export mandate and license for all dependencies
-  X-->>C: allowlist files; manifest digests; scope minimization; sign exact payload
+  X-->>C: allowlist files, manifest digests, scope minimization, sign exact payload
   C->>P: recheck dependencies and receipt
   alt gate fails
    C-->>A: BLOCKED or REVIEW_REQUIRED
   else gate passes
-   C->>D: recheck epoch; record delivery receipt, destination and expiry
+   C->>D: recheck epoch, record delivery receipt, destination and expiry
    D-->>C: durable result or receipt
    C-->>A: ExportResult
   end
