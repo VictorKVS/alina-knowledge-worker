@@ -1,0 +1,89 @@
+{
+  "component": "CMP-11",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp11-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "11.01",
+      "method": "authorizeRequirement",
+      "input": "CMP11Request",
+      "output": "AuthorizedRequirement",
+      "receiver": "11.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02, мандат проектирования, версию требования и KB; digest из авторитетного реестра, не из клиентского текста."
+    },
+    {
+      "id": "11.02",
+      "method": "composeTemplate",
+      "input": "AuthorizedRequirement",
+      "output": "TemplateCandidate",
+      "receiver": "11.03",
+      "error": "DomainError",
+      "invariants": "Версионированная библиотека, доверенные system rules отдельно от task/data; AST без исполняемого кода."
+    },
+    {
+      "id": "11.03",
+      "method": "typeSlots",
+      "input": "TemplateCandidate",
+      "output": "TypedTemplate",
+      "receiver": "11.04",
+      "error": "DomainError",
+      "invariants": "Ограниченная грамматика, уникальные имена, типы и длины; запрет eval, include, произвольных выражений и повторного разбора подставленных данных."
+    },
+    {
+      "id": "11.04",
+      "method": "bindContracts",
+      "input": "TypedTemplate",
+      "output": "ContractBoundTemplate",
+      "receiver": "11.05",
+      "error": "DomainError",
+      "invariants": "Закрепить schema и tool policy по digest, локальные refs; инструменты только пересечение мандата и allowlist, не из prompt."
+    },
+    {
+      "id": "11.05",
+      "method": "checkSecurity",
+      "input": "ContractBoundTemplate",
+      "output": "SecurityCheckedTemplate",
+      "receiver": "11.06",
+      "error": "DomainError",
+      "invariants": "Статические проверки и adversarial DEV fixtures; неизвестный результат не PASS; недоверенные данные не получают роль system/tool."
+    },
+    {
+      "id": "11.06",
+      "method": "checkBudget",
+      "input": "SecurityCheckedTemplate",
+      "output": "BudgetedTemplate",
+      "receiver": "11.07",
+      "error": "DomainError",
+      "invariants": "Pinned tokenizer/model; worst-case токены полного сериализованного сообщения с overhead и резервом вывода; не усекать silently."
+    },
+    {
+      "id": "11.07",
+      "method": "selectOnDev",
+      "input": "BudgetedTemplate",
+      "output": "SelectedCandidate",
+      "receiver": "11.08",
+      "error": "DomainError",
+      "invariants": "Сравнение альтернатив на изолированном DEV, заранее фиксированные критерии качества/ресурсов; независимый TEST не использовать."
+    },
+    {
+      "id": "11.08",
+      "method": "validateEditor",
+      "input": "SelectedCandidate",
+      "output": "EditorCheckedCandidate",
+      "receiver": "11.09",
+      "error": "DomainError",
+      "invariants": "Серверная проверка preview, CAS revision token; изменение template требует повторной проверки 11.03–07; пользовательский редактор не выдаёт APPROVED."
+    },
+    {
+      "id": "11.09",
+      "method": "commitCandidate",
+      "input": "EditorCheckedCandidate",
+      "output": "CandidatePromptResult",
+      "receiver": "CMP-13 / CMP-17",
+      "error": "DomainError",
+      "invariants": "Неизменяемая версия CANDIDATE, текущий epoch, durable receipt и аудит; независимая оценка CMP-13, не самоутверждение."
+    }
+  ]
+}
