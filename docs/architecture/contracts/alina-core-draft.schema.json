@@ -3875,6 +3875,32 @@
           }
         }
       ]
+    },
+    "JobAdmissionCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "resource_id",
+        "idempotency_key"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "INGEST",
+            "QUERY"
+          ]
+        },
+        "resource_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "Public command only. ServerContext and request_sha256 are derived by gateway. Runtime limits are pinned configuration."
     }
   }
 }
