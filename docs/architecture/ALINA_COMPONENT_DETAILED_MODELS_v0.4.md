@@ -1049,6 +1049,976 @@ sequenceDiagram
 - Отрицательный oracle: unknown or stale revision → DENIED; no data read.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `PolicyDecision`, привязанный к `policy_revision`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T01, TZ-T06, TZ-T12, TZ-T14; runtime NOT_RUN.
 
+### CMP-02 — внутреннее проектирование 02.01–02.08 (09.12.2026)
+
+Статус PROPOSED / REVIEW_REQUIRED. Трасса TZ-M01/M06/M12/M14 → TZ-T01/T06/T12/T14, ADR-FTH-004/009, [архитектурное решение CMP-02](FATHER_CMP02_IAM_POLICY_ARCHITECT_DECISION_v0.1.md). Нумерация и интерфейсы ниже — проектные, существующая схема CMP02Request/Result не изменяется. ГОСТ Р 59795-2021 §10.1.2 (пять подразделов), ГОСТ 19.701-90 §§3–4 (графические обозначения), ГОСТ 34.201-2020 (комплектность). Применимость и формальная графическая проверка OPEN. Никакого заявления о соответствии ГИС/КИИ.
+
+```mermaid
+flowchart TD
+ A[PEP CMP-01] --> B[02.01 Verify identity]
+ B --> C[02.02 Resolve roles]
+ C --> D[02.03 Resolve attributes]
+ D --> E[02.04 Evaluate policy]
+ E --> F[02.05 Scope and lineage]
+ F --> G[02.06 Freshness guard]
+ G --> H[02.07 Assemble decision]
+ H --> I[02.08 Audit and release]
+ I --> A
+ B & C & D & E & F & G -->|reject| H
+```
+
+Повторная аутентификация на каждом внутреннем вызове означает проверку доверенного service context, не повторный ввод пароля. 01.02 использует 02.01/02.02 и не дублирует IAM. Внутренний PEP передаёт verified ServerContext. Недоверенный prompt и JSON не являются источником полномочий. CMP-02 не читает содержимое документов для решения, только авторитетные метаданные.
+
+#### CMP-02.01 — Идентификация и аутентификация / ALINA-CMP02-ALG01
+
+**1. Назначение и характеристики.** Подтвердить субъект, не выдавая полномочия на ресурс. Владелец CMP-02. На каждую попытку проверки создаётся отдельный trace; при отказе не выполняются последующие разрешающие операции, допускается только формирование безопасного результата и аудит.
+
+**IDEF0/ICOM (табличная спецификация границы):**
+| Вход I | Управление C | Выход O | Механизм M |
+|---|---|---|---|
+| credential от доверенного адаптера CMP-01.02 | issuer/audience allowlist, keyset revision, session TTL, clock skew, timeout | VerifiedIdentity в 02.02, отказ в 02.08 | IdentityVerifier, IdentityProvider |
+
+**2. Используемая информация.** 
+| Переменная | Тип | Источник и жизненный цикл |
+|---|---|---|
+| credential | opaque secret | Вход либо результат текущей операции, не глобальная переменная |
+| issuer | string | Вход либо результат текущей операции, не глобальная переменная |
+| audience | string | Вход либо результат текущей операции, не глобальная переменная |
+| now | instant | Вход либо результат текущей операции, не глобальная переменная |
+| identity | verified subject | Вход либо результат текущей операции, не глобальная переменная |
+| session_id | opaque ID | Вход либо результат текущей операции, не глобальная переменная |
+Постоянные: enum ALLOW/DENY/INDETERMINATE; default deny; идентификатор ALG01. Условно-постоянные: issuer/audience allowlist, keyset revision, session TTL, clock skew, timeout. Численные лимиты/TTL/deadline не утверждены, конфигурация неизменяема на попытку; отсутствие параметра блокирует работу. Данные nullable только при явном типе; неизвестное не преобразуется в разрешение.
+
+**3. Результаты решения.** VerifiedIdentity в 02.02, отказ в 02.08. Ошибки — типизированные и без raw secrets.
+
+DFD:
+```mermaid
+flowchart TD
+ A["CredentialEnvelope"] --> B["IdentityVerifier"]
+ B -->|scoped lookup| C["IdentityProvider"]
+ C -->|typed result| B
+ B -->|VerifiedIdentity| D["Получатель"]
+ B -->|deny or indeterminate| E["02.08 Audit"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class IdentityVerifier {
+ +execute(CredentialEnvelope input) TypedResult
+ }
+ class IdentityProvider {
+ +resolve() TypedResult
+ }
+ IdentityVerifier --> IdentityProvider
+ IdentityVerifier ..> CredentialEnvelope
+ IdentityVerifier ..> VerifiedIdentity
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Caller
+ participant S as IdentityVerifier
+ participant D as IdentityProvider
+ participant N as Next gate
+ P->>S: CredentialEnvelope
+ S->>D: Проверить credential
+ D-->>S: typed scoped result
+ S->>S: Проверить срок и доверие
+ S->>S: Связать subject с каталогом
+ alt all gates satisfied
+ S-->>N: VerifiedIdentity
+ else rejected or unavailable
+ S-->>P: typed refusal, redacted trace
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: third gate valid
+ Received --> Rejected: invalid or unavailable
+ Checked --> Rejected: gate fails
+ Bound --> Rejected: gate fails
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: Principal и Session принадлежат IAM, tenant membership проверяется отдельно.
+
+**4. Математическое описание:** V=signature_or_session_valid ∧ issuer_valid ∧ audience_valid ∧ fresh ∧ active. JWT только если выбран ADR, opaque session альтернативна.
+
+**5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить credential"]
+ A --> Q{"Подпись или сессия достоверна?"}
+ Q -->|Да| B["Проверить срок и доверие"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Срок и issuer допустимы?"}
+ W -->|Да| C["Связать subject с каталогом"]
+ W -->|Нет| X
+ C --> E{"Subject существует и активен?"}
+ E -->|Да| O[/"VerifiedIdentity"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
+
+Выбор, альтернативы, сложность: Локальный IdP и библиотека проверки вместо собственной криптографии. Клиентские claims не авторитетны. O(s) разбор токена плюс проверка подписи и lookup.
+
+Источник: NIST SP 800-63B-4, Session Management https://pages.nist.gov/800-63-4/sp800-63b/session/. 
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| IAM-01-T1 | expired token → deny |
+| IAM-01-T2 | wrong audience → deny |
+| IAM-01-T3 | unknown issuer → deny |
+| IAM-01-T4 | IdP unavailable → indeterminate |
+| IAM-01-T5 | valid identity → bound subject |
+| IAM-01-T6 | revoked session → deny |
+
+#### CMP-02.02 — Пользователи, роли и членство / ALINA-CMP02-ALG02
+
+**1. Назначение и характеристики.** Вывести действующие роли из доверенного каталога, не из текста агента. Владелец CMP-02. На каждую попытку проверки создаётся отдельный trace; при отказе не выполняются последующие разрешающие операции, допускается только формирование безопасного результата и аудит.
+
+**IDEF0/ICOM (табличная спецификация границы):**
+| Вход I | Управление C | Выход O | Механизм M |
+|---|---|---|---|
+| VerifiedIdentity 02.01 и запрошенный tenant как подсказка | tenant membership, role assignment version, separation-of-duties, role hierarchy limits | SubjectScope в 02.03, отказ в 02.08 | RoleResolver, DirectoryRepository |
+
+**2. Используемая информация.** 
+| Переменная | Тип | Источник и жизненный цикл |
+|---|---|---|
+| principal_id | string | Вход либо результат текущей операции, не глобальная переменная |
+| tenant_id | string | Вход либо результат текущей операции, не глобальная переменная |
+| roles | set RoleID | Вход либо результат текущей операции, не глобальная переменная |
+| membership | record | Вход либо результат текущей операции, не глобальная переменная |
+| role_revision | string | Авторитетное версионированное хранилище, снимок на запрос |
+| active | bool | Вход либо результат текущей операции, не глобальная переменная |
+Постоянные: enum ALLOW/DENY/INDETERMINATE; default deny; идентификатор ALG02. Условно-постоянные: tenant membership, role assignment version, separation-of-duties, role hierarchy limits. Численные лимиты/TTL/deadline не утверждены, конфигурация неизменяема на попытку; отсутствие параметра блокирует работу. Данные nullable только при явном типе; неизвестное не преобразуется в разрешение.
+
+**3. Результаты решения.** SubjectScope в 02.03, отказ в 02.08. Ошибки — типизированные и без raw secrets.
+
+DFD:
+```mermaid
+flowchart TD
+ A["VerifiedIdentity"] --> B["RoleResolver"]
+ B -->|scoped lookup| C["DirectoryRepository"]
+ C -->|typed result| B
+ B -->|SubjectScope| D["Получатель"]
+ B -->|deny or indeterminate| E["02.08 Audit"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class RoleResolver {
+ +execute(VerifiedIdentity input) TypedResult
+ }
+ class DirectoryRepository {
+ +resolve() TypedResult
+ }
+ RoleResolver --> DirectoryRepository
+ RoleResolver ..> VerifiedIdentity
+ RoleResolver ..> SubjectScope
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Caller
+ participant S as RoleResolver
+ participant D as DirectoryRepository
+ participant N as Next gate
+ P->>S: VerifiedIdentity
+ S->>D: Найти членство
+ D-->>S: typed scoped result
+ S->>S: Получить назначенные роли
+ S->>S: Проверить ограничения ролей
+ alt all gates satisfied
+ S-->>N: SubjectScope
+ else rejected or unavailable
+ S-->>P: typed refusal, redacted trace
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: third gate valid
+ Received --> Rejected: invalid or unavailable
+ Checked --> Rejected: gate fails
+ Bound --> Rejected: gate fails
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: Membership PK(tenant,principal); RoleAssignment PK(tenant,principal,role); RoleHierarchy tenant-scoped.
+
+**4. Математическое описание:** R_eff=closure(R_assigned) ∩ R_tenant; deny если членство отсутствует или конфликт. Иерархия только утверждённая, циклы запрещены.
+
+**5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Найти членство"]
+ A --> Q{"Членство активно?"}
+ Q -->|Да| B["Получить назначенные роли"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Роли найдены и актуальны?"}
+ W -->|Да| C["Проверить ограничения ролей"]
+ W -->|Нет| X
+ C --> E{"Конфликт полномочий отсутствует?"}
+ E -->|Да| O[/"SubjectScope"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
+
+Выбор, альтернативы, сложность: RBAC для административной управляемости, не заменяет ABAC. Обход DAG O(V+E), кэш только с ревизией.
+
+Источник: Ravi S. Sandhu, Edward J. Coyne, Hal L. Feinstein, Charles E. Youman, Role-Based Access Control Models, IEEE Computer 29(2), 1996, pp.38–47 https://csrc.nist.rip/CSRC/media/Projects/Role-Based-Access-Control/documents/sandhu96.pdf. 
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| IAM-02-T1 | inactive membership → deny |
+| IAM-02-T2 | tenant mismatch → deny |
+| IAM-02-T3 | role spoof → deny |
+| IAM-02-T4 | cycle → indeterminate |
+| IAM-02-T5 | conflicting roles → deny |
+| IAM-02-T6 | valid roles → exact set |
+
+#### CMP-02.03 — Атрибуты субъекта и ресурса / ALINA-CMP02-ALG03
+
+**1. Назначение и характеристики.** Получить только необходимые атрибуты и provenance из авторитетных реестров. Владелец CMP-02. На каждую попытку проверки создаётся отдельный trace; при отказе не выполняются последующие разрешающие операции, допускается только формирование безопасного результата и аудит.
+
+**IDEF0/ICOM (табличная спецификация границы):**
+| Вход I | Управление C | Выход O | Механизм M |
+|---|---|---|---|
+| SubjectScope 02.02, resource_id/action от PEP, CMP-03/CMP-14 metadata | attribute schema, source authority, classification vocabulary, max lineage size, deadline | AttributeSnapshot в 02.04 и 02.05 | AttributeResolver, AttributeRepository |
+
+**2. Используемая информация.** 
+| Переменная | Тип | Источник и жизненный цикл |
+|---|---|---|
+| subject_attrs | typed map | Вход либо результат текущей операции, не глобальная переменная |
+| resource_attrs | typed map | Вход либо результат текущей операции, не глобальная переменная |
+| action | string | Вход либо результат текущей операции, не глобальная переменная |
+| purpose | string | Вход либо результат текущей операции, не глобальная переменная |
+| resource_id | string | Вход либо результат текущей операции, не глобальная переменная |
+| lineage_refs | list ID | Вход либо результат текущей операции, не глобальная переменная |
+| snapshot_revision | string | Авторитетное версионированное хранилище, снимок на запрос |
+Постоянные: enum ALLOW/DENY/INDETERMINATE; default deny; идентификатор ALG03. Условно-постоянные: attribute schema, source authority, classification vocabulary, max lineage size, deadline. Численные лимиты/TTL/deadline не утверждены, конфигурация неизменяема на попытку; отсутствие параметра блокирует работу. Данные nullable только при явном типе; неизвестное не преобразуется в разрешение.
+
+**3. Результаты решения.** AttributeSnapshot в 02.04 и 02.05. Ошибки — типизированные и без raw secrets.
+
+DFD:
+```mermaid
+flowchart TD
+ A["SubjectScopeAndResource"] --> B["AttributeResolver"]
+ B -->|scoped lookup| C["AttributeRepository"]
+ C -->|typed result| B
+ B -->|AttributeSnapshot| D["Получатель"]
+ B -->|deny or indeterminate| E["02.08 Audit"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class AttributeResolver {
+ +execute(SubjectScopeAndResource input) TypedResult
+ }
+ class AttributeRepository {
+ +resolve() TypedResult
+ }
+ AttributeResolver --> AttributeRepository
+ AttributeResolver ..> SubjectScopeAndResource
+ AttributeResolver ..> AttributeSnapshot
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Caller
+ participant S as AttributeResolver
+ participant D as AttributeRepository
+ participant N as Next gate
+ P->>S: SubjectScopeAndResource
+ S->>D: Получить атрибуты субъекта
+ D-->>S: typed scoped result
+ S->>S: Получить метаданные ресурса
+ S->>S: Проверить версию и полноту
+ alt all gates satisfied
+ S-->>N: AttributeSnapshot
+ else rejected or unavailable
+ S-->>P: typed refusal, redacted trace
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: third gate valid
+ Received --> Rejected: invalid or unavailable
+ Checked --> Rejected: gate fails
+ Bound --> Rejected: gate fails
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: ResourceLabel PK(tenant,resource,version), SourceACL и immutable lineage refs; атрибуты не копируются из prompt.
+
+**4. Математическое описание:** A=(S,O,a,e) из единого логического snapshot. unknown mandatory attribute ⇒ INDETERMINATE; tenant mismatch ⇒ DENY.
+
+**5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Получить атрибуты субъекта"]
+ A --> Q{"Источники доверены?"}
+ Q -->|Да| B["Получить метаданные ресурса"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Tenant и версия совпадают?"}
+ W -->|Да| C["Проверить версию и полноту"]
+ W -->|Нет| X
+ C --> E{"Обязательные атрибуты присутствуют?"}
+ E -->|Да| O[/"AttributeSnapshot"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
+
+Выбор, альтернативы, сложность: Typed schema и авторитетные источники вместо свободного текста. O(m) валидация m атрибутов плюс I/O.
+
+Источник: Vincent Hu, David Ferraiolo, Richard Kuhn, Adam Schnitzer, Kenneth Sandlin, Robert Miller, Karen Scarfone, NIST SP 800-162, Abstract https://csrc.nist.gov/pubs/sp/800/162/upd2/final. 
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| IAM-03-T1 | missing classification → indeterminate |
+| IAM-03-T2 | foreign tenant → deny |
+| IAM-03-T3 | stale metadata → indeterminate |
+| IAM-03-T4 | document claims admin → ignored |
+| IAM-03-T5 | unknown resource → deny |
+| IAM-03-T6 | complete snapshot → typed attributes |
+
+#### CMP-02.04 — Вычисление RBAC/ABAC / ALINA-CMP02-ALG04
+
+**1. Назначение и характеристики.** Вычислить детерминированное решение для действия, цели и окружения. Владелец CMP-02. На каждую попытку проверки создаётся отдельный trace; при отказе не выполняются последующие разрешающие операции, допускается только формирование безопасного результата и аудит.
+
+**IDEF0/ICOM (табличная спецификация границы):**
+| Вход I | Управление C | Выход O | Механизм M |
+|---|---|---|---|
+| AttributeSnapshot 02.03 и доверенная policy revision | immutable PolicySnapshot, deny-overrides candidate, default deny, bounded rule evaluation | RuleOutcome в 02.05 | PolicyEvaluator, PolicyRepository |
+
+**2. Используемая информация.** 
+| Переменная | Тип | Источник и жизненный цикл |
+|---|---|---|
+| rules | list Rule | Вход либо результат текущей операции, не глобальная переменная |
+| matched | set RuleID | Вход либо результат текущей операции, не глобальная переменная |
+| effect | enum | Вход либо результат текущей операции, не глобальная переменная |
+| scope | set ResourceID | Вход либо результат текущей операции, не глобальная переменная |
+| revision | string | Авторитетное версионированное хранилище, снимок на запрос |
+| deadline | instant | Вход либо результат текущей операции, не глобальная переменная |
+Постоянные: enum ALLOW/DENY/INDETERMINATE; default deny; идентификатор ALG04. Условно-постоянные: immutable PolicySnapshot, deny-overrides candidate, default deny, bounded rule evaluation. Численные лимиты/TTL/deadline не утверждены, конфигурация неизменяема на попытку; отсутствие параметра блокирует работу. Данные nullable только при явном типе; неизвестное не преобразуется в разрешение.
+
+**3. Результаты решения.** RuleOutcome в 02.05. Ошибки — типизированные и без raw secrets.
+
+DFD:
+```mermaid
+flowchart TD
+ A["AttributeSnapshot"] --> B["PolicyEvaluator"]
+ B -->|scoped lookup| C["PolicyRepository"]
+ C -->|typed result| B
+ B -->|RuleOutcome| D["Получатель"]
+ B -->|deny or indeterminate| E["02.08 Audit"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class PolicyEvaluator {
+ +execute(AttributeSnapshot input) TypedResult
+ }
+ class PolicyRepository {
+ +resolve() TypedResult
+ }
+ PolicyEvaluator --> PolicyRepository
+ PolicyEvaluator ..> AttributeSnapshot
+ PolicyEvaluator ..> RuleOutcome
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Caller
+ participant S as PolicyEvaluator
+ participant D as PolicyRepository
+ participant N as Next gate
+ P->>S: AttributeSnapshot
+ S->>D: Загрузить snapshot
+ D-->>S: typed scoped result
+ S->>S: Вычислить применимые правила
+ S->>S: Объединить эффекты
+ alt all gates satisfied
+ S-->>N: RuleOutcome
+ else rejected or unavailable
+ S-->>P: typed refusal, redacted trace
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: third gate valid
+ Received --> Rejected: invalid or unavailable
+ Checked --> Rejected: gate fails
+ Bound --> Rejected: gate fails
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: PolicySnapshot immutable revision; Rule FK tenant/revision; результаты вычисления не изменяют политику.
+
+**4. Математическое описание:** ALLOW iff explicit allow ∧ no applicable deny ∧ complete evaluation. Error/unknown ⇒ INDETERMINATE; PEP трактует его как запрет.
+
+**5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Загрузить snapshot"]
+ A --> Q{"Snapshot актуален?"}
+ Q -->|Да| B["Вычислить применимые правила"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Все обязательные проверки определены?"}
+ W -->|Да| C["Объединить эффекты"]
+ W -->|Нет| X
+ C --> E{"Есть явный allow без deny?"}
+ E -->|Да| O[/"RuleOutcome"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
+
+Выбор, альтернативы, сложность: Единый логический PDP вместо дублирования фильтров; deny-overrides кандидат ADR-009. O(R·p) для R правил и p ограниченных предикатов.
+
+Источник: NIST SP 800-162, Abstract https://csrc.nist.gov/pubs/sp/800/162/upd2/final. 
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| IAM-04-T1 | no matching rule → deny |
+| IAM-04-T2 | allow and deny → deny |
+| IAM-04-T3 | unknown predicate → indeterminate |
+| IAM-04-T4 | rule timeout → indeterminate |
+| IAM-04-T5 | purpose mismatch → deny |
+| IAM-04-T6 | explicit valid allow → scoped allow |
+
+#### CMP-02.05 — Доступ к документам, фрагментам и графам / ALINA-CMP02-ALG05
+
+**1. Назначение и характеристики.** Не допустить расширения прав производным текстом, узлом, ребром, индексом или summary. Владелец CMP-02. На каждую попытку проверки создаётся отдельный trace; при отказе не выполняются последующие разрешающие операции, допускается только формирование безопасного результата и аудит.
+
+**IDEF0/ICOM (табличная спецификация границы):**
+| Вход I | Управление C | Выход O | Механизм M |
+|---|---|---|---|
+| RuleOutcome 02.04, lineage CMP-03/05/06/07/14 | tenant isolation, all-source conjunction, max nodes/edges, complete lineage, deny by default | ScopedOutcome в 02.06; PEP до retrieval и до выдачи | LineageScopeGate, LineageRepository |
+
+**2. Используемая информация.** 
+| Переменная | Тип | Источник и жизненный цикл |
+|---|---|---|
+| sources | set VersionID | Вход либо результат текущей операции, не глобальная переменная |
+| visited | set VersionID | Вход либо результат текущей операции, не глобальная переменная |
+| stack | list VersionID | Вход либо результат текущей операции, не глобальная переменная |
+| effective_scope | set ID | Вход либо результат текущей операции, не глобальная переменная |
+| revoked | set ID | Вход либо результат текущей операции, не глобальная переменная |
+| complete | bool | Вход либо результат текущей операции, не глобальная переменная |
+Постоянные: enum ALLOW/DENY/INDETERMINATE; default deny; идентификатор ALG05. Условно-постоянные: tenant isolation, all-source conjunction, max nodes/edges, complete lineage, deny by default. Численные лимиты/TTL/deadline не утверждены, конфигурация неизменяема на попытку; отсутствие параметра блокирует работу. Данные nullable только при явном типе; неизвестное не преобразуется в разрешение.
+
+**3. Результаты решения.** ScopedOutcome в 02.06; PEP до retrieval и до выдачи. Ошибки — типизированные и без raw secrets.
+
+DFD:
+```mermaid
+flowchart TD
+ A["RuleOutcomeAndLineage"] --> B["LineageScopeGate"]
+ B -->|scoped lookup| C["LineageRepository"]
+ C -->|typed result| B
+ B -->|ScopedOutcome| D["Получатель"]
+ B -->|deny or indeterminate| E["02.08 Audit"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class LineageScopeGate {
+ +execute(RuleOutcomeAndLineage input) TypedResult
+ }
+ class LineageRepository {
+ +resolve() TypedResult
+ }
+ LineageScopeGate --> LineageRepository
+ LineageScopeGate ..> RuleOutcomeAndLineage
+ LineageScopeGate ..> ScopedOutcome
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Caller
+ participant S as LineageScopeGate
+ participant D as LineageRepository
+ participant N as Next gate
+ P->>S: RuleOutcomeAndLineage
+ S->>D: Обойти зависимости с visited
+ D-->>S: typed scoped result
+ S->>S: Проверить каждый первоисточник
+ S->>S: Пересечь допустимые области
+ alt all gates satisfied
+ S-->>N: ScopedOutcome
+ else rejected or unavailable
+ S-->>P: typed refusal, redacted trace
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: third gate valid
+ Received --> Rejected: invalid or unavailable
+ Checked --> Rejected: gate fails
+ Bound --> Rejected: gate fails
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: DerivedACL, LineageEdge PK tenant/derived/source/version; tenant-scoped FK; первоисточники immutable.
+
+**4. Математическое описание:** Allow(derived)=Allow(derived label) ∧ ∀s∈Ancestors Allow(s). S_eff=intersection of comparable scopes; точная алгебра остаётся ADR-009. Цикл/неполнота ⇒ reject.
+
+**5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Обойти зависимости с visited"]
+ A --> Q{"Lineage полный и ограниченный?"}
+ Q -->|Да| B["Проверить каждый первоисточник"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Все источники доступны?"}
+ W -->|Да| C["Пересечь допустимые области"]
+ W -->|Нет| X
+ C --> E{"Scope не пуст и соответствует действию?"}
+ E -->|Да| O[/"ScopedOutcome"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
+
+Выбор, альтернативы, сложность: Консервативное conjunction вместо union, которое расширяет полномочия. DFS/BFS O(V+E), ограничение traversal; никаких скрытых соседей/счётчиков.
+
+Источник: NIST SP 800-162, Abstract https://csrc.nist.gov/pubs/sp/800/162/upd2/final ; all-source rule — проект ALINA. 
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| IAM-05-T1 | one denied ancestor → deny |
+| IAM-05-T2 | revoked source in index → deny |
+| IAM-05-T3 | cross-tenant edge → deny |
+| IAM-05-T4 | missing lineage → indeterminate |
+| IAM-05-T5 | cycle → indeterminate |
+| IAM-05-T6 | all ancestors allowed → scoped allow |
+
+#### CMP-02.06 — Версии политик и отзыв полномочий / ALINA-CMP02-ALG06
+
+**1. Назначение и характеристики.** Исключить выдачу решения на устаревшей политике, включая кэш и индекс. Владелец CMP-02. На каждую попытку проверки создаётся отдельный trace; при отказе не выполняются последующие разрешающие операции, допускается только формирование безопасного результата и аудит.
+
+**IDEF0/ICOM (табличная спецификация границы):**
+| Вход I | Управление C | Выход O | Механизм M |
+|---|---|---|---|
+| ScopedOutcome 02.05 и актуальный revision store | monotonic epoch, immutable revisions, authoritative store, bounded recheck, no stale fallback | FreshOutcome в 02.07; revoke invalidation signal в PEP/CMP-07/09/14 | RevisionGuard, RevisionStore |
+
+**2. Используемая информация.** 
+| Переменная | Тип | Источник и жизненный цикл |
+|---|---|---|
+| expected_revision | string | Авторитетное версионированное хранилище, снимок на запрос |
+| current_revision | string | Авторитетное версионированное хранилище, снимок на запрос |
+| expected_epoch | uint | Авторитетное версионированное хранилище, снимок на запрос |
+| current_epoch | uint | Авторитетное версионированное хранилище, снимок на запрос |
+| cache_key | tuple | Вход либо результат текущей операции, не глобальная переменная |
+| revocation_id | string | Вход либо результат текущей операции, не глобальная переменная |
+Постоянные: enum ALLOW/DENY/INDETERMINATE; default deny; идентификатор ALG06. Условно-постоянные: monotonic epoch, immutable revisions, authoritative store, bounded recheck, no stale fallback. Численные лимиты/TTL/deadline не утверждены, конфигурация неизменяема на попытку; отсутствие параметра блокирует работу. Данные nullable только при явном типе; неизвестное не преобразуется в разрешение.
+
+**3. Результаты решения.** FreshOutcome в 02.07; revoke invalidation signal в PEP/CMP-07/09/14. Ошибки — типизированные и без raw secrets.
+
+DFD:
+```mermaid
+flowchart TD
+ A["ScopedOutcome"] --> B["RevisionGuard"]
+ B -->|scoped lookup| C["RevisionStore"]
+ C -->|typed result| B
+ B -->|FreshOutcome| D["Получатель"]
+ B -->|deny or indeterminate| E["02.08 Audit"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class RevisionGuard {
+ +execute(ScopedOutcome input) TypedResult
+ }
+ class RevisionStore {
+ +resolve() TypedResult
+ }
+ RevisionGuard --> RevisionStore
+ RevisionGuard ..> ScopedOutcome
+ RevisionGuard ..> FreshOutcome
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Caller
+ participant S as RevisionGuard
+ participant D as RevisionStore
+ participant N as Next gate
+ P->>S: ScopedOutcome
+ S->>D: Прочитать authoritative revision
+ D-->>S: typed scoped result
+ S->>S: Сверить epoch и scope
+ S->>S: Проверить отсутствие отзыва
+ alt all gates satisfied
+ S-->>N: FreshOutcome
+ else rejected or unavailable
+ S-->>P: typed refusal, redacted trace
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: third gate valid
+ Received --> Rejected: invalid or unavailable
+ Checked --> Rejected: gate fails
+ Bound --> Rejected: gate fails
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: PolicyEpoch PK tenant, Revision PK tenant/revision, RevocationRecord FK tenant/resource/version. Revocation control path — отдельная операция с проверкой полномочий.
+
+**4. Математическое описание:** Fresh=(rev_req=rev_current) ∧ (epoch_req=epoch_current) ∧ not_revoked. Revocation increments epoch transactionally; async index cleanup не является security gate.
+
+**5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Прочитать authoritative revision"]
+ A --> Q{"Хранилище доступно?"}
+ Q -->|Да| B["Сверить epoch и scope"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Версии равны?"}
+ W -->|Да| C["Проверить отсутствие отзыва"]
+ W -->|Нет| X
+ C --> E{"Все зависимости действуют?"}
+ E -->|Да| O[/"FreshOutcome"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
+
+Выбор, альтернативы, сложность: Версионная проверка вместо TTL-only кэша. O(1) сверка плюс O(d) dependency checks; линейная точка commit/release требует ADR.
+
+Источник: NIST SP 800-162 https://csrc.nist.gov/pubs/sp/800/162/upd2/final ; epoch — локальная проектная модель. 
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| IAM-06-T1 | stale epoch → indeterminate |
+| IAM-06-T2 | policy store down → indeterminate |
+| IAM-06-T3 | revoke before read → deny |
+| IAM-06-T4 | stale cache → deny |
+| IAM-06-T5 | epoch rollback → block |
+| IAM-06-T6 | current immutable revision → fresh |
+
+#### CMP-02.07 — Формирование решения о доступе / ALINA-CMP02-ALG07
+
+**1. Назначение и характеристики.** Сформировать типизированный результат, привязанный к субъекту и ресурсу; не выдавать ALLOW без подтверждённой квитанции 02.08. Владелец CMP-02. На каждую попытку проверки создаётся отдельный trace; при отказе не выполняются последующие разрешающие операции, допускается только формирование безопасного результата и аудит.
+
+**IDEF0/ICOM (табличная спецификация границы):**
+| Вход I | Управление C | Выход O | Механизм M |
+|---|---|---|---|
+| FreshOutcome 02.06 или отказ предшествующего блока | JSON Schema PolicyDecision, scope binding, no implicit allow, final guard, audit requirement | DecisionCandidate в 02.08, не непосредственно клиенту | DecisionAssembler, DecisionGuard |
+
+**2. Используемая информация.** 
+| Переменная | Тип | Источник и жизненный цикл |
+|---|---|---|
+| decision | ALLOW/DENY/INDETERMINATE | Вход либо результат текущей операции, не глобальная переменная |
+| principal_id | string | Вход либо результат текущей операции, не глобальная переменная |
+| resource_id | string | Вход либо результат текущей операции, не глобальная переменная |
+| effective_scope | list ID | Вход либо результат текущей операции, не глобальная переменная |
+| reason_code | string | Вход либо результат текущей операции, не глобальная переменная |
+| policy_revision | string | Авторитетное версионированное хранилище, снимок на запрос |
+| revocation_epoch | uint | Авторитетное версионированное хранилище, снимок на запрос |
+Постоянные: enum ALLOW/DENY/INDETERMINATE; default deny; идентификатор ALG07. Условно-постоянные: JSON Schema PolicyDecision, scope binding, no implicit allow, final guard, audit requirement. Численные лимиты/TTL/deadline не утверждены, конфигурация неизменяема на попытку; отсутствие параметра блокирует работу. Данные nullable только при явном типе; неизвестное не преобразуется в разрешение.
+
+**3. Результаты решения.** DecisionCandidate в 02.08, не непосредственно клиенту. Ошибки — типизированные и без raw secrets.
+
+DFD:
+```mermaid
+flowchart TD
+ A["FreshOutcome"] --> B["DecisionAssembler"]
+ B -->|scoped lookup| C["DecisionGuard"]
+ C -->|typed result| B
+ B -->|DecisionCandidate| D["Получатель"]
+ B -->|deny or indeterminate| E["02.08 Audit"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class DecisionAssembler {
+ +execute(FreshOutcome input) TypedResult
+ }
+ class DecisionGuard {
+ +resolve() TypedResult
+ }
+ DecisionAssembler --> DecisionGuard
+ DecisionAssembler ..> FreshOutcome
+ DecisionAssembler ..> DecisionCandidate
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Caller
+ participant S as DecisionAssembler
+ participant D as DecisionGuard
+ participant N as Next gate
+ P->>S: FreshOutcome
+ S->>D: Проверить привязку и scope
+ D-->>S: typed scoped result
+ S->>S: Выбрать typed decision
+ S->>S: Подготовить минимальный результат
+ alt all gates satisfied
+ S-->>N: DecisionCandidate
+ else rejected or unavailable
+ S-->>P: typed refusal, redacted trace
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: third gate valid
+ Received --> Rejected: invalid or unavailable
+ Checked --> Rejected: gate fails
+ Bound --> Rejected: gate fails
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: DecisionCandidate временный DTO; окончательный PolicyDecision содержит audit_id, principal_id, resource_id и policy_revision.
+
+**4. Математическое описание:** ALLOW_candidate ⇒ current ∧ explicit_allow ∧ scope_bound; ошибки преобразуются в DENY/INDETERMINATE. Audit_id заполняется только 02.08.
+
+**5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить привязку и scope"]
+ A --> Q{"Привязка корректна?"}
+ Q -->|Да| B["Выбрать typed decision"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Решение определено?"}
+ W -->|Да| C["Подготовить минимальный результат"]
+ W -->|Нет| X
+ C --> E{"Scope и версия допустимы?"}
+ E -->|Да| O[/"DecisionCandidate"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
+
+Выбор, альтернативы, сложность: Typed result вместо boolean исключает смешение deny и сбоя. O(k) для k scope entries; срок действия и обязательность epoch требуют contract review.
+
+Источник: NIST SP 800-162 https://csrc.nist.gov/pubs/sp/800/162/upd2/final ; contract alina-core-draft.schema.json. 
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| IAM-07-T1 | missing scope → indeterminate |
+| IAM-07-T2 | wrong principal → deny |
+| IAM-07-T3 | stale revision → indeterminate |
+| IAM-07-T4 | unknown effect → indeterminate |
+| IAM-07-T5 | no matching policy → deny |
+| IAM-07-T6 | valid candidate → no final ALLOW yet |
+
+#### CMP-02.08 — Аудит решений и выдача результата / ALINA-CMP02-ALG08
+
+**1. Назначение и характеристики.** Записать минимизированное решение и выдать результат только после durable receipt и финального guard. Владелец CMP-02. На каждую попытку проверки создаётся отдельный trace; при отказе не выполняются последующие разрешающие операции, допускается только формирование безопасного результата и аудит.
+
+**IDEF0/ICOM (табличная спецификация границы):**
+| Вход I | Управление C | Выход O | Механизм M |
+|---|---|---|---|
+| DecisionCandidate 02.07 или отказ 02.01–06 | CMP-17 record contract, bounded audit, no secrets, required receipt, current epoch | CMP02Result в PEP CMP-01/03/07/09/10/14/16/22; AuditEvent в CMP-17 | DecisionAuditGate, AuditPort |
+
+**2. Используемая информация.** 
+| Переменная | Тип | Источник и жизненный цикл |
+|---|---|---|
+| candidate | typed DTO | Вход либо результат текущей операции, не глобальная переменная |
+| trace_id | string | Вход либо результат текущей операции, не глобальная переменная |
+| audit_id | string | Вход либо результат текущей операции, не глобальная переменная |
+| event_id | string | Вход либо результат текущей операции, не глобальная переменная |
+| receipt | opaque proof | Вход либо результат текущей операции, не глобальная переменная |
+| outcome | enum | Вход либо результат текущей операции, не глобальная переменная |
+| elapsed | duration | Вход либо результат текущей операции, не глобальная переменная |
+Постоянные: enum ALLOW/DENY/INDETERMINATE; default deny; идентификатор ALG08. Условно-постоянные: CMP-17 record contract, bounded audit, no secrets, required receipt, current epoch. Численные лимиты/TTL/deadline не утверждены, конфигурация неизменяема на попытку; отсутствие параметра блокирует работу. Данные nullable только при явном типе; неизвестное не преобразуется в разрешение.
+
+**3. Результаты решения.** CMP02Result в PEP CMP-01/03/07/09/10/14/16/22; AuditEvent в CMP-17. Ошибки — типизированные и без raw secrets.
+
+DFD:
+```mermaid
+flowchart TD
+ A["DecisionCandidate"] --> B["DecisionAuditGate"]
+ B -->|scoped lookup| C["AuditPort"]
+ C -->|typed result| B
+ B -->|CMP02Result| D["Получатель"]
+ B -->|deny or indeterminate| E["02.08 Audit"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class DecisionAuditGate {
+ +execute(DecisionCandidate input) TypedResult
+ }
+ class AuditPort {
+ +resolve() TypedResult
+ }
+ DecisionAuditGate --> AuditPort
+ DecisionAuditGate ..> DecisionCandidate
+ DecisionAuditGate ..> CMP02Result
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant P as Caller
+ participant S as DecisionAuditGate
+ participant D as AuditPort
+ participant N as Next gate
+ P->>S: DecisionCandidate
+ S->>D: Сформировать redacted event
+ D-->>S: typed scoped result
+ S->>S: Записать и проверить receipt
+ S->>S: Проверить актуальность перед выдачей
+ alt all gates satisfied
+ S-->>N: CMP02Result
+ else rejected or unavailable
+ S-->>P: typed refusal, redacted trace
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: third gate valid
+ Received --> Rejected: invalid or unavailable
+ Checked --> Rejected: gate fails
+ Bound --> Rejected: gate fails
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: AuditEvent принадлежит CMP-17; tenant-scoped decision↔audit_id; никакого хранения raw credential/prompt.
+
+**4. Математическое описание:** Final ALLOW ⇒ candidate ALLOW ∧ durable bound receipt ∧ fresh at release guard. Audit failure ⇒ BLOCKED, no data access. Ошибка не становится allow.
+
+**5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сформировать redacted event"]
+ A --> Q{"Событие минимизировано?"}
+ Q -->|Да| B["Записать и проверить receipt"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Durable receipt подтверждена?"}
+ W -->|Да| C["Проверить актуальность перед выдачей"]
+ W -->|Нет| X
+ C --> E{"Revision и epoch всё ещё актуальны?"}
+ E -->|Да| O[/"CMP02Result"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. При отказе записи обязательной квитанции вернуть DomainError BLOCKED, а не фиктивный audit_id.
+
+Выбор, альтернативы, сложность: Обязательный audit_id вместо best-effort логов; не обещать атомарность внешнего журнала без ADR. O(k) сериализация scope плюс durable I/O.
+
+Источник: NIST SP 800-162 https://csrc.nist.gov/pubs/sp/800/162/upd2/final ; audit contract CMP-17. 
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| IAM-08-T1 | audit unavailable → BLOCKED |
+| IAM-08-T2 | receipt mismatched → BLOCKED |
+| IAM-08-T3 | token in input → absent in audit |
+| IAM-08-T4 | revoke before release → deny |
+| IAM-08-T5 | duplicate event → no duplicate durable effect per CMP-17 |
+| IAM-08-T6 | valid receipt and fresh scope → CMP02Result |
+
+### Сквозные модели CMP-02
+```mermaid
+erDiagram
+ TENANT ||--o{ MEMBERSHIP : contains
+ PRINCIPAL ||--o{ MEMBERSHIP : joins
+ MEMBERSHIP ||--o{ ROLE_ASSIGNMENT : has
+ TENANT ||--o{ ROLE : defines
+ ROLE ||--o{ ROLE_ASSIGNMENT : assigned
+ TENANT ||--o{ POLICY_SNAPSHOT : owns
+ POLICY_SNAPSHOT ||--o{ RULE : contains
+ TENANT ||--o{ RESOURCE_VERSION : owns
+ RESOURCE_VERSION ||--o{ LINEAGE_EDGE : derived
+ RESOURCE_VERSION ||--o{ LINEAGE_EDGE : source
+ RESOURCE_VERSION ||--o{ REVOCATION : revoked
+ TENANT ||--|| POLICY_EPOCH : tracks
+```
+Все связи tenant-scoped, FK включают tenant_id и version где требуется. Audit принадлежит CMP-17. Неперсистентные DTO не требуют физических таблиц. Не менять scope при кэшировании; key включает subject, tenant, resource version, action, purpose, policy revision, epoch и agent binding. TTL не заменяет recheck. При отзыве до выдачи PEP обязан блокировать результат; атомарность revoke/release требует ADR и race test.
+
+| Граница | Контракт | Правило |
+|---|---|---|
+| PEP → CMP-02 | CMP02Request(ctx,resource_id,action) | ctx только серверный |
+| 02.01 → 02.02 | VerifiedIdentity | без credentials |
+| 02.02 → 02.03 | SubjectScope | tenant и role revision |
+| 02.03 → 02.04 | AttributeSnapshot | авторитетные атрибуты |
+| 02.04 → 02.05 | RuleOutcome | явный effect |
+| 02.05 → 02.06 | ScopedOutcome | полный lineage |
+| 02.06 → 02.07 | FreshOutcome | revision/epoch |
+| 02.07 → 02.08 | DecisionCandidate | no final ALLOW |
+| 02.08 → PEP | CMP02Result | PolicyDecision или DomainError |
+| 02.08 → CMP-17 | AuditEvent | redacted, durable receipt |
+
+Существующий PolicyDecision schema: decision, policy_revision, audit_id, principal_id, resource_id обязательны; effective_scope/revocation_epoch пока optional. Для ALLOW проектный инвариант требует их наличия, вместе с binding action/purpose/tenant из request. Схема не изменена, усиление — отдельное согласование. Внешний /v1/policy/decisions не должен принимать caller-supplied principal как authority; существующий OpenAPI требует ревизии before production. UI отображает доступ/отказ без раскрытия чужих ресурсов, роль — только из IAM. Административный экран policy revisions и revoke требует отдельного мандата и maker-checker; preview не эквивалент publish.
+
+**Матрица:** восемь подблоков имеют проектные ICOM, DFD, Class/Sequence/State, алгоритм, данные, источники, варианты и по шесть оракулов. ERD общая; формальные IDEF0 листы и ГОСТ-геометрия, полностью специфицированные API и ADR, независимое ревью OPEN. 48 сценариев NOT_RUN, не квалификация. Нагрузочная модель из архитектурного решения CMP-02 остаётся параметрической, без измерений. Следующая стадия проектирования CMP-03; программирование не начато.
+
 ## CMP-03 — Source Registry (MVP)
 **Трасса:** TZ-M01 → TZ-T01; ADR-FTH-009; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [HTTP](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2). Контракт: `CMP03Request` / `CMP03Result`.
 
