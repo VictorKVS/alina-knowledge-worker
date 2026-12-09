@@ -21159,6 +21159,1137 @@ sequenceDiagram
 - Отрицательный oracle: cross-agent or expired binding → DENIED without metadata.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `ScopedRetrievalResponse`, привязанный к `agent_id + kb_id + kb_version`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T06, TZ-T12; runtime NOT_RUN.
 
+### CMP-16 — детализация 16.01–16.08 (09.12.2026)
+
+**DESIGN / REVIEW_REQUIRED.** TZ-M06/M12 → TZ-T06/T12, ADR-FTH-004/009. Public HTTP draft POST /v1/agents/knowledge/query принимает ScopedRetrievalRequest, внутренний CMP16Request содержит ctx,binding,query. OpenAPI сейчас маркирует CMP-08/09, требуется согласовать adapter trace CMP-16. Агент получает только разрешённые ссылки, не прямой доступ к СУБД. Сайт использует тот же серверный мандат, не создаёт права в браузере.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Agent / Web client"] --> B["16.01 Transport"]
+ B --> C["16.02 Binding"]
+ C --> D["16.03 Published KB"]
+ D --> E["16.04 Budget"]
+ E --> F["16.05 CMP-08 Plan"]
+ F --> G["16.06 CMP-09 Retrieval"]
+ G --> H["16.07 Response"]
+ H --> I["16.08 Audit and release"]
+ I --> J["ScopedRetrievalResponse"]
+ B & C & D & E & F & G & H & I --> X["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** tenant, principal, purpose, binding, policy revision, revocation epoch, deadline, trace_id закреплены во внутренних DTO. Отсутствие доступа не равно NO_EVIDENCE. Никаких внешних API, глобального fallback, прямых запросов к графовой или векторной СУБД. Пределы нагрузки OPEN.
+
+#### CMP-16.01 — Приём HTTP запроса и транспортный контракт / ALINA-CMP16-ALG01
+
+**1. Назначение:** Приём HTTP запроса и транспортный контракт. Трасса TZ-M06/M12, TZ-T06/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ScopedRetrievalRequest | Policy, binding, published KB, budget, deadline | AuthenticatedEnvelope → 16.02 | CMP-01 API Gateway |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| query | string | вопрос |
+| principal_id | string | заявленный субъект |
+| tenant_id | string | tenant |
+| trace_id | string | трасса |
+
+Источники: предыдущий подблок, CMP-01/02, BindingStore, CMP-14/15, CMP-08/09, CMP-17. Постоянные: ALG01, schema enum, RetrievalBudget bounds. Условно-постоянные: binding, policy, KB version, profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** AuthenticatedEnvelope → 16.02; нарушение → DomainError, без раскрытия защищённых данных.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ScopedRetrievalRequest"] --> B["KnowledgeIngress"]
+ B -->|"Проверка"| C["CMP-01 API Gateway"]
+ C -->|"Scoped result"| B
+ B -->|"AuthenticatedEnvelope"| D["16.02"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class KnowledgeIngress {
+  +execute(ScopedRetrievalRequest input) TypedResult
+ }
+ KnowledgeIngress ..> ScopedRetrievalRequest
+ KnowledgeIngress ..> AuthenticatedEnvelope
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as KnowledgeIngress
+ participant C as CMP-01 API Gateway
+ participant D as 16.02
+ A->>B: ScopedRetrievalRequest
+ B->>C: Проверить транспортную аутентификацию
+ C-->>B: scoped result
+ B->>B: Валидировать JSON и пределы
+ B->>B: Сопоставить заявленные поля с серверным ctx
+ alt checks pass
+  B-->>D: AuthenticatedEnvelope
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Credential действителен
+ Checked --> Processed: DTO допустим
+ Processed --> Ready: Идентичность совпадает
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow=authenticated∧schema_valid∧identity_match. O(B).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить транспортную аутентификацию"]
+ A --> Q{"Credential действителен?"}
+ Q -->|Да| B["Валидировать JSON и пределы"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"DTO допустим?"}
+ W -->|Да| C["Сопоставить заявленные поля с серверным ctx"]
+ W -->|Нет| X
+ C --> R{"Идентичность совпадает?"}
+ R -->|Да| O["AuthenticatedEnvelope"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить транспортную аутентификацию; require(Credential действителен); Валидировать JSON и пределы; require(DTO допустим); Сопоставить заявленные поля с серверным ctx; require(Идентичность совпадает); return validated output. При ошибке прекратить выдачу, записать безопасную диагностику.
+
+**6. Выбор и альтернативы:** HTTP body не создаёт ServerContext. OpenAPI пока x-father-cmp CMP-08/09, адаптер CMP-16 требует трассировки. query max 16384 задаётся внутренним контрактом.
+
+**7. Источники:** NIST SP 800-162 §2–3, Vincent Hu и соавторы; RFC 9110 §9.2.2, Roy Fielding, Mark Nottingham, Julian Reschke; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| API-01-T1 | невалидный credential → 401 | NOT_RUN |
+| API-01-T2 | чужой principal → 403 | NOT_RUN |
+| API-01-T3 | лишнее поле → INVALID | NOT_RUN |
+| API-01-T4 | query >16384 → INVALID | NOT_RUN |
+| API-01-T5 | валидный запрос → AuthenticatedEnvelope | NOT_RUN |
+
+#### CMP-16.02 — Разрешение и проверка мандата агента / ALINA-CMP16-ALG02
+
+**1. Назначение:** Разрешение и проверка мандата агента. Трасса TZ-M06/M12, TZ-T06/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthenticatedEnvelope | Policy, binding, published KB, budget, deadline | AuthorizedAgentQuery → 16.03 | CMP-02 Policy, BindingStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| agent_id | string | серверная привязка |
+| binding | AgentBinding | мандат |
+| expires_at | instant | TTL |
+| permitted_scope | string[] | допуск |
+
+Источники: предыдущий подблок, CMP-01/02, BindingStore, CMP-14/15, CMP-08/09, CMP-17. Постоянные: ALG02, schema enum, RetrievalBudget bounds. Условно-постоянные: binding, policy, KB version, profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** AuthorizedAgentQuery → 16.03; нарушение → DomainError, без раскрытия защищённых данных.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthenticatedEnvelope"] --> B["AgentBindingGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, BindingStore"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedAgentQuery"| D["16.03"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class AgentBindingGate {
+  +execute(AuthenticatedEnvelope input) TypedResult
+ }
+ AgentBindingGate ..> AuthenticatedEnvelope
+ AgentBindingGate ..> AuthorizedAgentQuery
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as AgentBindingGate
+ participant C as CMP-02 Policy, BindingStore
+ participant D as 16.03
+ A->>B: AuthenticatedEnvelope
+ B->>C: Разрешить agent identity из доверенного контекста
+ C-->>B: scoped result
+ B->>B: Сверить binding с principal tenant purpose
+ B->>B: Проверить TTL и текущую policy
+ alt checks pass
+  B-->>D: AuthorizedAgentQuery
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Цель однозначна
+ Checked --> Processed: Binding соответствует
+ Processed --> Ready: Мандат действителен
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow=bound∧identity_match∧now<expires_at∧current_policy∧scope_nonempty.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить agent identity из доверенного контекста"]
+ A --> Q{"Цель однозначна?"}
+ Q -->|Да| B["Сверить binding с principal tenant purpose"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Binding соответствует?"}
+ W -->|Да| C["Проверить TTL и текущую policy"]
+ W -->|Нет| X
+ C --> R{"Мандат действителен?"}
+ R -->|Да| O["AuthorizedAgentQuery"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Разрешить agent identity из доверенного контекста; require(Цель однозначна); Сверить binding с principal tenant purpose; require(Binding соответствует); Проверить TTL и текущую policy; require(Мандат действителен); return validated output. При ошибке прекратить выдачу, записать безопасную диагностику.
+
+**6. Выбор и альтернативы:** HTTP DTO не содержит agent_id или binding, нужен доверенный resolver, не угадывать по principal. При неоднозначности BLOCKED. CMP16Request содержит ctx,binding,query.
+
+**7. Источники:** NIST SP 800-162 §2–3, Vincent Hu и соавторы; RFC 9110 §9.2.2, Roy Fielding, Mark Nottingham, Julian Reschke; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| API-02-T1 | чужой agent → DENIED | NOT_RUN |
+| API-02-T2 | истёкший TTL → DENIED | NOT_RUN |
+| API-02-T3 | неоднозначный binding → BLOCKED | NOT_RUN |
+| API-02-T4 | подмена scope → DENIED | NOT_RUN |
+| API-02-T5 | валидный binding → AuthorizedAgentQuery | NOT_RUN |
+
+#### CMP-16.03 — Разрешение точной опубликованной KB / ALINA-CMP16-ALG03
+
+**1. Назначение:** Разрешение точной опубликованной KB. Трасса TZ-M06/M12, TZ-T06/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedAgentQuery | Policy, binding, published KB, budget, deadline | BoundKnowledgeQuery → 16.04 | CMP-14 KBStore, CMP-15 Config |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| kb_id | string | база |
+| kb_version | string | версия |
+| manifest_sha256 | hex64 | целостность |
+| policy_revision | string | версия |
+
+Источники: предыдущий подблок, CMP-01/02, BindingStore, CMP-14/15, CMP-08/09, CMP-17. Постоянные: ALG03, schema enum, RetrievalBudget bounds. Условно-постоянные: binding, policy, KB version, profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** BoundKnowledgeQuery → 16.04; нарушение → DomainError, без раскрытия защищённых данных.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedAgentQuery"] --> B["ScopedKBResolver"]
+ B -->|"Проверка"| C["CMP-14 KBStore, CMP-15 Config"]
+ C -->|"Scoped result"| B
+ B -->|"BoundKnowledgeQuery"| D["16.04"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ScopedKBResolver {
+  +execute(AuthorizedAgentQuery input) TypedResult
+ }
+ ScopedKBResolver ..> AuthorizedAgentQuery
+ ScopedKBResolver ..> BoundKnowledgeQuery
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ScopedKBResolver
+ participant C as CMP-14 KBStore, CMP-15 Config
+ participant D as 16.04
+ A->>B: AuthorizedAgentQuery
+ B->>C: Получить каноничную KB по binding
+ C-->>B: scoped result
+ B->>B: Сверить requested KB и версию
+ B->>B: Проверить зависимости и effective scope
+ alt checks pass
+  B-->>D: BoundKnowledgeQuery
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: PUBLISHED и receipt валидны
+ Checked --> Processed: Запрос не меняет binding
+ Processed --> Ready: Версия доступна
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** scope_eff⊆Auth(ctx,KB)∩Auth(binding)∩Auth(dependencies). O(S).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Получить каноничную KB по binding"]
+ A --> Q{"PUBLISHED и receipt валидны?"}
+ Q -->|Да| B["Сверить requested KB и версию"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Запрос не меняет binding?"}
+ W -->|Да| C["Проверить зависимости и effective scope"]
+ W -->|Нет| X
+ C --> R{"Версия доступна?"}
+ R -->|Да| O["BoundKnowledgeQuery"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Получить каноничную KB по binding; require(PUBLISHED и receipt валидны); Сверить requested KB и версию; require(Запрос не меняет binding); Проверить зависимости и effective scope; require(Версия доступна); return validated output. При ошибке прекратить выдачу, записать безопасную диагностику.
+
+**6. Выбор и альтернативы:** Не подставлять latest или альтернативную KB. APPROVED не PUBLISHED; статус и policy проверяются при каждом запросе.
+
+**7. Источники:** NIST SP 800-162 §2–3, Vincent Hu и соавторы; RFC 9110 §9.2.2, Roy Fielding, Mark Nottingham, Julian Reschke; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| API-03-T1 | requested KB mismatch → DENIED | NOT_RUN |
+| API-03-T2 | REVOKED → DENIED | NOT_RUN |
+| API-03-T3 | APPROVED → BLOCKED | NOT_RUN |
+| API-03-T4 | digest mismatch → CONFLICT | NOT_RUN |
+| API-03-T5 | валидная KB → BoundKnowledgeQuery | NOT_RUN |
+
+#### CMP-16.04 — Ограничение нагрузки и бюджета поиска / ALINA-CMP16-ALG04
+
+**1. Назначение:** Ограничение нагрузки и бюджета поиска. Трасса TZ-M06/M12, TZ-T06/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| BoundKnowledgeQuery | Policy, binding, published KB, budget, deadline | BoundedQuery → 16.05 | RateLimiter, CMP-15 approved profile |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| top_k | uint | 1..10 |
+| max_hops | uint | 0..2 |
+| max_context_tokens | uint | 1..2048 |
+| timeout_ms | uint | 1..180000 |
+| quota | uint | лимит |
+
+Источники: предыдущий подблок, CMP-01/02, BindingStore, CMP-14/15, CMP-08/09, CMP-17. Постоянные: ALG04, schema enum, RetrievalBudget bounds. Условно-постоянные: binding, policy, KB version, profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** BoundedQuery → 16.05; нарушение → DomainError, без раскрытия защищённых данных.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["BoundKnowledgeQuery"] --> B["QueryBudgetGate"]
+ B -->|"Проверка"| C["RateLimiter, CMP-15 approved profile"]
+ C -->|"Scoped result"| B
+ B -->|"BoundedQuery"| D["16.05"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class QueryBudgetGate {
+  +execute(BoundKnowledgeQuery input) TypedResult
+ }
+ QueryBudgetGate ..> BoundKnowledgeQuery
+ QueryBudgetGate ..> BoundedQuery
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as QueryBudgetGate
+ participant C as RateLimiter, CMP-15 approved profile
+ participant D as 16.05
+ A->>B: BoundKnowledgeQuery
+ B->>C: Разрешить approved профиль и квоту
+ C-->>B: scoped result
+ B->>B: Зарезервировать ресурс на principal и tenant
+ B->>B: Сформировать effective RetrievalBudget
+ alt checks pass
+  B-->>D: BoundedQuery
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Профиль доступен
+ Checked --> Processed: Квота позволяет
+ Processed --> Ready: Лимиты соблюдены
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** b_eff=min(profile,policy,MVP bounds), deadline=start+timeout. Token bucket proposed: tokens=min(C,tokens+rΔt), admit if tokens≥cost.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить approved профиль и квоту"]
+ A --> Q{"Профиль доступен?"}
+ Q -->|Да| B["Зарезервировать ресурс на principal и tenant"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Квота позволяет?"}
+ W -->|Да| C["Сформировать effective RetrievalBudget"]
+ W -->|Нет| X
+ C --> R{"Лимиты соблюдены?"}
+ R -->|Да| O["BoundedQuery"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Разрешить approved профиль и квоту; require(Профиль доступен); Зарезервировать ресурс на principal и tenant; require(Квота позволяет); Сформировать effective RetrievalBudget; require(Лимиты соблюдены); return validated output. При ошибке прекратить выдачу, записать безопасную диагностику.
+
+**6. Выбор и альтернативы:** Клиент не передаёт budget в CMP16Request, сервер разрешает профиль. Rate limits OPEN; не заявлять 429 как действующий контракт.
+
+**7. Источники:** NIST SP 800-162 §2–3, Vincent Hu и соавторы; RFC 9110 §9.2.2, Roy Fielding, Mark Nottingham, Julian Reschke; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| API-04-T1 | нет profile → BLOCKED | NOT_RUN |
+| API-04-T2 | квота исчерпана → отказ | NOT_RUN |
+| API-04-T3 | hops>2 без narrowing → BLOCKED | NOT_RUN |
+| API-04-T4 | deadline expired → TIMEOUT | NOT_RUN |
+| API-04-T5 | валидный бюджет → BoundedQuery | NOT_RUN |
+
+#### CMP-16.05 — Планирование поиска CMP-08 / ALINA-CMP16-ALG05
+
+**1. Назначение:** Планирование поиска CMP-08. Трасса TZ-M06/M12, TZ-T06/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| BoundedQuery | Policy, binding, published KB, budget, deadline | BoundPlan → 16.06 | CMP-08 Retrieval Planner |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| query_sha256 | hex64 | хеш |
+| plan | RetrievalPlan | план |
+| scope | string[] | допуск |
+| mode | enum | режим |
+
+Источники: предыдущий подблок, CMP-01/02, BindingStore, CMP-14/15, CMP-08/09, CMP-17. Постоянные: ALG05, schema enum, RetrievalBudget bounds. Условно-постоянные: binding, policy, KB version, profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** BoundPlan → 16.06; нарушение → DomainError, без раскрытия защищённых данных.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["BoundedQuery"] --> B["KnowledgePlanAdapter"]
+ B -->|"Проверка"| C["CMP-08 Retrieval Planner"]
+ C -->|"Scoped result"| B
+ B -->|"BoundPlan"| D["16.06"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class KnowledgePlanAdapter {
+  +execute(BoundedQuery input) TypedResult
+ }
+ KnowledgePlanAdapter ..> BoundedQuery
+ KnowledgePlanAdapter ..> BoundPlan
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as KnowledgePlanAdapter
+ participant C as CMP-08 Retrieval Planner
+ participant D as 16.06
+ A->>B: BoundedQuery
+ B->>C: Сформировать CMP08Request из server ctx
+ C-->>B: scoped result
+ B->>B: Вызвать planner в общем deadline
+ B->>B: Проверить, что scope и mode не расширены
+ alt checks pass
+  B-->>D: BoundPlan
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Поля и binding согласованы
+ Checked --> Processed: План получен
+ Processed --> Ready: План допустим
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** scope_plan⊆scope_binding∩scope_policy; O(Q+S) precheck, T_plan measured.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сформировать CMP08Request из server ctx"]
+ A --> Q{"Поля и binding согласованы?"}
+ Q -->|Да| B["Вызвать planner в общем deadline"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"План получен?"}
+ W -->|Да| C["Проверить, что scope и mode не расширены"]
+ W -->|Нет| X
+ C --> R{"План допустим?"}
+ R -->|Да| O["BoundPlan"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Сформировать CMP08Request из server ctx; require(Поля и binding согласованы); Вызвать planner в общем deadline; require(План получен); Проверить, что scope и mode не расширены; require(План допустим); return validated output. При ошибке прекратить выдачу, записать безопасную диагностику.
+
+**6. Выбор и альтернативы:** Не передавать публичный ctx вслепую. Planner должен получать binding-derived ограничения через trusted context/registry, требуется ADR по связи scope.
+
+**7. Источники:** NIST SP 800-162 §2–3, Vincent Hu и соавторы; RFC 9110 §9.2.2, Roy Fielding, Mark Nottingham, Julian Reschke; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| API-05-T1 | план расширяет scope → DENIED | NOT_RUN |
+| API-05-T2 | несовместимый mode → BLOCKED | NOT_RUN |
+| API-05-T3 | timeout → TIMEOUT | NOT_RUN |
+| API-05-T4 | query digest mismatch → CONFLICT | NOT_RUN |
+| API-05-T5 | валидный plan → BoundPlan | NOT_RUN |
+
+#### CMP-16.06 — Исполнение поиска CMP-09 / ALINA-CMP16-ALG06
+
+**1. Назначение:** Исполнение поиска CMP-09. Трасса TZ-M06/M12, TZ-T06/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| BoundPlan | Policy, binding, published KB, budget, deadline | RetrievedEvidence → 16.07 | CMP-09 Retriever |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| plan_id | string | ключ |
+| evidence | EvidenceLink[] | ссылки |
+| paths | GraphPathProof[] | пути |
+| context_tokens | uint | токены |
+| status | enum | результат |
+
+Источники: предыдущий подблок, CMP-01/02, BindingStore, CMP-14/15, CMP-08/09, CMP-17. Постоянные: ALG06, schema enum, RetrievalBudget bounds. Условно-постоянные: binding, policy, KB version, profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** RetrievedEvidence → 16.07; нарушение → DomainError, без раскрытия защищённых данных.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["BoundPlan"] --> B["KnowledgeRetrieveAdapter"]
+ B -->|"Проверка"| C["CMP-09 Retriever"]
+ C -->|"Scoped result"| B
+ B -->|"RetrievedEvidence"| D["16.07"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class KnowledgeRetrieveAdapter {
+  +execute(BoundPlan input) TypedResult
+ }
+ KnowledgeRetrieveAdapter ..> BoundPlan
+ KnowledgeRetrieveAdapter ..> RetrievedEvidence
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as KnowledgeRetrieveAdapter
+ participant C as CMP-09 Retriever
+ participant D as 16.07
+ A->>B: BoundPlan
+ B->>C: Вызвать CMP-09 с точным plan
+ C-->>B: scoped result
+ B->>B: Проверить результат и policy epoch
+ B->>B: Проверить каждый источник в effective scope
+ alt checks pass
+  B-->>D: RetrievedEvidence
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Binding совпадает
+ Checked --> Processed: EvidenceContext валиден
+ Processed --> Ready: Нет запрещённых ссылок
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** ∀e∈output: authorized(e,ctx,binding). O(G+B).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Вызвать CMP-09 с точным plan"]
+ A --> Q{"Binding совпадает?"}
+ Q -->|Да| B["Проверить результат и policy epoch"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"EvidenceContext валиден?"}
+ W -->|Да| C["Проверить каждый источник в effective scope"]
+ W -->|Нет| X
+ C --> R{"Нет запрещённых ссылок?"}
+ R -->|Да| O["RetrievedEvidence"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Вызвать CMP-09 с точным plan; require(Binding совпадает); Проверить результат и policy epoch; require(EvidenceContext валиден); Проверить каждый источник в effective scope; require(Нет запрещённых ссылок); return validated output. При ошибке прекратить выдачу, записать безопасную диагностику.
+
+**6. Выбор и альтернативы:** Не возвращать необработанный graph path или внутренние scores: ScopedRetrievalResponse не содержит этих полей. Timeout не NO_EVIDENCE.
+
+**7. Источники:** NIST SP 800-162 §2–3, Vincent Hu и соавторы; RFC 9110 §9.2.2, Roy Fielding, Mark Nottingham, Julian Reschke; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| API-06-T1 | скрытая ссылка → DENIED | NOT_RUN |
+| API-06-T2 | stale epoch → DENIED | NOT_RUN |
+| API-06-T3 | FOUND без evidence → INVALID | NOT_RUN |
+| API-06-T4 | timeout → TIMEOUT | NOT_RUN |
+| API-06-T5 | валидный context → RetrievedEvidence | NOT_RUN |
+
+#### CMP-16.07 — Формирование ответа и контракт сайта / ALINA-CMP16-ALG07
+
+**1. Назначение:** Формирование ответа и контракт сайта. Трасса TZ-M06/M12, TZ-T06/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| RetrievedEvidence | Policy, binding, published KB, budget, deadline | ScopedResponse → 16.08 | Response serializer, CMP-01 HTTP adapter |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| trace_id | string | трасса |
+| status | enum | FOUND NO_EVIDENCE REVIEW_REQUIRED |
+| evidence | EvidenceLink[] | ссылки |
+| kb_version | string | версия |
+| policy_revision | string | политика |
+
+Источники: предыдущий подблок, CMP-01/02, BindingStore, CMP-14/15, CMP-08/09, CMP-17. Постоянные: ALG07, schema enum, RetrievalBudget bounds. Условно-постоянные: binding, policy, KB version, profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** ScopedResponse → 16.08; нарушение → DomainError, без раскрытия защищённых данных.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["RetrievedEvidence"] --> B["ResponseProjection"]
+ B -->|"Проверка"| C["Response serializer, CMP-01 HTTP adapter"]
+ C -->|"Scoped result"| B
+ B -->|"ScopedResponse"| D["16.08"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ResponseProjection {
+  +execute(RetrievedEvidence input) TypedResult
+ }
+ ResponseProjection ..> RetrievedEvidence
+ ResponseProjection ..> ScopedResponse
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ResponseProjection
+ participant C as Response serializer, CMP-01 HTTP adapter
+ participant D as 16.08
+ A->>B: RetrievedEvidence
+ B->>C: Сформировать DTO строго по schema
+ C-->>B: scoped result
+ B->>B: Проверить статус и допустимость ссылок
+ B->>B: Сопоставить typed error с HTTP
+ alt checks pass
+  B-->>D: ScopedResponse
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Нет лишних полей
+ Checked --> Processed: FOUND имеет evidence
+ Processed --> Ready: Нет утечки в диагностике
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** FOUND⇒|E|≥1, NO_EVIDENCE⇒E=[]; |E|≤effective top_k≤10. O(G).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сформировать DTO строго по schema"]
+ A --> Q{"Нет лишних полей?"}
+ Q -->|Да| B["Проверить статус и допустимость ссылок"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"FOUND имеет evidence?"}
+ W -->|Да| C["Сопоставить typed error с HTTP"]
+ W -->|Нет| X
+ C --> R{"Нет утечки в диагностике?"}
+ R -->|Да| O["ScopedResponse"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Сформировать DTO строго по schema; require(Нет лишних полей); Проверить статус и допустимость ссылок; require(FOUND имеет evidence); Сопоставить typed error с HTTP; require(Нет утечки в диагностике); return validated output. При ошибке прекратить выдачу, записать безопасную диагностику.
+
+**6. Выбор и альтернативы:** HTTP 200 для допустимых результатов; 403 DENIED, 409 CONFLICT, 503 fail closed согласно draft. 401/400/429/504 и error body требуют согласованного расширения OpenAPI. UI показывает ссылки и статус, не выдумывает текст.
+
+**7. Источники:** NIST SP 800-162 §2–3, Vincent Hu и соавторы; RFC 9110 §9.2.2, Roy Fielding, Mark Nottingham, Julian Reschke; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| API-07-T1 | NO_EVIDENCE с evidence → INVALID | NOT_RUN |
+| API-07-T2 | FOUND пуст → INVALID | NOT_RUN |
+| API-07-T3 | лишний path → исключить | NOT_RUN |
+| API-07-T4 | DENIED не раскрывает IDs | NOT_RUN |
+| API-07-T5 | валидный DTO → ScopedResponse | NOT_RUN |
+
+#### CMP-16.08 — Финальная авторизация, аудит и выдача / ALINA-CMP16-ALG08
+
+**1. Назначение:** Финальная авторизация, аудит и выдача. Трасса TZ-M06/M12, TZ-T06/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ScopedResponse | Policy, binding, published KB, budget, deadline | CMP16Result → Authorized caller | CMP-02, CMP-17 Audit, BindingStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| epoch | uint | отзыв |
+| receipt | record | квитанция |
+| binding_key | string | привязка |
+| trace_id | string | аудит |
+
+Источники: предыдущий подблок, CMP-01/02, BindingStore, CMP-14/15, CMP-08/09, CMP-17. Постоянные: ALG08, schema enum, RetrievalBudget bounds. Условно-постоянные: binding, policy, KB version, profile. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** CMP16Result → Authorized caller; нарушение → DomainError, без раскрытия защищённых данных.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ScopedResponse"] --> B["KnowledgeReleaseGate"]
+ B -->|"Проверка"| C["CMP-02, CMP-17 Audit, BindingStore"]
+ C -->|"Scoped result"| B
+ B -->|"CMP16Result"| D["Authorized caller"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class KnowledgeReleaseGate {
+  +execute(ScopedResponse input) TypedResult
+ }
+ KnowledgeReleaseGate ..> ScopedResponse
+ KnowledgeReleaseGate ..> CMP16Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as KnowledgeReleaseGate
+ participant C as CMP-02, CMP-17 Audit, BindingStore
+ participant D as Authorized caller
+ A->>B: ScopedResponse
+ B->>C: Повторно проверить binding, TTL и epoch
+ C-->>B: scoped result
+ B->>B: Записать durable access receipt
+ B->>B: Выдать результат через транспортный адаптер
+ alt checks pass
+  B-->>D: CMP16Result
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Доступ всё ещё актуален
+ Checked --> Processed: Аудит подтверждён
+ Processed --> Ready: Release fence действует
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** release=valid_response∧current_policy∧binding_valid∧receipt. O(G+S).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Повторно проверить binding, TTL и epoch"]
+ A --> Q{"Доступ всё ещё актуален?"}
+ Q -->|Да| B["Записать durable access receipt"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Аудит подтверждён?"}
+ W -->|Да| C["Выдать результат через транспортный адаптер"]
+ W -->|Нет| X
+ C --> R{"Release fence действует?"}
+ R -->|Да| O["CMP16Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Повторно проверить binding, TTL и epoch; require(Доступ всё ещё актуален); Записать durable access receipt; require(Аудит подтверждён); Выдать результат через транспортный адаптер; require(Release fence действует); return validated output. При ошибке прекратить выдачу, записать безопасную диагностику.
+
+**6. Выбор и альтернативы:** Cache-Control no-store для чувствительного ответа как проектное требование. Не кэшировать глобально; повтор POST не считается автоматически идемпотентным. При revoke прекращать выдачу.
+
+**7. Источники:** NIST SP 800-162 §2–3, Vincent Hu и соавторы; RFC 9110 §9.2.2, Roy Fielding, Mark Nottingham, Julian Reschke; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier.
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| API-08-T1 | отзыв перед release → DENIED | NOT_RUN |
+| API-08-T2 | сбой audit → BLOCKED | NOT_RUN |
+| API-08-T3 | TTL истёк → DENIED | NOT_RUN |
+| API-08-T4 | повтор не обходит policy | NOT_RUN |
+| API-08-T5 | валидная выдача → CMP16Result | NOT_RUN |
+
+### CMP-16 — информационная модель и HTTP-контракт
+
+<details>
+<summary><strong>ERD</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ PRINCIPAL ||--o{ AGENT_BINDING : holds
+ AGENT ||--o{ AGENT_BINDING : binds
+ KB_VERSION ||--o{ AGENT_BINDING : scopes
+ AGENT_BINDING ||--o{ ACCESS_RECEIPT : records
+ AGENT_BINDING {
+ string tenant_id PK
+ string agent_id PK
+ string principal_id PK
+ string kb_id PK
+ string kb_version PK
+ string expires_at
+ }
+ ACCESS_RECEIPT {
+ string tenant_id PK
+ string receipt_id PK
+ string trace_id
+ string binding_digest
+ int epoch
+ }
+ KB_VERSION {
+ string tenant_id PK
+ string kb_id PK
+ string version PK
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход |
+|---|---|---|
+| POST /v1/agents/knowledge/query | ScopedRetrievalRequest | ScopedRetrievalResponse |
+| query_agent | CMP16Request | CMP16Result |
+| plan | CMP08Request | RetrievalPlan |
+| retrieve | CMP09Request | EvidenceContext |
+| failure | rejected gate | DomainError + transport mapping |
+
+**HTTP mapping:** 200 для FOUND/NO_EVIDENCE/REVIEW_REQUIRED; 403 DENIED, 409 CONFLICT, 503 fail closed предусмотрены draft. Предлагаемые 401/400/429/504, error body и обязательная schema validation требуют согласования OpenAPI, не считаются реализованными. POST не гарантирует идемпотентность, retry только с установленным контрактом. No-store, redacted tracing, TLS и server-side authorization — проектные требования.
+
+**Будущий сайт ALINA:** экран поиска с полями вопроса, разрешённой KB и версии, результат evidence cards с source/edition/locator, статус и trace_id. Не показывать глобальный каталог скрытых KB. При DENIED нейтральное сообщение без идентификаторов, при REVIEW_REQUIRED явное ограничение, при NO_EVIDENCE только результат завершённого поиска. Графовые пути не входят в ScopedRetrievalResponse, отдельный UI/API контракт необходим. Действующий сайт не реализован.
+
+**ПМИ:** проверять identity spoofing, binding expiry, scope escalation, revocation race, no-store, malformed JSON, rate-limit, timeout mapping, absence of hidden metadata. Метрики latency p95, throughput, rate-limit count, error rate, unauthorized disclosures=0 в обязательном наборе. Пороги OPEN. 40 оракулов NOT_RUN.
+
+**Источники:** [NIST ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final) — Vincent Hu и соавторы; [RFC 9110 §9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) — Roy Fielding, Mark Nottingham, Julian Reschke; [W3C PROV-DM](https://www.w3.org/TR/prov-dm/) — Luc Moreau, Paolo Missier. Проектные решения не являются утверждениями авторов.
+
+**Открытые ADR:** transport binding resolver, x-father-cmp trace, HTTP error mapping, trusted scope propagation to CMP-08, rate limits, policy fence, UI detail endpoints. Формальная экспертиза ГОСТ Р 59795-2021 и ГОСТ 19.701-90 не завершена. Реализация и квалификация NOT_QUALIFIED.
+
 ## CMP-17 — Audit Telemetry (MVP)
 **Трасса:** TZ-M13 → TZ-T13; ADR-FTH-004, ADR-FTH-009; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP17Request` / `CMP17Result`.
 
