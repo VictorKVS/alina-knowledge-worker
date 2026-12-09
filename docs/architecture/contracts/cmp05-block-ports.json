@@ -1,0 +1,80 @@
+{
+  "component": "CMP-05",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp05-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "05.01",
+      "method": "authorizeBatch",
+      "input": "CMP05Request",
+      "output": "AuthorizedBatch",
+      "receiver": "05.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02 для каждого блока до чтения; tenant, версия парсера и профиль фиксированы; смешанные версии отклонить."
+    },
+    {
+      "id": "05.02",
+      "method": "restoreFragments",
+      "input": "AuthorizedBatch",
+      "output": "GroundedFragments",
+      "receiver": "05.03",
+      "error": "DomainError",
+      "invariants": "Материализовать канонические байты из RepresentationStore; сверить source/edition/locator/revision/digest; не доверять тексту запроса."
+    },
+    {
+      "id": "05.03",
+      "method": "segmentWindows",
+      "input": "GroundedFragments",
+      "output": "ExtractionWindows",
+      "receiver": "05.04",
+      "error": "DomainError",
+      "invariants": "Локальный токенизатор, half-open UTF-8 byte offsets, overlap < window_budget, общий бюджет; ни одного разреза внутри UTF-8 символа."
+    },
+    {
+      "id": "05.04",
+      "method": "proposeClaims",
+      "input": "ExtractionWindows",
+      "output": "RawProposals",
+      "receiver": "05.05",
+      "error": "DomainError",
+      "invariants": "Локальная модель, фиксированные хеши prompt/weights, schema constrained output; запрет tools/egress; лимит кандидатов и deadline."
+    },
+    {
+      "id": "05.05",
+      "method": "verifySpans",
+      "input": "RawProposals",
+      "output": "SpanCheckedProposals",
+      "receiver": "05.06",
+      "error": "DomainError",
+      "invariants": "Сверять quote.encode UTF-8 с точным canonical[start:end]; интервал внутри окна и блока; неверный span исключить, не исправлять эвристически."
+    },
+    {
+      "id": "05.06",
+      "method": "classifyClaims",
+      "input": "SpanCheckedProposals",
+      "output": "ClassifiedClaims",
+      "receiver": "05.07",
+      "error": "DomainError",
+      "invariants": "Отличать наблюдение от интерпретации; сохранить отрицание, время, условность; UNKNOWN и неоднозначность → REVIEW_REQUIRED; никогда VERIFIED."
+    },
+    {
+      "id": "05.07",
+      "method": "scopeAndDeduplicate",
+      "input": "ClassifiedClaims",
+      "output": "ScopedClaims",
+      "receiver": "05.08",
+      "error": "DomainError",
+      "invariants": "Канонический ключ tenant/profile/ground/statement; не объединять противоречия; пересечение ACL всех оснований, пустое → отказ."
+    },
+    {
+      "id": "05.08",
+      "method": "commitClaims",
+      "input": "ScopedClaims",
+      "output": "CMP05Result",
+      "receiver": "CMP-06",
+      "error": "DomainError",
+      "invariants": "Транзакция claims/audit outbox, идемпотентность, current epoch и durable receipt; повтор только при текущих правах; никакого VERIFIED."
+    }
+  ]
+}
