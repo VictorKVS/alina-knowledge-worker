@@ -24472,6 +24472,858 @@ sequenceDiagram
 - Отрицательный oracle: missing source or reviewer conflict → REVIEW_REQUIRED.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `MethodPackage`, привязанный к `profile_id + version`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту FULL-T19; runtime NOT_RUN.
 
+### CMP-19 — детализация 19.01–19.08 (09.12.2026)
+
+**FULL_PROPOSED / DESIGN / REVIEW_REQUIRED.** Трасса SYS-G13/G18/G16/G22 → FULL-T19; ADR-FTH-006/008. FULL не активируется в MVP. Действующий `CMP19Request=ProfileRequest` содержит ctx, profile_id, version, role, required_competency_ids, methods, author_id. `MethodPackage` содержит profile_id, version, methods, missing_competency_ids, candidate_sha256, status. Дополнительные уровни, рубрики, маршрут и review evidence — внутренние версионированные записи, не расширение текущего JSON Schema. Роль и уровень определяются утверждённым каталогом по profile_id/version; обновление каталога требует новой версии. Профиль не выдаёт полномочия агента и не означает квалификацию человека.
+
+<details>
+<summary><strong>Структурная схема фабрики профилей</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Profile owner"] --> B["19.01 Mandate"]
+ B --> C["19.02 Competencies"]
+ C --> D["19.03 Sources"]
+ D --> E["19.04 Methods"]
+ E --> F["19.05 Coverage"]
+ F --> G["19.06 Evaluation"]
+ G --> H["19.07 Review"]
+ H --> I["19.08 Commit"]
+ I --> J["MethodPackage"]
+```
+
+</details>
+
+#### CMP-19.01 — Мандат и идентификация / ALINA-CMP19-ALG01
+
+| ICOM | Описание |
+|---|---|
+| Input | `ProfileRequest` от Profile owner |
+| Control | policy_revision, epoch, allowed_roles; FULL-T19; политика CMP-02 |
+| Output | `AuthorizedProfile` в CMP-19.02; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер реестра или детерминированная функция |
+| Переменные | `ctx`, `author_id`, `profile_id`, `version`, `role` |
+| Константы / конфигурация | policy_revision, epoch, allowed_roles; версия фиксируется в CMP-15 |
+
+**Алгоритм:** Resolve trusted author → Match owner and mandate → Check current policy → Pin profile identity.
+
+**Обоснование:** Проверка полномочий по субъекту, ресурсу и действию вместо доверия author_id из JSON; автор не заменяет независимого эксперта. При невыполнении проверок — DENIED; не раскрывать защищённые ссылки и данные чужого tenant.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 19.01</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Profile owner"] -->|"ProfileRequest"| B["CMP-19.01"]
+ P["Pinned policy"] --> B
+ B -->|"AuthorizedProfile"| C["CMP-19.02"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ProfileStep01 {
+  +execute(input) StepResult
+ }
+ class ProfileRequest {
+  +scopedIdentity
+ }
+ class AuthorizedProfile {
+  +versionedReference
+ }
+ ProfileStep01 ..> ProfileRequest : accepts
+ ProfileStep01 ..> AuthorizedProfile : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-19.01
+ participant P as Trusted registry
+ A->>B: ProfileRequest
+ B->>P: Resolve trusted author
+ P-->>B: Pinned result
+ B->>B: Match owner and mandate
+ alt Check current policy
+  B-->>A: AuthorizedProfile
+ else failed
+  B-->>A: DENIED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve trusted author"]
+ B --> C["Match owner and mandate"]
+ C --> D{"Check current policy?"}
+ D -->|Yes| E["Pin profile identity"]
+ D -->|No| F["DENIED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_01(input, trusted_context):
+  ctx=trusted_context()
+  require(ctx.principal == request.author_id or delegated_author(ctx, request))
+  require(can_curate(ctx, request.profile_id))
+  return pin(request)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T19-01-1 | valid owner | Корректный выход и привязка версий; NOT_RUN |
+| T19-01-2 | foreign tenant | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-01-3 | forged author | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-01-4 | expired mandate | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-01-5 | role forbidden | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+
+#### CMP-19.02 — Матрица компетенций и уровней / ALINA-CMP19-ALG02
+
+| ICOM | Описание |
+|---|---|
+| Input | `AuthorizedProfile` от CMP-19.01 |
+| Control | catalog_revision, level_policy; FULL-T19; политика CMP-02 |
+| Output | `CompetencyMatrix` в CMP-19.03; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер реестра или детерминированная функция |
+| Переменные | `role`, `required_competency_ids`, `level`, `rubric_revision` |
+| Константы / конфигурация | catalog_revision, level_policy; версия фиксируется в CMP-15 |
+
+**Алгоритм:** Resolve role catalog → Normalize unique competencies → Validate level and required set → Freeze matrix.
+
+**Обоснование:** Уровни определяются наблюдаемыми действиями и границами самостоятельности, а не самооценкой LLM; фиксированная матрица предотвращает занижение требований. При невыполнении проверок — INVALID; не раскрывать защищённые ссылки и данные чужого tenant.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 19.02</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-19.01"] -->|"AuthorizedProfile"| B["CMP-19.02"]
+ P["Pinned policy"] --> B
+ B -->|"CompetencyMatrix"| C["CMP-19.03"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ProfileStep02 {
+  +execute(input) StepResult
+ }
+ class AuthorizedProfile {
+  +scopedIdentity
+ }
+ class CompetencyMatrix {
+  +versionedReference
+ }
+ ProfileStep02 ..> AuthorizedProfile : accepts
+ ProfileStep02 ..> CompetencyMatrix : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-19.02
+ participant P as Trusted registry
+ A->>B: AuthorizedProfile
+ B->>P: Resolve role catalog
+ P-->>B: Pinned result
+ B->>B: Normalize unique competencies
+ alt Validate level and required set
+  B-->>A: CompetencyMatrix
+ else failed
+  B-->>A: INVALID
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve role catalog"]
+ B --> C["Normalize unique competencies"]
+ C --> D{"Validate level and required set?"}
+ D -->|Yes| E["Freeze matrix"]
+ D -->|No| F["INVALID"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_02(input, trusted_context):
+  catalog=load_pinned_catalog(role, version)
+  require(unique(required_ids))
+  require(required_ids == catalog.required_ids)
+  return freeze(catalog.rubric)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T19-02-1 | valid matrix | Корректный выход и привязка версий; NOT_RUN |
+| T19-02-2 | duplicate competency | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-02-3 | unknown role | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-02-4 | missing required competency | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-02-5 | changed rubric | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+
+#### CMP-19.03 — Проверка источников методик / ALINA-CMP19-ALG03
+
+| ICOM | Описание |
+|---|---|
+| Input | `CompetencyMatrix` от CMP-19.02 |
+| Control | source_policy, pinned_registry_revision; FULL-T19; политика CMP-02 |
+| Output | `VerifiedMethods` в CMP-19.04; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер реестра или детерминированная функция |
+| Переменные | `method_id`, `version`, `source`, `locator`, `license_ref`, `method_sha256` |
+| Константы / конфигурация | source_policy, pinned_registry_revision; версия фиксируется в CMP-15 |
+
+**Алгоритм:** Resolve source version → Verify locator and digest → Check rights and completeness → Freeze verified methods.
+
+**Обоснование:** Точная версия и локатор предпочтительнее ссылки на целую книгу; происхождение по PROV-DM, права и разрешения не выводятся из текста. При невыполнении проверок — REVIEW_REQUIRED; не раскрывать защищённые ссылки и данные чужого tenant.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 19.03</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-19.02"] -->|"CompetencyMatrix"| B["CMP-19.03"]
+ P["Pinned policy"] --> B
+ B -->|"VerifiedMethods"| C["CMP-19.04"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ProfileStep03 {
+  +execute(input) StepResult
+ }
+ class CompetencyMatrix {
+  +scopedIdentity
+ }
+ class VerifiedMethods {
+  +versionedReference
+ }
+ ProfileStep03 ..> CompetencyMatrix : accepts
+ ProfileStep03 ..> VerifiedMethods : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-19.03
+ participant P as Trusted registry
+ A->>B: CompetencyMatrix
+ B->>P: Resolve source version
+ P-->>B: Pinned result
+ B->>B: Verify locator and digest
+ alt Check rights and completeness
+  B-->>A: VerifiedMethods
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve source version"]
+ B --> C["Verify locator and digest"]
+ C --> D{"Check rights and completeness?"}
+ D -->|Yes| E["Freeze verified methods"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_03(input, trusted_context):
+  for m in methods:
+    require(unique(m.id,m.version))
+    s=resolve_exact(m.source)
+    require(locator_valid(s,m.locator) and usage_allowed(s,m.license_ref))
+    require(hash_canonical_method(m)==m.method_sha256)
+  return freeze_verified_methods(methods)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T19-03-1 | approved exact source | Корректный выход и привязка версий; NOT_RUN |
+| T19-03-2 | missing source | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-03-3 | invalid locator | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-03-4 | duplicate method | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-03-5 | license denied | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+
+#### CMP-19.04 — Сборка методического пакета / ALINA-CMP19-ALG04
+
+| ICOM | Описание |
+|---|---|
+| Input | `VerifiedMethods` от CMP-19.03 |
+| Control | schema_revision, canonical_order; FULL-T19; политика CMP-02 |
+| Output | `CandidateBody` в CMP-19.05; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер реестра или детерминированная функция |
+| Переменные | `profile_id`, `version`, `methods`, `limitations`, `missing_competency_ids` |
+| Константы / конфигурация | schema_revision, canonical_order; версия фиксируется в CMP-15 |
+
+**Алгоритм:** Bind methods to competencies → Sort stable identifiers → Check limitations and uniqueness → Freeze candidate body.
+
+**Обоснование:** Связь M:N между профилями и методиками хранится явно; отдельные записи сохраняют прослеживаемость без копирования книг и исходных документов. При невыполнении проверок — INVALID; не раскрывать защищённые ссылки и данные чужого tenant.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 19.04</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-19.03"] -->|"VerifiedMethods"| B["CMP-19.04"]
+ P["Pinned policy"] --> B
+ B -->|"CandidateBody"| C["CMP-19.05"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ProfileStep04 {
+  +execute(input) StepResult
+ }
+ class VerifiedMethods {
+  +scopedIdentity
+ }
+ class CandidateBody {
+  +versionedReference
+ }
+ ProfileStep04 ..> VerifiedMethods : accepts
+ ProfileStep04 ..> CandidateBody : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-19.04
+ participant P as Trusted registry
+ A->>B: VerifiedMethods
+ B->>P: Bind methods to competencies
+ P-->>B: Pinned result
+ B->>B: Sort stable identifiers
+ alt Check limitations and uniqueness
+  B-->>A: CandidateBody
+ else failed
+  B-->>A: INVALID
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Bind methods to competencies"]
+ B --> C["Sort stable identifiers"]
+ C --> D{"Check limitations and uniqueness?"}
+ D -->|Yes| E["Freeze candidate body"]
+ D -->|No| F["INVALID"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_04(input, trusted_context):
+  require(all(m.competency_id in matrix.ids for m in methods))
+  require(all(m.limitations for m in methods))
+  ordered=sort(methods,key=(id,version))
+  return freeze(profile, matrix, ordered)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T19-04-1 | valid methods | Корректный выход и привязка версий; NOT_RUN |
+| T19-04-2 | unknown competency | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-04-3 | empty limitations | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-04-4 | conflicting version | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-04-5 | empty methods | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+
+#### CMP-19.05 — Расчёт покрытия и пробелов / ALINA-CMP19-ALG05
+
+| ICOM | Описание |
+|---|---|
+| Input | `CandidateBody` от CMP-19.04 |
+| Control | nonempty_required, distinct_ids; FULL-T19; политика CMP-02 |
+| Output | `CoverageResult` в CMP-19.06; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер реестра или детерминированная функция |
+| Переменные | `required_set`, `evidenced_set`, `missing_set`, `coverage` |
+| Константы / конфигурация | nonempty_required, distinct_ids; версия фиксируется в CMP-15 |
+
+**Алгоритм:** Collect verified competency IDs → Compute set difference → Check missing competencies → Record coverage and gaps.
+
+**Обоснование:** Операции над множествами O(R+M) в среднем; количество методов не равно количеству компетенций. Покрытие является документарным, не доказанной способностью агента. При невыполнении проверок — REVIEW_REQUIRED; не раскрывать защищённые ссылки и данные чужого tenant.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 19.05</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-19.04"] -->|"CandidateBody"| B["CMP-19.05"]
+ P["Pinned policy"] --> B
+ B -->|"CoverageResult"| C["CMP-19.06"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ProfileStep05 {
+  +execute(input) StepResult
+ }
+ class CandidateBody {
+  +scopedIdentity
+ }
+ class CoverageResult {
+  +versionedReference
+ }
+ ProfileStep05 ..> CandidateBody : accepts
+ ProfileStep05 ..> CoverageResult : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-19.05
+ participant P as Trusted registry
+ A->>B: CandidateBody
+ B->>P: Collect verified competency IDs
+ P-->>B: Pinned result
+ B->>B: Compute set difference
+ alt Check missing competencies
+  B-->>A: CoverageResult
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Collect verified competency IDs"]
+ B --> C["Compute set difference"]
+ C --> D{"Check missing competencies?"}
+ D -->|Yes| E["Record coverage and gaps"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_05(input, trusted_context):
+  R=set(matrix.required)
+  E=set(m.competency_id for m in verified_methods)
+  require(len(R)>0)
+  missing=sorted(R-E)
+  coverage=len(R&E)/len(R)
+  return missing,coverage
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T19-05-1 | two of two covered | Корректный выход и привязка версий; NOT_RUN |
+| T19-05-2 | one missing | Пробел сохранён, coverage=0.5 при R=2, E=1; NOT_RUN |
+| T19-05-3 | duplicates do not inflate | Покрытие не растёт от повторов; NOT_RUN |
+| T19-05-4 | empty required set | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-05-5 | unverified method excluded | Непроверенный метод не учитывается; NOT_RUN |
+
+#### CMP-19.06 — Учебный маршрут и критерии оценки / ALINA-CMP19-ALG06
+
+| ICOM | Описание |
+|---|---|
+| Input | `CoverageResult` от CMP-19.05 |
+| Control | rubric_revision, split_policy; FULL-T19; политика CMP-02 |
+| Output | `EvaluationBlueprint` в CMP-19.07; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер реестра или детерминированная функция |
+| Переменные | `competency_id`, `task_id`, `difficulty`, `expected_evidence`, `critical_defect` |
+| Константы / конфигурация | rubric_revision, split_policy; версия фиксируется в CMP-15 |
+
+**Алгоритм:** Map competency to tasks → Bind rubric and evidence → Check hidden evaluation isolation → Freeze evaluation blueprint.
+
+**Обоснование:** Разделение учебных и контрольных задач предотвращает оценку на известных ответах; критерии должны быть проверяемыми, уровень не предоставляет новых прав. При невыполнении проверок — REVIEW_REQUIRED; не раскрывать защищённые ссылки и данные чужого tenant.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 19.06</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-19.05"] -->|"CoverageResult"| B["CMP-19.06"]
+ P["Pinned policy"] --> B
+ B -->|"EvaluationBlueprint"| C["CMP-19.07"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ProfileStep06 {
+  +execute(input) StepResult
+ }
+ class CoverageResult {
+  +scopedIdentity
+ }
+ class EvaluationBlueprint {
+  +versionedReference
+ }
+ ProfileStep06 ..> CoverageResult : accepts
+ ProfileStep06 ..> EvaluationBlueprint : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-19.06
+ participant P as Trusted registry
+ A->>B: CoverageResult
+ B->>P: Map competency to tasks
+ P-->>B: Pinned result
+ B->>B: Bind rubric and evidence
+ alt Check hidden evaluation isolation
+  B-->>A: EvaluationBlueprint
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Map competency to tasks"]
+ B --> C["Bind rubric and evidence"]
+ C --> D{"Check hidden evaluation isolation?"}
+ D -->|Yes| E["Freeze evaluation blueprint"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_06(input, trusted_context):
+  for c in matrix.required:
+    bind_training_tasks(c)
+    bind_independent_eval(c)
+    require(rubric_is_observable(c))
+  require(no_train_eval_overlap())
+  return freeze(blueprint)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T19-06-1 | valid evaluation blueprint | Корректный выход и привязка версий; NOT_RUN |
+| T19-06-2 | missing rubric | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-06-3 | train test overlap | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-06-4 | critical criterion missing | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-06-5 | self reported evidence | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+
+#### CMP-19.07 — Независимая экспертиза и digest / ALINA-CMP19-ALG07
+
+| ICOM | Описание |
+|---|---|
+| Input | `EvaluationBlueprint` от CMP-19.06 |
+| Control | JCS RFC8785, SHA256, review_policy; FULL-T19; политика CMP-02 |
+| Output | `ReviewedCandidate` в CMP-19.08; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер реестра или детерминированная функция |
+| Переменные | `candidate_sha256`, `reviewer_id`, `independence_group`, `decision`, `review_receipt` |
+| Константы / конфигурация | JCS RFC8785, SHA256, review_policy; версия фиксируется в CMP-15 |
+
+**Алгоритм:** Canonicalize candidate inputs → Compute candidate digest → Check independent mandate → Record review or gap.
+
+**Обоснование:** Digest фиксирует состав и рубрику, решение рецензента хранится отдельно и связано с digest; запрет саморецензии, фиктивных экспертов и подмены доказательств. При невыполнении проверок — REVIEW_REQUIRED; не раскрывать защищённые ссылки и данные чужого tenant.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 19.07</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-19.06"] -->|"EvaluationBlueprint"| B["CMP-19.07"]
+ P["Pinned policy"] --> B
+ B -->|"ReviewedCandidate"| C["CMP-19.08"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ProfileStep07 {
+  +execute(input) StepResult
+ }
+ class EvaluationBlueprint {
+  +scopedIdentity
+ }
+ class ReviewedCandidate {
+  +versionedReference
+ }
+ ProfileStep07 ..> EvaluationBlueprint : accepts
+ ProfileStep07 ..> ReviewedCandidate : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-19.07
+ participant P as Trusted registry
+ A->>B: EvaluationBlueprint
+ B->>P: Canonicalize candidate inputs
+ P-->>B: Pinned result
+ B->>B: Compute candidate digest
+ alt Check independent mandate
+  B-->>A: ReviewedCandidate
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Canonicalize candidate inputs"]
+ B --> C["Compute candidate digest"]
+ C --> D{"Check independent mandate?"}
+ D -->|Yes| E["Record review or gap"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_07(input, trusted_context):
+  digest=sha256(jcs(candidate_identity_and_body))
+  review=lookup_review(digest)
+  if not independent_current(review, author): return review_required(digest)
+  return candidate(digest,review)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T19-07-1 | independent review | Корректный выход и привязка версий; NOT_RUN |
+| T19-07-2 | same author reviewer | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-07-3 | shared independence group | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-07-4 | expired mandate | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-07-5 | changed digest | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+
+#### CMP-19.08 — Фиксация и выдача профиля / ALINA-CMP19-ALG08
+
+| ICOM | Описание |
+|---|---|
+| Input | `ReviewedCandidate` от CMP-19.07 |
+| Control | unique_key, current_epoch, allowed_status; FULL-T19; политика CMP-02 |
+| Output | `MethodPackage` в CMP-01 / Profile owner; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер реестра или детерминированная функция |
+| Переменные | `profile_id`, `version`, `candidate_sha256`, `status`, `audit_receipt` |
+| Константы / конфигурация | unique_key, current_epoch, allowed_status; версия фиксируется в CMP-15 |
+
+**Алгоритм:** Insert immutable candidate → Obtain durable audit receipt → Recheck policy and sources → Publish exact schema result.
+
+**Обоснование:** Уникальный ключ + pending/committed, идемпотентность и повторная проверка; публичный статус только CANDIDATE или REVIEW_REQUIRED, никогда QUALIFIED. При невыполнении проверок — BLOCKED; не раскрывать защищённые ссылки и данные чужого tenant.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 19.08</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-19.07"] -->|"ReviewedCandidate"| B["CMP-19.08"]
+ P["Pinned policy"] --> B
+ B -->|"MethodPackage"| C["CMP-01 / Profile owner"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ProfileStep08 {
+  +execute(input) StepResult
+ }
+ class ReviewedCandidate {
+  +scopedIdentity
+ }
+ class MethodPackage {
+  +versionedReference
+ }
+ ProfileStep08 ..> ReviewedCandidate : accepts
+ ProfileStep08 ..> MethodPackage : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-19.08
+ participant P as Trusted registry
+ A->>B: ReviewedCandidate
+ B->>P: Insert immutable candidate
+ P-->>B: Pinned result
+ B->>B: Obtain durable audit receipt
+ alt Recheck policy and sources
+  B-->>A: MethodPackage
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Insert immutable candidate"]
+ B --> C["Obtain durable audit receipt"]
+ C --> D{"Recheck policy and sources?"}
+ D -->|Yes| E["Publish exact schema result"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_08(input, trusted_context):
+  row=insert_or_match_exact(tenant,profile_id,version,digest)
+  receipt=audit_once(row.identity,digest)
+  require(receipt.durable and current_policy_and_sources())
+  commit(row,receipt)
+  return exact_method_package(row)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T19-08-1 | valid candidate | Корректный выход и привязка версий; NOT_RUN |
+| T19-08-2 | same digest replay | Та же запись без дублирования; NOT_RUN |
+| T19-08-3 | changed digest same version | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-08-4 | audit unavailable | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+| T19-08-5 | source revoked | Не допустить некорректного выпуска, причина и состояние фиксируются; NOT_RUN |
+
+<details>
+<summary><strong>ERD — профили, компетенции, методики и свидетельства</strong></summary>
+
+```mermaid
+erDiagram
+ PROFILE ||--o{ PROFILE_COMPETENCY : requires
+ COMPETENCY ||--o{ PROFILE_COMPETENCY : defines
+ COMPETENCY ||--o{ METHOD : supported_by
+ SOURCE_VERSION ||--o{ METHOD : referenced_by
+ PROFILE ||--o{ PROFILE_METHOD : binds
+ METHOD ||--o{ PROFILE_METHOD : selected
+ PROFILE ||--o{ EVALUATION_TASK : assessed_by
+ PROFILE ||--o{ REVIEW_RECEIPT : reviewed
+```
+
+</details>
+
+**Информационная модель.** PK Profile=(tenant_id, profile_id, version), Competency=(tenant_id, competency_id, rubric_revision), Method=(tenant_id, method_id, version); ProfileMethod и ProfileCompetency имеют составные FK и уникальные пары. EvaluationTask хранит task revision, split, oracle digest, criticality; ReviewReceipt содержит author/reviewer, independence group, mandate expiry, candidate digest, decision, policy revision, audit reference. Исторический candidate неизменяем; новая версия при изменении содержания. Candidate digest вычислять из JCS объекта identity (tenant/profile/version/role/author), отсортированного required-set, точных записей методов, missing-set, rubric/blueprint revisions. Не включать сам digest, статус, подпись, timestamps и review receipts; последние привязаны к digest отдельно.
+
+**Уровни профессиональных профилей ALINA/FATHER (внутренняя модель, не сертификат SFIA).**
+
+| Измерение | Junior | Middle | Senior |
+|---|---|---|---|
+| Задачи | Типовые по инструкции | Самостоятельная декомпозиция в заданных границах | Системный анализ альтернатив и рисков |
+| Источники | Найти и правильно сослаться | Сопоставить версии и противоречия | Обосновать ограничения и конфликт источников |
+| Инженерия | Выполнить операцию и тест | Реализовать компонент и интеграционные тесты | Обосновать архитектуру, SLO, угрозы и квалификацию |
+| Контроль | Обязательная проверка наставником | Эскалация отклонений и существенных решений | Независимая экспертиза критичных решений |
+| Доказательство | Повторяемая типовая задача | Незнакомая практическая задача | Комплексный сценарий с альтернативами и негативными тестами |
+
+Пример RAG Engineer: Junior — chunking и поиск по фиксированному корпусу с проверяемыми ссылками; Middle — сравнение retrieval конфигураций на отложенной выборке с метриками и трассировкой; Senior — обосновать гибридный retrieval, ограничения ACL, latency/quality trade-off и независимый контроль. Программа обучения отдельно от контрольных задач; инструменты и права назначает CMP-02, а не уровень. Для каждого навыка рубрика определяет evidence, pass predicate, critical defects, допустимые средства и условия повторной проверки. Ни один критический дефект не компенсируется средним баллом. Никаких универсальных порогов точности без утверждённых требований.
+
+**Формулы.** R — непустое множество обязательных компетенций, E — множество компетенций с проверенной методикой. Coverage=|R∩E|/|R|; Gap=R\E. Пример R={c1,c2}, E={c1} → 0.5 и gap={c2}. Coverage=1 означает полноту методического пакета, не профессиональную квалификацию. Для эксплуатационного допуска требуется независимая оценка на скрытых задачах, действующий мандат, security gate, стабильные версии и отсутствие критических дефектов. Результат CMP-19 остаётся CANDIDATE/REVIEW_REQUIRED. Квалификация — отдельная процедура CMP-13/20.
+
+**Веб-интерфейс Profile Studio.** Каталог ролей, фильтр Junior/Middle/Senior, карточки компетенций и источников с версиями, матрица покрытия, учебные и контрольные задания, независимые заключения. Редактор показывает diff версий, gaps и ограничения; кандидат не имеет зелёного статуса квалификации. Доступ через CMP-01/02; закрытые источники и ответы скрытых задач не выводятся. Адаптивный интерфейс, клавиатурное управление, текстовые статусы и подтверждение публикации новой версии.
+
+**Источники:** [SFIA Foundation, How SFIA works](https://sfia-online.org/en/about-sfia/how-sfia-works) — измерения ответственности, самостоятельности, знаний и сложности; три уровня ALINA являются собственным проектным упрощением, не официальным соответствием семи уровням SFIA. Luc Moreau, Paolo Missier (ред.), [W3C PROV-DM](https://www.w3.org/TR/prov-dm/) — прослеживаемость; [NIST AI 600-1](https://doi.org/10.6028/NIST.AI.600-1) — оценивание и надзор; [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785.html) — JCS. ГОСТ Р 59795-2021 и ГОСТ 19.701-90 — ориентиры оформления, отдельная формальная экспертиза не завершена.
+
+**Статус:** 8 блоков, 42 схемы, 40 проектных тестовых сценариев. FULL_PROPOSED, NOT_RUN, NOT_QUALIFIED; профиль не активирует FULL в MVP. Mermaid grammar и визуальная проверка GitHub различаются.
+
 ## CMP-20 — Expert Lab (FULL)
 **Трасса:** SYS-G09, SYS-G10, SYS-G11, SYS-G12, SYS-G16, SYS-G22 → FULL-T20; ADR-FTH-006, ADR-FTH-008; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP20Request` / `CMP20Result`.
 
