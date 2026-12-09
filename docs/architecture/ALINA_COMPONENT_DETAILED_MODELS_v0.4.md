@@ -26301,6 +26301,838 @@ sequenceDiagram
 - Отрицательный oracle: future availability or TEST tuning → INVALID; missing truth → UNKNOWN.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `BacktestResult`, привязанный к `run_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту FULL-T21; runtime NOT_RUN.
 
+### CMP-21 — детализация 21.01–21.08 (09.12.2026)
+
+**FULL_PROPOSED / DESIGN / REVIEW_REQUIRED.** SYS-G14/G20 → FULL-T21; ADR-FTH-006/011. FULL не активируется в MVP. `BacktestRequest` включает ctx, run_id, dataset_sha256, algorithm_sha256, baseline_sha256, split_sha256, origin, horizon_end, train, test. Только evaluator получает полный запрос, predictor получает train и допустимый календарный горизонт. `BacktestResult` имеет поля run_id, четыре digest, origin, horizon_end, pairs, mae, baseline_mae, status. Внутренние метрики и evidence не расширяют текущую JSON Schema. Один запрос соответствует одному origin; rolling-origin orchestrator создаёт отдельные run_id и агрегирует сопоставимые результаты. Модель не должна знать test через pretraining, инструменты или кэш; если это невозможно подтвердить, результат экспериментальный.
+
+<details>
+<summary><strong>Структурная схема Backtesting</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Research owner"] --> B["21.01 Admit"]
+ B --> C["21.02 Freeze"]
+ C --> D["21.03 Split"]
+ D --> E["21.04 Isolation"]
+ E --> F["21.05 Forecast"]
+ F --> G["21.06 Match"]
+ G --> H["21.07 Score"]
+ H --> I["21.08 Commit"]
+ I --> J["BacktestResult"]
+```
+
+</details>
+
+#### CMP-21.01 — Регистрация эксперимента / ALINA-CMP21-ALG01
+
+| ICOM | Описание |
+|---|---|
+| Input | `BacktestRequest` от Research owner |
+| Control | policy_revision, epoch, max_records; FULL-T21; CMP-02 |
+| Output | `AuthorizedRun` в CMP-21.02; иначе типизированная ошибка |
+| Mechanism | Доверенный evaluator, sandbox или детерминированная функция |
+| Переменные | `ctx`, `run_id`, `origin`, `horizon_end` |
+| Константы / конфигурация | policy_revision, epoch, max_records; версия фиксируется CMP-15 |
+
+**Алгоритм:** Resolve authority → Check run identity → Validate time bounds → Pin run.
+
+**Обоснование:** Не доверять ctx из JSON; время UTC, интервалы задаются явно. Отказ — DENIED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 21.01</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Research owner"] -->|"BacktestRequest"| B["CMP-21.01"]
+ P["Pinned policy"] --> B
+ B -->|"AuthorizedRun"| C["CMP-21.02"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class BacktestStep01 {
+  +execute(input) StepResult
+ }
+ class BacktestRequest {
+  +scopedIdentity
+ }
+ class AuthorizedRun {
+  +versionedReference
+ }
+ BacktestStep01 ..> BacktestRequest : accepts
+ BacktestStep01 ..> AuthorizedRun : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Evaluator
+ participant B as CMP-21.01
+ participant P as Trusted adapter
+ A->>B: BacktestRequest
+ B->>P: Resolve authority
+ P-->>B: Bounded result
+ B->>B: Check run identity
+ alt Validate time bounds
+  B-->>A: AuthorizedRun
+ else failed
+  B-->>A: DENIED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve authority"]
+ B --> C["Check run identity"]
+ C --> D{"Validate time bounds?"}
+ D -->|Yes| E["Pin run"]
+ D -->|No| F["DENIED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_01(input, trusted_context):
+  require trusted mandate and own tenant
+  require origin < horizon_end and bounded arrays
+  return pinned run
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T21-01-1 | valid request | Корректный выход с точными идентификаторами; NOT_RUN |
+| T21-01-2 | foreign tenant | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-01-3 | expired mandate | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-01-4 | inverted horizon | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-01-5 | oversize input | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-21.02 — Фиксация версий данных и алгоритмов / ALINA-CMP21-ALG02
+
+| ICOM | Описание |
+|---|---|
+| Input | `AuthorizedRun` от CMP-21.01 |
+| Control | JCS, SHA256, registry revision; FULL-T21; CMP-02 |
+| Output | `FrozenRun` в CMP-21.03; иначе типизированная ошибка |
+| Mechanism | Доверенный evaluator, sandbox или детерминированная функция |
+| Переменные | `dataset_sha256`, `split_sha256`, `algorithm_sha256`, `baseline_sha256` |
+| Константы / конфигурация | JCS, SHA256, registry revision; версия фиксируется CMP-15 |
+
+**Алгоритм:** Resolve exact dataset → Verify split and model digests → Check immutable versions → Freeze manifest.
+
+**Обоснование:** Воспроизводимость требует точных версий, включая preprocessing и индекс RAG; отсутствие pinned версии блокирует запуск. Отказ — INVALID; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 21.02</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-21.01"] -->|"AuthorizedRun"| B["CMP-21.02"]
+ P["Pinned policy"] --> B
+ B -->|"FrozenRun"| C["CMP-21.03"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class BacktestStep02 {
+  +execute(input) StepResult
+ }
+ class AuthorizedRun {
+  +scopedIdentity
+ }
+ class FrozenRun {
+  +versionedReference
+ }
+ BacktestStep02 ..> AuthorizedRun : accepts
+ BacktestStep02 ..> FrozenRun : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Evaluator
+ participant B as CMP-21.02
+ participant P as Trusted adapter
+ A->>B: AuthorizedRun
+ B->>P: Resolve exact dataset
+ P-->>B: Bounded result
+ B->>B: Verify split and model digests
+ alt Check immutable versions
+  B-->>A: FrozenRun
+ else failed
+  B-->>A: INVALID
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve exact dataset"]
+ B --> C["Verify split and model digests"]
+ C --> D{"Check immutable versions?"}
+ D -->|Yes| E["Freeze manifest"]
+ D -->|No| F["INVALID"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_02(input, trusted_context):
+  resolve all digests from trusted stores
+  verify request train/test equal pinned split
+  freeze code model prompt config and seed revisions
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T21-02-1 | matching digests | Корректный выход с точными идентификаторами; NOT_RUN |
+| T21-02-2 | tampered dataset | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-02-3 | changed split | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-02-4 | floating algorithm | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-02-5 | missing baseline | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-21.03 — Временное разделение / ALINA-CMP21-ALG03
+
+| ICOM | Описание |
+|---|---|
+| Input | `FrozenRun` от CMP-21.02 |
+| Control | UTC, nonempty train and test; FULL-T21; CMP-02 |
+| Output | `TemporalSplit` в CMP-21.04; иначе типизированная ошибка |
+| Mechanism | Доверенный evaluator, sandbox или детерминированная функция |
+| Переменные | `event_at`, `available_at`, `origin`, `horizon_end`, `record_id` |
+| Константы / конфигурация | UTC, nonempty train and test; версия фиксируется CMP-15 |
+
+**Алгоритм:** Sort records by temporal keys → Check train availability → Check disjoint split and horizon → Seal train and test.
+
+**Обоснование:** Оба времени необходимы: событие до origin могло стать известным позже. Rolling origin предпочтительнее random split для временных прогнозов. Отказ — INVALID; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 21.03</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-21.02"] -->|"FrozenRun"| B["CMP-21.03"]
+ P["Pinned policy"] --> B
+ B -->|"TemporalSplit"| C["CMP-21.04"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class BacktestStep03 {
+  +execute(input) StepResult
+ }
+ class FrozenRun {
+  +scopedIdentity
+ }
+ class TemporalSplit {
+  +versionedReference
+ }
+ BacktestStep03 ..> FrozenRun : accepts
+ BacktestStep03 ..> TemporalSplit : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Evaluator
+ participant B as CMP-21.03
+ participant P as Trusted adapter
+ A->>B: FrozenRun
+ B->>P: Sort records by temporal keys
+ P-->>B: Bounded result
+ B->>B: Check train availability
+ alt Check disjoint split and horizon
+  B-->>A: TemporalSplit
+ else failed
+  B-->>A: INVALID
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Sort records by temporal keys"]
+ B --> C["Check train availability"]
+ C --> D{"Check disjoint split and horizon?"}
+ D -->|Yes| E["Seal train and test"]
+ D -->|No| F["INVALID"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_03(input, trusted_context):
+  require train and test nonempty and unique IDs
+  require every train event_at <= origin and available_at <= origin
+  require every test event_at > origin and event_at <= horizon_end
+  require disjoint train and test IDs
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T21-03-1 | valid split | Корректный выход с точными идентификаторами; NOT_RUN |
+| T21-03-2 | late available train | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-03-3 | future train | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-03-4 | overlapping ID | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-03-5 | outside horizon | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-21.04 — Изоляция прогнозирования / ALINA-CMP21-ALG04
+
+| ICOM | Описание |
+|---|---|
+| Input | `TemporalSplit` от CMP-21.03 |
+| Control | sandbox policy, frozen config; FULL-T21; CMP-02 |
+| Output | `PredictorInput` в CMP-21.05; иначе типизированная ошибка |
+| Mechanism | Доверенный evaluator, sandbox или детерминированная функция |
+| Переменные | `train`, `origin`, `horizon_end`, `model_revision`, `seed` |
+| Константы / конфигурация | sandbox policy, frozen config; версия фиксируется CMP-15 |
+
+**Алгоритм:** Prepare training-only payload → Fit transforms on train → Check sandbox and tool access → Dispatch isolated predictors.
+
+**Обоснование:** Predictor не получает test, его labels, IDs или будущие признаки; исторический backtest LLM с неизвестным cutoff не доказывает отсутствие утечки. Отказ — BLOCKED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 21.04</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-21.03"] -->|"TemporalSplit"| B["CMP-21.04"]
+ P["Pinned policy"] --> B
+ B -->|"PredictorInput"| C["CMP-21.05"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class BacktestStep04 {
+  +execute(input) StepResult
+ }
+ class TemporalSplit {
+  +scopedIdentity
+ }
+ class PredictorInput {
+  +versionedReference
+ }
+ BacktestStep04 ..> TemporalSplit : accepts
+ BacktestStep04 ..> PredictorInput : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Evaluator
+ participant B as CMP-21.04
+ participant P as Trusted adapter
+ A->>B: TemporalSplit
+ B->>P: Prepare training-only payload
+ P-->>B: Bounded result
+ B->>B: Fit transforms on train
+ alt Check sandbox and tool access
+  B-->>A: PredictorInput
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Prepare training-only payload"]
+ B --> C["Fit transforms on train"]
+ C --> D{"Check sandbox and tool access?"}
+ D -->|Yes| E["Dispatch isolated predictors"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_04(input, trusted_context):
+  fit preprocessing only on train
+  send train origin horizon and approved calendar grid only
+  block test storage RAG future knowledge and network
+  record sandbox evidence
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T21-04-1 | train only | Корректный выход с точными идентификаторами; NOT_RUN |
+| T21-04-2 | test label exposed | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-04-3 | future RAG entry | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-04-4 | global normalization | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-04-5 | sandbox escape | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-21.05 — Основной и контрольный прогноз / ALINA-CMP21-ALG05
+
+| ICOM | Описание |
+|---|---|
+| Input | `PredictorInput` от CMP-21.04 |
+| Control | fixed horizon, finite numeric values; FULL-T21; CMP-02 |
+| Output | `SealedPredictions` в CMP-21.06; иначе типизированная ошибка |
+| Mechanism | Доверенный evaluator, sandbox или детерминированная функция |
+| Переменные | `forecast_grid`, `predicted`, `baseline_predicted`, `algorithm_sha256` |
+| Константы / конфигурация | fixed horizon, finite numeric values; версия фиксируется CMP-15 |
+
+**Алгоритм:** Run candidate algorithm → Run frozen naive baseline → Check identical forecast grid → Seal predictions before truth.
+
+**Обоснование:** Наивный прогноз — минимальный контрольный алгоритм; если baseline_sha256 задаёт иную согласованную модель, использовать именно её, а не менять после теста. Отказ — REVIEW_REQUIRED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 21.05</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-21.04"] -->|"PredictorInput"| B["CMP-21.05"]
+ P["Pinned policy"] --> B
+ B -->|"SealedPredictions"| C["CMP-21.06"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class BacktestStep05 {
+  +execute(input) StepResult
+ }
+ class PredictorInput {
+  +scopedIdentity
+ }
+ class SealedPredictions {
+  +versionedReference
+ }
+ BacktestStep05 ..> PredictorInput : accepts
+ BacktestStep05 ..> SealedPredictions : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Evaluator
+ participant B as CMP-21.05
+ participant P as Trusted adapter
+ A->>B: PredictorInput
+ B->>P: Run candidate algorithm
+ P-->>B: Bounded result
+ B->>B: Run frozen naive baseline
+ alt Check identical forecast grid
+  B-->>A: SealedPredictions
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Run candidate algorithm"]
+ B --> C["Run frozen naive baseline"]
+ C --> D{"Check identical forecast grid?"}
+ D -->|Yes| E["Seal predictions before truth"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_05(input, trusted_context):
+  grid=approved calendar grid independent of test
+  candidate=predict(train,grid)
+  baseline=repeat last available train value on grid
+  require finite complete predictions and seal digest
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T21-05-1 | same grid | Корректный выход с точными идентификаторами; NOT_RUN |
+| T21-05-2 | missing forecast | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-05-3 | NaN | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-05-4 | baseline changed | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-05-5 | truth exposed before seal | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-21.06 — Сопоставление с фактом / ALINA-CMP21-ALG06
+
+| ICOM | Описание |
+|---|---|
+| Input | `SealedPredictions` от CMP-21.05 |
+| Control | evaluation_cutoff, target_key policy; FULL-T21; CMP-02 |
+| Output | `ForecastPairs` в CMP-21.07; иначе типизированная ошибка |
+| Mechanism | Доверенный evaluator, sandbox или детерминированная функция |
+| Переменные | `record_id`, `event_at`, `predicted`, `baseline_predicted`, `actual` |
+| Константы / конфигурация | evaluation_cutoff, target_key policy; версия фиксируется CMP-15 |
+
+**Алгоритм:** Load evaluator truth only → Join sealed predictions by target → Check coverage and availability → Freeze matched pairs.
+
+**Обоснование:** Одинаковые наблюдения для обоих алгоритмов; запрещено удалять неудобные ошибки или считать неизвестный факт нулём. Отказ — REVIEW_REQUIRED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 21.06</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-21.05"] -->|"SealedPredictions"| B["CMP-21.06"]
+ P["Pinned policy"] --> B
+ B -->|"ForecastPairs"| C["CMP-21.07"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class BacktestStep06 {
+  +execute(input) StepResult
+ }
+ class SealedPredictions {
+  +scopedIdentity
+ }
+ class ForecastPairs {
+  +versionedReference
+ }
+ BacktestStep06 ..> SealedPredictions : accepts
+ BacktestStep06 ..> ForecastPairs : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Evaluator
+ participant B as CMP-21.06
+ participant P as Trusted adapter
+ A->>B: SealedPredictions
+ B->>P: Load evaluator truth only
+ P-->>B: Bounded result
+ B->>B: Join sealed predictions by target
+ alt Check coverage and availability
+  B-->>A: ForecastPairs
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Load evaluator truth only"]
+ B --> C["Join sealed predictions by target"]
+ C --> D{"Check coverage and availability?"}
+ D -->|Yes| E["Freeze matched pairs"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_06(input, trusted_context):
+  require predictions already sealed
+  resolve test truth available by evaluation_cutoff
+  join candidate baseline and actual by frozen grid key
+  require exact complete unique pairing
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T21-06-1 | exact pairs | Корректный выход с точными идентификаторами; NOT_RUN |
+| T21-06-2 | missing actual | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-06-3 | duplicate target | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-06-4 | wrong horizon | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-06-5 | actual not yet available | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-21.07 — Математическая оценка / ALINA-CMP21-ALG07
+
+| ICOM | Описание |
+|---|---|
+| Input | `ForecastPairs` от CMP-21.06 |
+| Control | finite arithmetic, approved tolerance; FULL-T21; CMP-02 |
+| Output | `ScoredRun` в CMP-21.08; иначе типизированная ошибка |
+| Mechanism | Доверенный evaluator, sandbox или детерминированная функция |
+| Переменные | `n`, `mae`, `baseline_mae`, `rmse`, `skill` |
+| Константы / конфигурация | finite arithmetic, approved tolerance; версия фиксируется CMP-15 |
+
+**Алгоритм:** Compute paired errors → Compute primary and baseline MAE → Check finite metrics and sample → Record comparative metrics.
+
+**Обоснование:** MAE устойчива к единицам исходного ряда, понятна заказчику; RMSE чувствительнее к выбросам, MASE опциональна для разных масштабов. Не объявлять победу без критериев. Отказ — INVALID; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 21.07</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-21.06"] -->|"ForecastPairs"| B["CMP-21.07"]
+ P["Pinned policy"] --> B
+ B -->|"ScoredRun"| C["CMP-21.08"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class BacktestStep07 {
+  +execute(input) StepResult
+ }
+ class ForecastPairs {
+  +scopedIdentity
+ }
+ class ScoredRun {
+  +versionedReference
+ }
+ BacktestStep07 ..> ForecastPairs : accepts
+ BacktestStep07 ..> ScoredRun : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Evaluator
+ participant B as CMP-21.07
+ participant P as Trusted adapter
+ A->>B: ForecastPairs
+ B->>P: Compute paired errors
+ P-->>B: Bounded result
+ B->>B: Compute primary and baseline MAE
+ alt Check finite metrics and sample
+  B-->>A: ScoredRun
+ else failed
+  B-->>A: INVALID
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Compute paired errors"]
+ B --> C["Compute primary and baseline MAE"]
+ C --> D{"Check finite metrics and sample?"}
+ D -->|Yes| E["Record comparative metrics"]
+ D -->|No| F["INVALID"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_07(input, trusted_context):
+  require n>0 and all values finite
+  mae=sum(abs(y-p))/n
+  baseline_mae=sum(abs(y-b))/n
+  skill=1-mae/baseline_mae if baseline_mae>0 else undefined
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T21-07-1 | actual 4 predicted 3 baseline 0 | MAE=1, baseline MAE=4, skill=0.75; NOT_RUN |
+| T21-07-2 | empty pairs | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-07-3 | zero baseline MAE | MAE вычисляется, skill undefined; NOT_RUN |
+| T21-07-4 | overflow | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-07-5 | candidate worse than baseline | Обе метрики сохраняются, нет автоматического успеха; NOT_RUN |
+
+#### CMP-21.08 — Фиксация и выпуск отчёта / ALINA-CMP21-ALG08
+
+| ICOM | Описание |
+|---|---|
+| Input | `ScoredRun` от CMP-21.07 |
+| Control | unique run key, current epoch; FULL-T21; CMP-02 |
+| Output | `BacktestResult` в CMP-01 / Research owner; иначе типизированная ошибка |
+| Mechanism | Доверенный evaluator, sandbox или детерминированная функция |
+| Переменные | `run_id`, `pairs`, `mae`, `baseline_mae`, `status`, `audit_receipt` |
+| Константы / конфигурация | unique run key, current epoch; версия фиксируется CMP-15 |
+
+**Алгоритм:** Insert immutable pending run → Obtain audit receipt → Recheck policy and evidence → Commit exact result.
+
+**Обоснование:** Повтор не меняет исторический результат; статус CANDIDATE/REVIEW_REQUIRED, не QUALIFIED. Все запуски фиксируются, включая неудачные. Отказ — BLOCKED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 21.08</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-21.07"] -->|"ScoredRun"| B["CMP-21.08"]
+ P["Pinned policy"] --> B
+ B -->|"BacktestResult"| C["CMP-01 / Research owner"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class BacktestStep08 {
+  +execute(input) StepResult
+ }
+ class ScoredRun {
+  +scopedIdentity
+ }
+ class BacktestResult {
+  +versionedReference
+ }
+ BacktestStep08 ..> ScoredRun : accepts
+ BacktestStep08 ..> BacktestResult : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Evaluator
+ participant B as CMP-21.08
+ participant P as Trusted adapter
+ A->>B: ScoredRun
+ B->>P: Insert immutable pending run
+ P-->>B: Bounded result
+ B->>B: Obtain audit receipt
+ alt Recheck policy and evidence
+  B-->>A: BacktestResult
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Insert immutable pending run"]
+ B --> C["Obtain audit receipt"]
+ C --> D{"Recheck policy and evidence?"}
+ D -->|Yes| E["Commit exact result"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_08(input, trusted_context):
+  row=insert_or_match_exact(run_id,request_digest,result_digest)
+  receipt=audit_once(row)
+  require durable receipt and current policy
+  commit CAS and return schema result
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T21-08-1 | valid result | Корректный выход с точными идентификаторами; NOT_RUN |
+| T21-08-2 | exact replay | Та же запись без дубля; NOT_RUN |
+| T21-08-3 | changed digest same ID | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-08-4 | audit failure | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T21-08-5 | revoked data | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+<details>
+<summary><strong>ERD — наборы данных, прогнозы и метрики</strong></summary>
+
+```mermaid
+erDiagram
+ DATASET_VERSION ||--o{ TEMPORAL_RECORD : contains
+ DATASET_VERSION ||--o{ SPLIT : partitions
+ SPLIT ||--o{ RUN : evaluated_by
+ RUN ||--o{ SEALED_FORECAST : produces
+ RUN ||--o{ FORECAST_PAIR : scores
+ RUN ||--o{ METRIC : reports
+ RUN ||--o{ AUDIT_RECEIPT : records
+```
+
+</details>
+
+**Информационная модель.** PK DatasetVersion=(tenant,dataset_sha256), TemporalRecord=(dataset key,record_id), Split=(tenant,split_sha256), Run=(tenant,run_id), ForecastPair=(run key,record_id). FK на immutable dataset, split, model и baseline. Временная гранулярность и target key фиксируются до запуска; для одного ряда event_at уникален либо используется утверждённый ключ series/time. Одинаковый run_id с иным digest — CONFLICT. Отсутствие результата не заменяется нулём; журналируются и неудачные запуски.
+
+**Математическая модель.** Для n>0 пар e_i=y_i−p_i, b_i=y_i−q_i. MAE=Σ|e_i|/n, baseline MAE=Σ|b_i|/n, RMSE=sqrt(Σe_i²/n), skill=1−MAE/baseline MAE при baseline MAE>0. MAE измеряется в единицах ряда; для сравнения разных масштабов MASE = MAE / средняя абсолютная ошибка наивного одношагового прогноза по train, только при ненулевом знаменателе. Нулевой знаменатель, NaN, переполнение и n=0 не скрываются. Иллюстрация actual=4, candidate=3, baseline=0 даёт MAE=1 и baseline MAE=4, skill=0.75; это fixture, не измеренная точность ALINA. При нескольких origin итоговую MAE считать по заранее выбранной схеме (pooled pairs либо равное взвешивание origin), отдельно по горизонту, не смешивать несопоставимые ряды. Корреляция перекрывающихся окон исключает наивную трактовку независимости; доверительные интервалы — отдельная утверждённая методика. Порог допуска задаётся заранее; итоговый status не QUALIFIED.
+
+**Контроль утечки.** Для rolling-origin на каждом шаге создать свежий training snapshot с event_at и available_at <= origin, а test только после origin и не позже horizon_end. Историческая доступность источников, признаки, нормализаторы, модель, RAG index и кэш проверяются отдельно. Контрольные данные не используются для подбора гиперпараметров; отдельный validation temporal split. Если модель предобучена на будущем или её cutoff неизвестен, результат не считается доказательством исторической прогнозной способности. Факты для scoring доступны только evaluator после seal; фиксировать evaluation_cutoff. Данные не отправляются внешним API.
+
+**Веб-интерфейс Forecast Lab.** Экран экспериментов: временная шкала train/origin/test, график факта и обоих прогнозов, таблица ошибок по горизонту, метрики, версии и протокол утечек. Факт скрыт до фиксации прогноза. UNKNOWN и незавершённый эксперимент видны отдельно, не подменяются нулём. Адаптивный интерфейс, фильтры по origin, текстовые статусы и доступ через CMP-01/02.
+
+**Источники:** Rob J. Hyndman, George Athanasopoulos, [Forecasting: Principles and Practice, 3rd ed., §5.10](https://otexts.com/fpp3/tscv.html) — rolling forecasting origin; Leonard J. Tashman, [Out-of-sample tests of forecasting accuracy, 2000](https://doi.org/10.1016/S0169-2070(00)00065-0) — выбор окон и origin; Rob J. Hyndman, Anne B. Koehler, [Another look at measures of forecast accuracy, 2006](https://doi.org/10.1016/j.ijforecast.2006.03.001) — ограничения метрик и MASE. [NIST AI 600-1](https://doi.org/10.6028/NIST.AI.600-1) — оценивание и надзор. ГОСТ 19.701-90 и ГОСТ Р 59795-2021 — ориентиры оформления, отдельная экспертиза не завершена.
+
+**Статус:** 8 блоков, 42 схемы, 40 проектных тестовых сценариев. FULL_PROPOSED, NOT_RUN, NOT_QUALIFIED; физическая изоляция, runtime, CI и визуальный рендер не подтверждены.
+
 ## CMP-22 — Knowledge Export (FULL)
 **Трасса:** SYS-G15, SYS-G17, SYS-G19, SYS-G22 → FULL-T22; ADR-FTH-003, ADR-FTH-004, ADR-FTH-009; источники: [BAGIT](https://www.rfc-editor.org/rfc/rfc8493.html), [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final), [JCS](https://www.rfc-editor.org/rfc/rfc8785.html#section-3). Контракт: `CMP22Request` / `CMP22Result`.
 
