@@ -23576,6 +23576,829 @@ sequenceDiagram
 - Отрицательный oracle: tampered build or unknown signer → no release.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `ProvenanceManifest`, привязанный к `artifact_id + artifact_sha256`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T13; runtime NOT_RUN.
 
+### CMP-18 — детализация 18.01–18.08 (09.12.2026)
+
+**DESIGN / REVIEW_REQUIRED.** TZ-M13 → TZ-T13; ADR-FTH-002/009. Внешний порт `attest(CMP18Request) -> CMP18Result` не меняется. На входе только ctx, artifact_id, artifact_sha256, build_revision; остальные сведения разрешаются по доверенным внутренним реестрам. Манифест содержит ровно восемь полей действующей JSON Schema. Подпись, policy, verification receipt и граф PROV — внутренние записи, не дополнительные поля публичного результата. Отсутствие доказательства не означает недостоверность факта, но блокирует подтверждённый выпуск. Подписанный манифест не доказывает истинность содержимого или успешную квалификацию.
+
+<details>
+<summary><strong>Структурная схема CMP-18</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Trusted caller"] --> B["18.01 Mandate"]
+ B --> C["18.02 Pin artifact"]
+ C --> D["18.03 Dependency graph"]
+ D --> E["18.04 Metadata"]
+ E --> F["18.05 Canonicalize"]
+ F --> G["18.06 Verify signature"]
+ G --> H["18.07 Commit"]
+ H --> I["18.08 Release gate"]
+ I --> J["CMP18Result"]
+```
+
+</details>
+
+#### CMP-18.01 — Приём и мандат / ALINA-CMP18-ALG01
+
+| ICOM | Описание |
+|---|---|
+| Input | `CMP18Request` от CMP-01 / build owner |
+| Control | policy_revision, epoch, allowed_builder; TZ-M13; действующая политика CMP-02 |
+| Output | `AuthorizedBuild` в CMP-18.02; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, локальная транзакция или ограниченная чистая функция |
+| Переменные | `ctx`, `artifact_id`, `artifact_sha256`, `build_revision` |
+| Константы / конфигурация | policy_revision, epoch, allowed_builder; численные лимиты фиксируются в CMP-15 после измерений, не встраиваются произвольно |
+
+**Алгоритм:** проверить доверенный ServerContext и раздельный мандат attest; разрешение чтения не означает разрешение подписи.
+
+**Обоснование:** deny by default; ABAC предпочтительнее проверки роли без ресурса. Отказ: missing mandate; downstream не получает успешный результат. Все проверки tenant-scoped, без утечки запрещённых идентификаторов в ошибках.
+
+<details>
+<summary><strong>DFD, UML и схема алгоритма 18.01</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-01 / build owner"] -->|"CMP18Request"| B["CMP-18.01"]
+ P["Policy and limits"] --> B
+ B -->|"AuthorizedBuild"| C["CMP-18.02"]
+ B -->|"DomainError"| A
+```
+
+```mermaid
+classDiagram
+ class Step01 {
+  +execute(input) StepResult
+ }
+ class CMP18Request {
+  +scopedIdentity
+ }
+ class AuthorizedBuild {
+  +verifiedReference
+ }
+ Step01 ..> CMP18Request : accepts
+ Step01 ..> AuthorizedBuild : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-18.01
+ participant P as Trusted adapter
+ A->>B: CMP18Request
+ B->>P: validate scoped references
+ P-->>B: bounded decision
+ alt valid and current
+  B-->>A: AuthorizedBuild
+ else invalid or unavailable
+  B-->>A: DomainError
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: checks pass
+ Checking --> Blocked: checks fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve trusted identity"]
+ B --> C["Check attest mandate"]
+ C --> D{"Validate epoch?"}
+ D -->|Yes| E["Pin authorized identifiers"]
+ D -->|No| F["DENIED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_01(input, server_context):
+  ctx = trusted_context()
+  require_attest_mandate(ctx, artifact_id, build_revision)
+  require_current_epoch(ctx)
+  return AuthorizedBuild(ctx, artifact_id, artifact_sha256, build_revision)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T18-01-1 | valid scoped builder | Успех, точная привязка версий и выход соответствует контракту; NOT_RUN |
+| T18-01-2 | foreign tenant | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-01-3 | stale epoch | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-01-4 | read-only mandate | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-01-5 | untrusted ctx | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+
+#### CMP-18.02 — Фиксация артефакта / ALINA-CMP18-ALG02
+
+| ICOM | Описание |
+|---|---|
+| Input | `AuthorizedBuild` от Immutable Artifact Store |
+| Control | SHA-256, chunk_size, max_bytes; TZ-M13; действующая политика CMP-02 |
+| Output | `PinnedArtifact` в CMP-18.03; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, локальная транзакция или ограниченная чистая функция |
+| Переменные | `object_version`, `expected_digest`, `actual_digest`, `bytes_read` |
+| Константы / конфигурация | SHA-256, chunk_size, max_bytes; численные лимиты фиксируются в CMP-15 после измерений, не встраиваются произвольно |
+
+**Алгоритм:** открыть неизменяемую версию через серверный локатор, потоково вычислить SHA-256, сверить заявленный digest и размер; запретить произвольные пути и URL.
+
+**Обоснование:** потоковое хеширование O(B), память O(chunk_size); не хешировать имя файла. Отказ: digest mismatch; downstream не получает успешный результат. Все проверки tenant-scoped, без утечки запрещённых идентификаторов в ошибках.
+
+<details>
+<summary><strong>DFD, UML и схема алгоритма 18.02</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Immutable Artifact Store"] -->|"AuthorizedBuild"| B["CMP-18.02"]
+ P["Policy and limits"] --> B
+ B -->|"PinnedArtifact"| C["CMP-18.03"]
+ B -->|"DomainError"| A
+```
+
+```mermaid
+classDiagram
+ class Step02 {
+  +execute(input) StepResult
+ }
+ class AuthorizedBuild {
+  +scopedIdentity
+ }
+ class PinnedArtifact {
+  +verifiedReference
+ }
+ Step02 ..> AuthorizedBuild : accepts
+ Step02 ..> PinnedArtifact : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-18.02
+ participant P as Trusted adapter
+ A->>B: AuthorizedBuild
+ B->>P: validate scoped references
+ P-->>B: bounded decision
+ alt valid and current
+  B-->>A: PinnedArtifact
+ else invalid or unavailable
+  B-->>A: DomainError
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: checks pass
+ Checking --> Blocked: checks fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve immutable version"]
+ B --> C["Stream bytes and hash"]
+ C --> D{"Compare digest and length?"}
+ D -->|Yes| E["Pin artifact version"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_02(input, server_context):
+  v = resolve_immutable_version(input)
+  digest, size = sha256_stream(v, max_bytes)
+  require(digest == input.artifact_sha256)
+  return PinnedArtifact(v, digest, size)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T18-02-1 | exact bytes | Успех, точная привязка версий и выход соответствует контракту; NOT_RUN |
+| T18-02-2 | modified byte | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-02-3 | missing version | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-02-4 | size limit | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-02-5 | path traversal | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+
+#### CMP-18.03 — Граф происхождения / ALINA-CMP18-ALG03
+
+| ICOM | Описание |
+|---|---|
+| Input | `PinnedArtifact` от Build Registry / Source Registry |
+| Control | max_nodes, max_edges, max_depth; TZ-M13; действующая политика CMP-02 |
+| Output | `DependencyClosure` в CMP-18.04; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, локальная транзакция или ограниченная чистая функция |
+| Переменные | `entity_id`, `activity_id`, `agent_id`, `edges`, `visited`, `active` |
+| Константы / конфигурация | max_nodes, max_edges, max_depth; численные лимиты фиксируются в CMP-15 после измерений, не встраиваются произвольно |
+
+**Алгоритм:** получить точные версии использованных сущностей и действий из доверенных реестров; итеративный DFS с цветами обнаруживает цикл в графе derives; неполный обход запрещает выпуск.
+
+**Обоснование:** PROV-DM Entity Activity Agent; DFS O(V+E), память O(V); граф против плоского списка для транзитивных зависимостей. Отказ: cycle or incomplete graph; downstream не получает успешный результат. Все проверки tenant-scoped, без утечки запрещённых идентификаторов в ошибках.
+
+<details>
+<summary><strong>DFD, UML и схема алгоритма 18.03</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Build Registry / Source Registry"] -->|"PinnedArtifact"| B["CMP-18.03"]
+ P["Policy and limits"] --> B
+ B -->|"DependencyClosure"| C["CMP-18.04"]
+ B -->|"DomainError"| A
+```
+
+```mermaid
+classDiagram
+ class Step03 {
+  +execute(input) StepResult
+ }
+ class PinnedArtifact {
+  +scopedIdentity
+ }
+ class DependencyClosure {
+  +verifiedReference
+ }
+ Step03 ..> PinnedArtifact : accepts
+ Step03 ..> DependencyClosure : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-18.03
+ participant P as Trusted adapter
+ A->>B: PinnedArtifact
+ B->>P: validate scoped references
+ P-->>B: bounded decision
+ alt valid and current
+  B-->>A: DependencyClosure
+ else invalid or unavailable
+  B-->>A: DomainError
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: checks pass
+ Checking --> Blocked: checks fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Load exact dependency edges"]
+ B --> C["Run bounded DFS"]
+ C --> D{"Check cycles and completeness?"}
+ D -->|Yes| E["Freeze closure"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_03(input, server_context):
+  stack = [(root, ENTER)]
+  while stack: visit_exact_version_with_colors(stack, limits)
+  require(no_cycle and complete and all_edges_scoped)
+  return freeze_closure(visited, edges)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T18-03-1 | shared ancestor once | Успех, точная привязка версий и выход соответствует контракту; NOT_RUN |
+| T18-03-2 | cycle | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-03-3 | missing ancestor | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-03-4 | cross tenant edge | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-03-5 | budget exceeded | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+
+#### CMP-18.04 — Проверка SBOM, модели и лицензии / ALINA-CMP18-ALG04
+
+| ICOM | Описание |
+|---|---|
+| Input | `DependencyClosure` от Component Registry |
+| Control | allowed_license_policy, required_metadata; TZ-M13; действующая политика CMP-02 |
+| Output | `VerifiedMetadata` в CMP-18.05; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, локальная транзакция или ограниченная чистая функция |
+| Переменные | `sbom_sha256`, `model_revision`, `license_ref`, `dependency_status` |
+| Константы / конфигурация | allowed_license_policy, required_metadata; численные лимиты фиксируются в CMP-15 после измерений, не встраиваются произвольно |
+
+**Алгоритм:** сверить SBOM с фактическим набором зависимостей и его digest; связать точную ревизию модели и лицензионное решение; неизвестное значение переводит на REVIEW_REQUIRED.
+
+**Обоснование:** проверка по версиям и набору, не по названию пакета; provenance не заменяет проверку лицензии или уязвимостей. Отказ: unknown license; downstream не получает успешный результат. Все проверки tenant-scoped, без утечки запрещённых идентификаторов в ошибках.
+
+<details>
+<summary><strong>DFD, UML и схема алгоритма 18.04</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Component Registry"] -->|"DependencyClosure"| B["CMP-18.04"]
+ P["Policy and limits"] --> B
+ B -->|"VerifiedMetadata"| C["CMP-18.05"]
+ B -->|"DomainError"| A
+```
+
+```mermaid
+classDiagram
+ class Step04 {
+  +execute(input) StepResult
+ }
+ class DependencyClosure {
+  +scopedIdentity
+ }
+ class VerifiedMetadata {
+  +verifiedReference
+ }
+ Step04 ..> DependencyClosure : accepts
+ Step04 ..> VerifiedMetadata : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-18.04
+ participant P as Trusted adapter
+ A->>B: DependencyClosure
+ B->>P: validate scoped references
+ P-->>B: bounded decision
+ alt valid and current
+  B-->>A: VerifiedMetadata
+ else invalid or unavailable
+  B-->>A: DomainError
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: checks pass
+ Checking --> Blocked: checks fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve SBOM and model"]
+ B --> C["Compare dependency set"]
+ C --> D{"Check license policy?"}
+ D -->|Yes| E["Freeze verified metadata"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_04(input, server_context):
+  sbom = resolve_pinned_sbom(input)
+  require(sbom.dependencies == input.actual_dependencies)
+  require(exact_model_revision and license_policy_allows_all)
+  return freeze_metadata(sbom, model, license_decision)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T18-04-1 | matching metadata | Успех, точная привязка версий и выход соответствует контракту; NOT_RUN |
+| T18-04-2 | SBOM mismatch | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-04-3 | floating model tag | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-04-4 | revoked license | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-04-5 | missing dependency | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+
+#### CMP-18.05 — Канонизация манифеста / ALINA-CMP18-ALG05
+
+| ICOM | Описание |
+|---|---|
+| Input | `VerifiedMetadata` от CMP-18.04 |
+| Control | JCS RFC 8785, SHA-256, schema revision; TZ-M13; действующая политика CMP-02 |
+| Output | `CanonicalManifest` в CMP-18.06; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, локальная транзакция или ограниченная чистая функция |
+| Переменные | `artifact_id`, `artifact_sha256`, `build_revision`, `dependencies_sha256`, `sbom_sha256`, `model_revision`, `license_ref`, `manifest_sha256` |
+| Константы / конфигурация | JCS RFC 8785, SHA-256, schema revision; численные лимиты фиксируются в CMP-15 после измерений, не встраиваются произвольно |
+
+**Алгоритм:** отсортировать зависимости по стабильным ключам, канонизировать массив JCS и вычислить dependencies_sha256; канонизировать семь полей манифеста без manifest_sha256, вычислить digest и добавить восьмое поле.
+
+**Обоснование:** RFC 8785 вместо произвольного JSON sort_keys; исключение самоссылки; версия схемы фиксируется отдельно. Отказ: invalid canonical input; downstream не получает успешный результат. Все проверки tenant-scoped, без утечки запрещённых идентификаторов в ошибках.
+
+<details>
+<summary><strong>DFD, UML и схема алгоритма 18.05</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-18.04"] -->|"VerifiedMetadata"| B["CMP-18.05"]
+ P["Policy and limits"] --> B
+ B -->|"CanonicalManifest"| C["CMP-18.06"]
+ B -->|"DomainError"| A
+```
+
+```mermaid
+classDiagram
+ class Step05 {
+  +execute(input) StepResult
+ }
+ class VerifiedMetadata {
+  +scopedIdentity
+ }
+ class CanonicalManifest {
+  +verifiedReference
+ }
+ Step05 ..> VerifiedMetadata : accepts
+ Step05 ..> CanonicalManifest : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-18.05
+ participant P as Trusted adapter
+ A->>B: VerifiedMetadata
+ B->>P: validate scoped references
+ P-->>B: bounded decision
+ alt valid and current
+  B-->>A: CanonicalManifest
+ else invalid or unavailable
+  B-->>A: DomainError
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: checks pass
+ Checking --> Blocked: checks fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Sort dependency records"]
+ B --> C["JCS encode and hash"]
+ C --> D{"Validate manifest fields?"}
+ D -->|Yes| E["Compute manifest digest"]
+ D -->|No| F["INVALID"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_05(input, server_context):
+  deps_digest = sha256(jcs(sorted_dependencies))
+  fields = build_seven_manifest_fields(input, deps_digest)
+  digest = sha256(jcs(fields))
+  return fields_with_manifest_digest(fields, digest)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T18-05-1 | identical reordered fields | Успех, точная привязка версий и выход соответствует контракту; NOT_RUN |
+| T18-05-2 | duplicate key | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-05-3 | nonfinite number | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-05-4 | changed dependency | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-05-5 | self digest excluded | Digest вычисляется без собственного поля, совпадает с эталоном; NOT_RUN |
+
+#### CMP-18.06 — Подпись и верификация / ALINA-CMP18-ALG06
+
+| ICOM | Описание |
+|---|---|
+| Input | `CanonicalManifest` от ManifestSigner |
+| Control | trusted_key_registry, signature_algorithm_policy; TZ-M13; действующая политика CMP-02 |
+| Output | `VerifiedAttestation` в CMP-18.07; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, локальная транзакция или ограниченная чистая функция |
+| Переменные | `manifest_bytes`, `signature`, `key_id`, `signing_policy_revision`, `verification_status` |
+| Константы / конфигурация | trusted_key_registry, signature_algorithm_policy; численные лимиты фиксируются в CMP-15 после измерений, не встраиваются произвольно |
+
+**Алгоритм:** подписать канонические байты полного манифеста с domain separation и tenant binding только доверенным signer; сверить подпись, trust chain, разрешённый алгоритм и отзыв ключа.
+
+**Обоснование:** хеш без подписи не доказывает авторство; секретный ключ остаётся в отдельном signer; алгоритм выбирается профилем ИБ. Отказ: unknown signer; downstream не получает успешный результат. Все проверки tenant-scoped, без утечки запрещённых идентификаторов в ошибках.
+
+<details>
+<summary><strong>DFD, UML и схема алгоритма 18.06</strong></summary>
+
+```mermaid
+flowchart TD
+ A["ManifestSigner"] -->|"CanonicalManifest"| B["CMP-18.06"]
+ P["Policy and limits"] --> B
+ B -->|"VerifiedAttestation"| C["CMP-18.07"]
+ B -->|"DomainError"| A
+```
+
+```mermaid
+classDiagram
+ class Step06 {
+  +execute(input) StepResult
+ }
+ class CanonicalManifest {
+  +scopedIdentity
+ }
+ class VerifiedAttestation {
+  +verifiedReference
+ }
+ Step06 ..> CanonicalManifest : accepts
+ Step06 ..> VerifiedAttestation : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-18.06
+ participant P as Trusted adapter
+ A->>B: CanonicalManifest
+ B->>P: validate scoped references
+ P-->>B: bounded decision
+ alt valid and current
+  B-->>A: VerifiedAttestation
+ else invalid or unavailable
+  B-->>A: DomainError
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: checks pass
+ Checking --> Blocked: checks fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve permitted signer"]
+ B --> C["Sign tenant-bound bytes"]
+ C --> D{"Verify signature and key status?"}
+ D -->|Yes| E["Freeze attestation"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_06(input, server_context):
+  payload = framed(domain, tenant_id, jcs(input))
+  signature = trusted_signer.sign(payload, key_id)
+  require(verify(payload, signature, current_trust_policy))
+  return VerifiedAttestation(input, signature, key_id)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T18-06-1 | verified signature | Успех, точная привязка версий и выход соответствует контракту; NOT_RUN |
+| T18-06-2 | tampered bytes | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-06-3 | wrong tenant | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-06-4 | revoked key | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-06-5 | signer timeout | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+
+#### CMP-18.07 — Транзакционная фиксация / ALINA-CMP18-ALG07
+
+| ICOM | Описание |
+|---|---|
+| Input | `VerifiedAttestation` от ProvenanceStore / CMP-17 |
+| Control | unique identity key, current epoch; TZ-M13; действующая политика CMP-02 |
+| Output | `DurableAttestation` в CMP-18.08; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, локальная транзакция или ограниченная чистая функция |
+| Переменные | `tenant_id`, `artifact_id`, `artifact_sha256`, `build_revision`, `manifest_sha256`, `audit_receipt` |
+| Константы / конфигурация | unique identity key, current epoch; численные лимиты фиксируются в CMP-15 после измерений, не встраиваются произвольно |
+
+**Алгоритм:** проверить неизменность версий и policy; зафиксировать манифест и detached signature как pending с уникальным ключом, получить обязательную квитанцию CMP-17, атомарно перевести в committed; повтор сверяет digest.
+
+**Обоснование:** unique constraint плюс optimistic version CAS; pending не виден потребителю; не имитировать распределённую транзакцию. Отказ: receipt missing; downstream не получает успешный результат. Все проверки tenant-scoped, без утечки запрещённых идентификаторов в ошибках.
+
+<details>
+<summary><strong>DFD, UML и схема алгоритма 18.07</strong></summary>
+
+```mermaid
+flowchart TD
+ A["ProvenanceStore / CMP-17"] -->|"VerifiedAttestation"| B["CMP-18.07"]
+ P["Policy and limits"] --> B
+ B -->|"DurableAttestation"| C["CMP-18.08"]
+ B -->|"DomainError"| A
+```
+
+```mermaid
+classDiagram
+ class Step07 {
+  +execute(input) StepResult
+ }
+ class VerifiedAttestation {
+  +scopedIdentity
+ }
+ class DurableAttestation {
+  +verifiedReference
+ }
+ Step07 ..> VerifiedAttestation : accepts
+ Step07 ..> DurableAttestation : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-18.07
+ participant P as Trusted adapter
+ A->>B: VerifiedAttestation
+ B->>P: validate scoped references
+ P-->>B: bounded decision
+ alt valid and current
+  B-->>A: DurableAttestation
+ else invalid or unavailable
+  B-->>A: DomainError
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: checks pass
+ Checking --> Blocked: checks fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Insert pending with unique key"]
+ B --> C["Obtain CMP-17 receipt"]
+ C --> D{"Check current epoch and CAS?"}
+ D -->|Yes| E["Commit record"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_07(input, server_context):
+  pending = insert_or_match_exact(input, unique_key)
+  receipt = audit_once(pending.identity, pending.manifest_digest)
+  require(receipt.durable and current_epoch())
+  return compare_and_set_committed(pending, receipt)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T18-07-1 | durable committed record | Успех, точная привязка версий и выход соответствует контракту; NOT_RUN |
+| T18-07-2 | duplicate exact | Повтор возвращает ту же запись, без нового манифеста; NOT_RUN |
+| T18-07-3 | duplicate changed | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-07-4 | audit failure | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-07-5 | crash before commit | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+
+#### CMP-18.08 — Выдача и повторная проверка / ALINA-CMP18-ALG08
+
+| ICOM | Описание |
+|---|---|
+| Input | `DurableAttestation` от CMP-18.07 / release gate |
+| Control | deny by default, bounded response; TZ-M13; действующая политика CMP-02 |
+| Output | `ProvenanceManifest` в CMP-01 / authorized owner; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, локальная транзакция или ограниченная чистая функция |
+| Переменные | `record_id`, `current_epoch`, `current_key_status`, `verification_receipt` |
+| Константы / конфигурация | deny by default, bounded response; численные лимиты фиксируются в CMP-15 после измерений, не встраиваются произвольно |
+
+**Алгоритм:** при выдаче перечитать зафиксированные данные, проверить digest, подпись, разрешения на все зависимости и текущую policy; отдавать только поля CMP18Result; исторические записи не перезаписывать при отзыве.
+
+**Обоснование:** разделить историческое свидетельство и актуальное право выпуска; повторная проверка защищает от устаревших разрешений. Отказ: revoked after commit; downstream не получает успешный результат. Все проверки tenant-scoped, без утечки запрещённых идентификаторов в ошибках.
+
+<details>
+<summary><strong>DFD, UML и схема алгоритма 18.08</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-18.07 / release gate"] -->|"DurableAttestation"| B["CMP-18.08"]
+ P["Policy and limits"] --> B
+ B -->|"ProvenanceManifest"| C["CMP-01 / authorized owner"]
+ B -->|"DomainError"| A
+```
+
+```mermaid
+classDiagram
+ class Step08 {
+  +execute(input) StepResult
+ }
+ class DurableAttestation {
+  +scopedIdentity
+ }
+ class ProvenanceManifest {
+  +verifiedReference
+ }
+ Step08 ..> DurableAttestation : accepts
+ Step08 ..> ProvenanceManifest : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-18.08
+ participant P as Trusted adapter
+ A->>B: DurableAttestation
+ B->>P: validate scoped references
+ P-->>B: bounded decision
+ alt valid and current
+  B-->>A: ProvenanceManifest
+ else invalid or unavailable
+  B-->>A: DomainError
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: checks pass
+ Checking --> Blocked: checks fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Load committed attestation"]
+ B --> C["Reverify signature and digest"]
+ C --> D{"Check current dependency rights?"}
+ D -->|Yes| E["Return exact manifest"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_08(input, server_context):
+  record = load_committed(input.identity)
+  require(valid_manifest_digest(record) and verify_current_signature(record))
+  require(all_dependencies_currently_authorized(record))
+  return schema_validate_exact_manifest(record.manifest)
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T18-08-1 | current verified manifest | Успех, точная привязка версий и выход соответствует контракту; NOT_RUN |
+| T18-08-2 | permission revoked | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-08-3 | storage tamper | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-08-4 | dependency withdrawn | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+| T18-08-5 | receipt not committed | Не допустить некорректного выпуска, состояние и причина фиксируются, защищённые данные не раскрываются; NOT_RUN |
+
+<details>
+<summary><strong>ERD — внутренние записи происхождения</strong></summary>
+
+```mermaid
+erDiagram
+ ARTIFACT ||--o{ ATTESTATION : describes
+ ATTESTATION ||--o{ DEPENDENCY : binds
+ ATTESTATION ||--o{ VERIFICATION : checked
+ ATTESTATION ||--|| AUDIT_RECEIPT : committed_by
+ ACTIVITY ||--o{ DEPENDENCY : uses
+ AGENT ||--o{ ACTIVITY : performs
+```
+
+</details>
+
+**Информационная модель.** PK Artifact=(tenant_id,artifact_id,artifact_sha256); PK Attestation=(tenant_id,artifact_id,artifact_sha256,build_revision); immutable manifest_sha256. Dependency PK=(attestation key,entity_id,entity_revision,digest), FK на точную версию; Activity и Agent имеют tenant-scoped ключи и проверенные связи. Verification append-only с key_id, checked_at, policy_revision, decision; audit receipt от CMP-17 связан с точным манифестом. История не удаляется обычным повтором attest; retention и легальное удаление регулируются CMP-14/17.
+
+**Расчёты и ограничения.** SHA-256 потоковых байтов: O(B) времени, O(chunk_size) памяти; граф DFS O(V+E), сортировка зависимости O(V log V); размер хранилища оценивается N*(M+S+R)+E*L, где N — число манифестов, M/S/R — средние байты манифеста/подписи/квитанций, E — количество ссылок, L — средний размер ссылки. Для производительности измерить p95 и максимальные графы на целевом оборудовании. Не объявлять криптографическое соответствие требованиям КИИ/ГИС без отдельного профиля и экспертизы.
+
+**Веб-интерфейс Provenance Explorer (проект).** Карточка версии артефакта, SHA-256 с копированием, граф разрешённых зависимостей, история верификации, раздельные индикаторы «целостность», «подпись», «полнота», «допуск к выпуску». При запрещённом доступе не раскрывать количество или имена скрытых зависимостей; состояние UNKNOWN/REVIEW_REQUIRED не окрашивать как успех. Адаптивная таблица, клавиатурная навигация, текстовые статусы, отсутствие сырых ключей и секретов. Действия через CMP-01/02; прямой доступ браузера к хранилищу запрещён.
+
+**Научная и нормативная база решений:** Luc Moreau, Paolo Missier (ред.), [W3C PROV-DM, 2013, §5.2.1](https://www.w3.org/TR/prov-dm/#term-Derivation) — модель происхождения; Anders Rundgren, Bret Jordan, Samuel Erdtman, [RFC 8785, 2020, §3](https://www.rfc-editor.org/rfc/rfc8785.html#section-3) — канонизация; [RFC 8493 §2.1.3](https://www.rfc-editor.org/rfc/rfc8493.html#section-2.1.3) — контроль содержимого манифестом. DFS: Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, Clifford Stein, Introduction to Algorithms, 4th ed., chapter Elementary Graph Algorithms (библиографическая ссылка, не заявлено чтение издания). ГОСТ 19.701-90 и ГОСТ Р 59795-2021 — ориентиры оформления и содержания, формальная графическая экспертиза открыта. ALINA-specific: политика, границы транзакции, tenant binding, лимиты, UI.
+
+**Статус:** 8 блоков, 42 схемы, 40 проектных тестовых сценариев. Runtime NOT_RUN, NOT_QUALIFIED; подпись, реальные ключи, интеграция CMP-17 и CI требуют реализации. Mermaid grammar и визуальное отображение проверяются отдельно.
+
 ## CMP-19 — Profile Factory (FULL)
 **Трасса:** SYS-G13, SYS-G18, SYS-G16, SYS-G22 → FULL-T19; ADR-FTH-006, ADR-FTH-008; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP19Request` / `CMP19Result`.
 
