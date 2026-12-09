@@ -1,0 +1,15 @@
+test_actual_over_limit (test_cmp01_admission.AdmissionTests.test_actual_over_limit) ... ok
+test_adapter_no_progress (test_cmp01_admission.AdmissionTests.test_adapter_no_progress) ... ok
+test_bad_framing (test_cmp01_admission.AdmissionTests.test_bad_framing) ... ok
+test_cancel (test_cmp01_admission.AdmissionTests.test_cancel) ... ok
+test_declared_over_limit (test_cmp01_admission.AdmissionTests.test_declared_over_limit) ... ok
+test_exact_limit_and_release (test_cmp01_admission.AdmissionTests.test_exact_limit_and_release) ... ok
+test_incomplete (test_cmp01_admission.AdmissionTests.test_incomplete) ... ok
+test_media (test_cmp01_admission.AdmissionTests.test_media) ... ok
+test_overload (test_cmp01_admission.AdmissionTests.test_overload) ... ok
+test_timeout (test_cmp01_admission.AdmissionTests.test_timeout) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.019s
+
+OK

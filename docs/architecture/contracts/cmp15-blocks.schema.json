@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp15-blocks.schema.json",
+  "$defs": {
+    "AuthorizedBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "agent_id",
+        "authorization_handle",
+        "deadline_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP15Request"
+        },
+        "agent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deadline_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PinnedDependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "kb",
+        "prompt",
+        "rag",
+        "model_revision",
+        "dependency_digests"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedBinding"
+        },
+        "kb": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/KBVersion"
+        },
+        "prompt": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/PromptTemplateVersion"
+        },
+        "rag": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/RAGProfileVersion"
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dependency_digests": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      }
+    },
+    "CompatibleTuple": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pinned",
+        "model_window",
+        "budget",
+        "output_schema_ref",
+        "tool_policy_ref",
+        "compatibility_receipt"
+      ],
+      "properties": {
+        "pinned": {
+          "$ref": "#/$defs/PinnedDependencies"
+        },
+        "model_window": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "budget": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/RetrievalBudget"
+        },
+        "output_schema_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tool_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "compatibility_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "FingerprintedTuple": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "compatible",
+        "candidate_sha256",
+        "canonical_handle",
+        "digest_profile"
+      ],
+      "properties": {
+        "compatible": {
+          "$ref": "#/$defs/CompatibleTuple"
+        },
+        "candidate_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "canonical_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest_profile": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ApprovedConfigReview": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/EvaluationReceipt"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "APPROVED"
+            },
+            "critical_defects": {
+              "const": 0
+            }
+          }
+        }
+      ]
+    },
+    "ApprovedTuple": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fingerprinted",
+        "review"
+      ],
+      "properties": {
+        "fingerprinted": {
+          "$ref": "#/$defs/FingerprintedTuple"
+        },
+        "review": {
+          "$ref": "#/$defs/ApprovedConfigReview"
+        }
+      }
+    },
+    "ApprovedConfigManifest": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/AgentDesignManifest"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "APPROVED"
+            },
+            "rag_profile_version": {
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "const": "APPROVED"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RegisteredManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approved",
+        "manifest",
+        "binding",
+        "commit_receipt"
+      ],
+      "properties": {
+        "approved": {
+          "$ref": "#/$defs/ApprovedTuple"
+        },
+        "manifest": {
+          "$ref": "#/$defs/ApprovedConfigManifest"
+        },
+        "binding": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/AgentBinding"
+        },
+        "commit_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ApprovedConfigResult": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP15Result"
+        },
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/ApprovedConfigManifest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AuthorizedConfigCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "agent_id",
+        "operation",
+        "expected_digest",
+        "target_digest",
+        "authorization_handle"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ServerContext"
+        },
+        "agent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "enum": [
+            "ACTIVATE",
+            "ROLLBACK",
+            "REVOKE"
+          ]
+        },
+        "expected_digest": {
+          "oneOf": [
+            {
+              "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ConfigLifecycleReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent_id",
+        "operation",
+        "target_digest",
+        "active_digest",
+        "revocation_epoch",
+        "commit_receipt",
+        "invalidation_event_id"
+      ],
+      "properties": {
+        "agent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "enum": [
+            "ACTIVATE",
+            "ROLLBACK",
+            "REVOKE"
+          ]
+        },
+        "target_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "active_digest": {
+          "oneOf": [
+            {
+              "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "commit_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "invalidation_event_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

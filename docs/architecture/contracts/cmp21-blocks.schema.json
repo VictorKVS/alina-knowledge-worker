@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AuthorizedBacktest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP21Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PinnedBacktestInputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "preprocessing_sha256",
+        "model_revision",
+        "index_revision",
+        "manifest_handle"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedBacktest"
+        },
+        "preprocessing_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "index_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manifest_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ForecastTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_ref",
+        "event_at"
+      ],
+      "properties": {
+        "target_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "SealedTemporalSplit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pinned",
+        "train_handle",
+        "truth_handle",
+        "grid",
+        "split_receipt"
+      ],
+      "properties": {
+        "pinned": {
+          "$ref": "#/$defs/PinnedBacktestInputs"
+        },
+        "train_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "truth_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grid": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ForecastTarget"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "split_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "IsolatedPredictorInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "grid",
+        "origin",
+        "algorithm_sha256",
+        "baseline_sha256",
+        "transform_sha256",
+        "sandbox_handle"
+      ],
+      "properties": {
+        "train": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/TemporalRecord"
+          },
+          "minItems": 1
+        },
+        "grid": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ForecastTarget"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "origin": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "algorithm_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "baseline_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "transform_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "sandbox_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PredictionPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_ref",
+        "predicted",
+        "baseline_predicted"
+      ],
+      "properties": {
+        "target_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "predicted": {
+          "type": "number"
+        },
+        "baseline_predicted": {
+          "type": "number"
+        }
+      }
+    },
+    "SealedPredictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "split_sha256",
+        "points",
+        "prediction_sha256",
+        "seal_receipt"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PredictionPoint"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "prediction_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "seal_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "BacktestMatchInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "predictions",
+        "split_handle",
+        "evaluator_handle"
+      ],
+      "properties": {
+        "predictions": {
+          "$ref": "#/$defs/SealedPredictions"
+        },
+        "split_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evaluator_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "MatchedForecastPairs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "matched",
+        "pairs",
+        "coverage_receipt"
+      ],
+      "properties": {
+        "matched": {
+          "$ref": "#/$defs/BacktestMatchInput"
+        },
+        "pairs": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/ForecastPair"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "coverage_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ScoredBacktest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "matched",
+        "mae",
+        "baseline_mae",
+        "sample_count",
+        "metric_revision"
+      ],
+      "properties": {
+        "matched": {
+          "$ref": "#/$defs/MatchedForecastPairs"
+        },
+        "mae": {
+          "type": "number",
+          "minimum": 0
+        },
+        "baseline_mae": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "metric_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

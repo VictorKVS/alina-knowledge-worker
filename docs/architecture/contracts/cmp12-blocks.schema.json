@@ -1,0 +1,433 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp12-blocks.schema.json",
+  "$defs": {
+    "AuthorizedRagTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "requirement_revision",
+        "authorization_handle",
+        "profile_revision"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP12Request"
+        },
+        "requirement_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profile_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "FrozenDev": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "dev_handle",
+        "dev_split_sha256",
+        "criterion_sha256",
+        "split_receipt"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedRagTask"
+        },
+        "dev_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dev_split_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "criterion_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "split_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "RagVariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_id",
+        "chunk_policy",
+        "encoder_revision",
+        "metric",
+        "index_algorithm"
+      ],
+      "properties": {
+        "candidate_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "chunk_policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encoder_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metric": {
+          "enum": [
+            "COSINE",
+            "DOT",
+            "L2"
+          ]
+        },
+        "index_algorithm": {
+          "enum": [
+            "EXACT",
+            "ANN"
+          ]
+        }
+      }
+    },
+    "CandidateSpace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dev",
+        "variants",
+        "candidate_limit"
+      ],
+      "properties": {
+        "dev": {
+          "$ref": "#/$defs/FrozenDev"
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RagVariant"
+          },
+          "minItems": 1
+        },
+        "candidate_limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "RagPipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "variant",
+        "retrieval_mode",
+        "reranker_ref",
+        "fusion_policy",
+        "pipeline_digest",
+        "budget"
+      ],
+      "properties": {
+        "variant": {
+          "$ref": "#/$defs/RagVariant"
+        },
+        "retrieval_mode": {
+          "enum": [
+            "LEXICAL",
+            "VECTOR",
+            "HYBRID",
+            "GRAPH_HYBRID"
+          ]
+        },
+        "reranker_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "fusion_policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pipeline_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "budget": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/RetrievalBudget"
+        }
+      }
+    },
+    "FeasiblePipelines": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "space",
+        "pipelines"
+      ],
+      "properties": {
+        "space": {
+          "$ref": "#/$defs/CandidateSpace"
+        },
+        "pipelines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RagPipeline"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "FrozenExperiment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feasible",
+        "experiment_id",
+        "hardware_profile",
+        "trial_count",
+        "deadline_handle"
+      ],
+      "properties": {
+        "feasible": {
+          "$ref": "#/$defs/FeasiblePipelines"
+        },
+        "experiment_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hardware_profile": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trial_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "deadline_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "RagTrial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trial_id",
+        "candidate_digest",
+        "case_id",
+        "result_handle",
+        "status",
+        "latency_ms",
+        "resource_usage_handle"
+      ],
+      "properties": {
+        "trial_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "FAILED",
+            "TIMEOUT",
+            "BLOCKED"
+          ]
+        },
+        "latency_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resource_usage_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "TrialLedger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "experiment",
+        "trials"
+      ],
+      "properties": {
+        "experiment": {
+          "$ref": "#/$defs/FrozenExperiment"
+        },
+        "trials": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RagTrial"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "RagCandidateScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_digest",
+        "recall",
+        "ndcg",
+        "p95_ms",
+        "cost_record_handle",
+        "hard_pass"
+      ],
+      "properties": {
+        "candidate_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "recall": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "ndcg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "p95_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cost_record_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hard_pass": {
+          "type": "boolean"
+        }
+      }
+    },
+    "CandidateScores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ledger",
+        "scores",
+        "metric_revision"
+      ],
+      "properties": {
+        "ledger": {
+          "$ref": "#/$defs/TrialLedger"
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RagCandidateScore"
+          },
+          "minItems": 1
+        },
+        "metric_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "MvpRagCandidate": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/RAGProfileVersion"
+        },
+        {
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "const": "CANDIDATE"
+            },
+            "max_hops": {
+              "maximum": 2
+            },
+            "top_k": {
+              "maximum": 10
+            },
+            "max_context_tokens": {
+              "maximum": 2048
+            }
+          }
+        }
+      ]
+    },
+    "SelectedRagProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scores",
+        "profile",
+        "candidate_digest",
+        "pareto_front",
+        "selection_receipt"
+      ],
+      "properties": {
+        "scores": {
+          "$ref": "#/$defs/CandidateScores"
+        },
+        "profile": {
+          "$ref": "#/$defs/MvpRagCandidate"
+        },
+        "candidate_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "pareto_front": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "selection_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CandidateRagResult": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP12Result"
+        },
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/MvpRagCandidate"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

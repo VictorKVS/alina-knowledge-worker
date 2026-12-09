@@ -1,0 +1,71 @@
+name: FATHER Architecture Quality Gate
+on:
+  pull_request:
+    paths:
+      - 'docs/architecture/**'
+      - 'docs/04_TECHNICAL_SPECIFICATION.md'
+      - 'tests/architecture/**'
+      - 'tools/architecture/**'
+      - '.github/workflows/father-architecture-quality.yml'
+  push:
+    branches:
+      - 'docs/alina-target-architecture-otus-01-30'
+    paths:
+      - 'docs/architecture/**'
+      - 'docs/04_TECHNICAL_SPECIFICATION.md'
+      - 'tests/architecture/**'
+      - 'tools/architecture/**'
+      - '.github/workflows/father-architecture-quality.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: father-arch-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  python-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned validation tools
+        run: |
+          python -m pip install --disable-pip-version-check "jsonschema==4.23.0" "PyYAML==6.0.2" "pytest==8.3.4" "openapi-spec-validator==0.7.2"
+      - name: Unit/static checks, not runtime qualification
+        run: |
+          python -m pytest -q tests/architecture/test_c4_static.py tests/architecture/test_father_arch_contracts.py tests/architecture/test_father_design_dossiers.py tests/architecture/test_capacity_model.py tests/architecture/test_kb_schema_semantics.py tests/architecture/test_agent_design_reference_contract.py tests/architecture/test_security_reference.py tests/architecture/test_domain_ports.py tests/architecture/test_full_design_models.py
+      - name: Validate OpenAPI 3.1 with canonical JSON Schema bundle
+        run: python tools/architecture/validate_openapi.py
+  structurizr-dsl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Official Structurizr validate
+        run: |
+          docker run --rm -v "$PWD:/usr/local/structurizr" -w /usr/local/structurizr \
+            structurizr/structurizr:2026.09.19-noble \
+            validate -workspace docs/architecture/c4/alina.dsl
+      - name: Export C4 views as Mermaid diagrams
+        run: |
+          mkdir -p build/architecture/mermaid
+          docker run --rm -v "$PWD:/usr/local/structurizr" -w /usr/local/structurizr \
+            structurizr/structurizr:2026.09.19-noble \
+            export -workspace docs/architecture/c4/alina.dsl -format mermaid -output build/architecture/mermaid
+          python - <<'PY'
+          from pathlib import Path
+          files=list(Path("build/architecture/mermaid").glob("*"))
+          print("Exported view files:",len(files),[f.name for f in files])
+          assert len(files)>=10, f"Expected at least 10 C4 diagrams, found {len(files)}"
+          assert all(f.stat().st_size>20 for f in files), "Empty export detected"
+          PY
+      - name: Upload architecture-as-code diagrams
+        uses: actions/upload-artifact@v4
+        with:
+          name: father-alina-c4-mermaid
+          path: build/architecture/mermaid/
+          if-no-files-found: error
+          retention-days: 30

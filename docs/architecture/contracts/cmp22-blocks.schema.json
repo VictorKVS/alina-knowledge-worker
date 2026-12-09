@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AuthorizedExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle",
+        "recipient_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP22Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "recipient_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "FrozenExportSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "members",
+        "closure_receipt"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedExport"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/ExportMember"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "closure_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PermittedExportProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frozen",
+        "members",
+        "license_receipt",
+        "projection_sha256"
+      ],
+      "properties": {
+        "frozen": {
+          "$ref": "#/$defs/FrozenExportSet"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/ExportMember"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "license_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "projection_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "SafeExportPaths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projection",
+        "path_policy_revision",
+        "path_receipt"
+      ],
+      "properties": {
+        "projection": {
+          "$ref": "#/$defs/PermittedExportProjection"
+        },
+        "path_policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "SealedExportPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "safe",
+        "manifest_sha256",
+        "payload_sha256",
+        "payload_handle",
+        "size_bytes"
+      ],
+      "properties": {
+        "safe": {
+          "$ref": "#/$defs/SafeExportPaths"
+        },
+        "manifest_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "payload_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "payload_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "SignedExportPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sealed",
+        "signature_ref",
+        "review_receipt",
+        "verification_receipt"
+      ],
+      "properties": {
+        "sealed": {
+          "$ref": "#/$defs/SealedExportPayload"
+        },
+        "signature_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "review_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verification_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ConfirmedExportDelivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signed",
+        "delivery_intent_id",
+        "delivery_receipt_id",
+        "acknowledged_at",
+        "state"
+      ],
+      "properties": {
+        "signed": {
+          "$ref": "#/$defs/SignedExportPayload"
+        },
+        "delivery_intent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "delivery_receipt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "acknowledged_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "state": {
+          "const": "DELIVERED"
+        }
+      }
+    },
+    "ExportDeliveryAudit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "delivery",
+        "audit",
+        "commit_handle"
+      ],
+      "properties": {
+        "delivery": {
+          "$ref": "#/$defs/ConfirmedExportDelivery"
+        },
+        "audit": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/AuditReceipt"
+        },
+        "commit_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

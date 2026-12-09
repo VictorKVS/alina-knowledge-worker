@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp09-blocks.schema.json",
+  "$defs": {
+    "AuthorizedExecution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "query_handle",
+        "plan_receipt",
+        "deadline_handle",
+        "authorization_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP09Request"
+        },
+        "query_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plan_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deadline_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "SearchScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "execution",
+        "graph_revision",
+        "index_revision",
+        "model_revision",
+        "allowed_ids_handle"
+      ],
+      "properties": {
+        "execution": {
+          "$ref": "#/$defs/AuthorizedExecution"
+        },
+        "graph_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "index_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "allowed_ids_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "RetrievalHit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "rank",
+        "score"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "score": {
+          "type": "number"
+        }
+      }
+    },
+    "LexicalHits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "hits"
+      ],
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/SearchScope"
+        },
+        "hits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RetrievalHit"
+          }
+        }
+      }
+    },
+    "VectorHits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "hits"
+      ],
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/SearchScope"
+        },
+        "hits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RetrievalHit"
+          }
+        }
+      }
+    },
+    "FusionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "lexical",
+        "vector"
+      ],
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/SearchScope"
+        },
+        "lexical": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/LexicalHits"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vector": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/VectorHits"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "anyOf": [
+        {
+          "properties": {
+            "lexical": {
+              "type": "object"
+            }
+          }
+        },
+        {
+          "properties": {
+            "vector": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "RankedSeeds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input",
+        "seeds"
+      ],
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/FusionInput"
+        },
+        "seeds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RetrievalHit"
+          }
+        }
+      }
+    },
+    "CandidatePaths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ranked",
+        "paths",
+        "truncated"
+      ],
+      "properties": {
+        "ranked": {
+          "$ref": "#/$defs/RankedSeeds"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/GraphPathProof"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ValidatedEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidates",
+        "evidence",
+        "paths"
+      ],
+      "properties": {
+        "candidates": {
+          "$ref": "#/$defs/CandidatePaths"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/EvidenceLink"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/GraphPathProof"
+          }
+        }
+      }
+    },
+    "PackedContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "validated",
+        "context",
+        "context_digest"
+      ],
+      "properties": {
+        "validated": {
+          "$ref": "#/$defs/ValidatedEvidence"
+        },
+        "context": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/EvidenceContext"
+        },
+        "context_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    }
+  }
+}

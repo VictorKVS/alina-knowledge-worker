@@ -1,0 +1,80 @@
+{
+  "component": "CMP-22",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp22-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "22.01",
+      "method": "authorizeExport",
+      "input": "CMP22Request",
+      "output": "AuthorizedExport",
+      "receiver": "22.02",
+      "error": "DomainError",
+      "invariants": "Отдельный мандат export, доверенный recipient, цель, scope, срок; право чтения не означает передачу."
+    },
+    {
+      "id": "22.02",
+      "method": "freezeExportSet",
+      "input": "AuthorizedExport",
+      "output": "FrozenExportSet",
+      "receiver": "22.03",
+      "error": "DomainError",
+      "invariants": "Точные версии CMP-18, транзитивное замыкание зависимостей, полнота и лимиты; не допускать необъявленные объекты."
+    },
+    {
+      "id": "22.03",
+      "method": "minimizeExport",
+      "input": "FrozenExportSet",
+      "output": "PermittedExportProjection",
+      "receiver": "22.04",
+      "error": "DomainError",
+      "invariants": "Пересечение scope и лицензий для всех данных/метаданных; изменение состава требует нового согласования digest."
+    },
+    {
+      "id": "22.04",
+      "method": "validateExportPaths",
+      "input": "PermittedExportProjection",
+      "output": "SafeExportPaths",
+      "receiver": "22.05",
+      "error": "DomainError",
+      "invariants": "Canonical relative paths, исключить traversal, абсолютные пути, symlinks, special files, коллизии и превышение бюджета; открыть только immutable ID."
+    },
+    {
+      "id": "22.05",
+      "method": "sealExport",
+      "input": "SafeExportPaths",
+      "output": "SealedExportPayload",
+      "receiver": "22.06",
+      "error": "DomainError",
+      "invariants": "Потоковые точные байты, member digest/size, manifest и payload SHA-256; закрытое временное хранилище."
+    },
+    {
+      "id": "22.06",
+      "method": "signExport",
+      "input": "SealedExportPayload",
+      "output": "SignedExportPayload",
+      "receiver": "22.07",
+      "error": "DomainError",
+      "invariants": "Независимый review точного manifest/payload, recipient и scope; доверенный signer, проверка подписи и текущих прав; защищённый транспорт отдельно."
+    },
+    {
+      "id": "22.07",
+      "method": "deliverExport",
+      "input": "SignedExportPayload",
+      "output": "ConfirmedExportDelivery",
+      "receiver": "22.08",
+      "error": "DomainError",
+      "invariants": "Повторная авторизация и epoch, durable intent, передача exact bytes, подтверждение получателя; при неопределённости reconciliation, не слепой retry."
+    },
+    {
+      "id": "22.08",
+      "method": "auditExport",
+      "input": "ConfirmedExportDelivery",
+      "output": "CMP22Result",
+      "receiver": "Authorized caller",
+      "error": "DomainError",
+      "invariants": "Сверить delivery receipt, записать durable CMP-17 аудит, повторно проверить право выдачи; DELIVERED только при подтверждении, факт передачи сохранять даже при последующем отказе."
+    }
+  ]
+}

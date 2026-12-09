@@ -1,0 +1,274 @@
+openapi: 3.1.0
+info:
+  title: ALINA Knowledge and Agent Design - ARCHITECTURE DRAFT
+  version: 0.1.0
+  description: |
+    Architectural interface proposals. Not implemented and not qualified.
+    Enforce authenticated principal at transport layer; do not trust principal_id supplied
+    in client body without identity binding. This contract requires implementation-level
+    authorisation, ACL/revocation checks and independent review before release.
+servers:
+  - url: https://alina.internal.invalid
+    description: Illustrative internal URL; not a deployed service
+security:
+  - BearerAuth: []
+tags:
+  - name: Access
+  - name: Knowledge
+  - name: Agents
+paths:
+  /v1/jobs:
+    post:
+      tags: [Access]
+      operationId: admitJob
+      summary: Admit an authenticated job, not execute or release its result
+      x-father-cmp: CMP-01
+      x-father-test: [TZ-T01, TZ-T08]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobAdmissionCommand'}
+      responses:
+        '202':
+          description: Durable admission receipt or authorized idempotent replay
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobReceipt'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/AdmissionError'}
+        '408': {$ref: '#/components/responses/AdmissionError'}
+        '409': {$ref: '#/components/responses/AdmissionError'}
+        '413': {description: Request exceeds configured byte limit}
+        '415': {description: Unsupported media type or content encoding}
+        '431': {description: Request headers exceed configured limit}
+        '503': {$ref: '#/components/responses/AdmissionError'}
+  /v1/policy/decisions:
+    post:
+      tags: [Access]
+      operationId: evaluatePolicy
+      summary: Evaluate own scoped access, not a transferable authorization token
+      description: Server binds identity, purpose, tenant and policy snapshot. Only an authorized self-check receives a minimal audited decision; indeterminate evaluation fails closed.
+      x-father-cmp: CMP-02
+      x-father-test: [IAM-T01, IAM-T02, IAM-T03, TZ-T01, TZ-T06, TZ-T12, TZ-T14]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyCheckCommand'}
+      responses:
+        '200':
+          description: Current audited ALLOW or DENY for the authenticated caller only
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyCheckReceipt'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/AdmissionError'}
+        '503': {$ref: '#/components/responses/AdmissionError'}
+  /v1/kb/candidates:
+    post:
+      tags: [Knowledge]
+      operationId: createKBCandidate
+      summary: Construct a candidate KB manifest only, never publish
+      x-father-cmp: CMP-14
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KBCreateCommand'}
+      responses:
+        '202':
+          description: Candidate accepted for validation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KBCandidateReceipt'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '503': {$ref: '#/components/responses/FailClosed'}
+  /v1/kb/{kb_id}/versions/{version}/review:
+    post:
+      tags: [Knowledge]
+      operationId: reviewKBVersion
+      summary: Record independent reviewer decision; never infer approval from role text
+      x-father-cmp: CMP-14
+      parameters:
+        - {$ref: '#/components/parameters/kb_id'}
+        - {$ref: '#/components/parameters/version'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KBReviewCommand'}
+      responses:
+        '200':
+          description: Human review receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReviewDecision'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '503': {$ref: '#/components/responses/FailClosed'}
+  /v1/kb/{kb_id}/versions/{version}/publish:
+    post:
+      tags: [Knowledge]
+      operationId: publishKBVersion
+      summary: Publish immutable approved KBVersion after policy and evidence gate
+      x-father-cmp: CMP-14
+      parameters:
+        - {$ref: '#/components/parameters/kb_id'}
+        - {$ref: '#/components/parameters/version'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KBPublishCommand'}
+      responses:
+        '200':
+          description: Published version manifest
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KBVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/FailClosed'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+  /v1/kb/{kb_id}/versions/{version}/revoke:
+    post:
+      tags: [Knowledge]
+      operationId: revokeKBVersion
+      summary: Deny-at-read immediately and coordinate cache/index invalidation
+      x-father-cmp: CMP-14
+      parameters:
+        - {$ref: '#/components/parameters/kb_id'}
+        - {$ref: '#/components/parameters/version'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KBRevokeCommand'}
+      responses:
+        '200':
+          description: Revocation receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KBRevocationReceipt'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '503': {$ref: '#/components/responses/FailClosed'}
+  /v1/agents/knowledge/query:
+    post:
+      tags: [Agents]
+      operationId: scopedAgentKnowledgeQuery
+      summary: Agent-scoped retrieval; never allow direct DB access
+      x-father-cmp: CMP-16/08/09
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentQueryCommand'}
+      responses:
+        '200':
+          description: Policy-filtered evidence with versioned provenance or empty
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopedRetrievalResponse'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/FailClosed'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+  /v1/agents/designs:
+    post:
+      tags: [Agents]
+      operationId: proposeAgentDesign
+      summary: Store draft Prompt and RAG candidates; no auto deployment
+      x-father-cmp: CMP-11/12
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentDesignCommand'}
+      responses:
+        '202':
+          description: Candidate design; not approved for agent runtime
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentDesignCandidateReceipt'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '503': {$ref: '#/components/responses/FailClosed'}
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque-or-JWT-per-ADR
+  parameters:
+    kb_id: {name: kb_id, in: path, required: true, schema: {type: string, minLength: 1}}
+    version: {name: version, in: path, required: true, schema: {type: string, minLength: 1}}
+  responses:
+    AdmissionError:
+      description: Redacted domain error, no raw command or credential
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/DomainError'}
+    Forbidden: {description: Authenticated caller lacks permission; no sensitive details}
+    Conflict: {description: "Invalid version, lifecycle transition, or configuration fingerprint"}
+    Unauthenticated: {description: Authentication required}
+    FailClosed: {description: Policy cannot be evaluated; never allow unrestricted fallback}
+  schemas:
+    AgentDesignCandidateReceipt:
+      $ref: './alina-core-draft.schema.json#/$defs/AgentDesignCandidateReceipt'
+    AgentDesignCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/AgentDesignCommand'
+    AgentQueryCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/AgentQueryCommand'
+    KBRevocationReceipt:
+      $ref: './alina-core-draft.schema.json#/$defs/KBRevocationReceipt'
+    KBRevokeCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/KBRevokeCommand'
+    KBPublishCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/KBPublishCommand'
+    KBReviewCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/KBReviewCommand'
+    KBCandidateReceipt:
+      $ref: './alina-core-draft.schema.json#/$defs/KBCandidateReceipt'
+    KBCreateCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/KBCreateCommand'
+    PolicyCheckCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/PolicyCheckCommand'
+    PolicyCheckReceipt:
+      $ref: './alina-core-draft.schema.json#/$defs/PolicyCheckReceipt'
+    JobAdmissionCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/JobAdmissionCommand'
+    JobReceipt:
+      $ref: './alina-core-draft.schema.json#/$defs/JobReceipt'
+    DomainError:
+      $ref: './alina-core-draft.schema.json#/$defs/DomainError'
+    PolicyDecision:
+      $ref: './alina-core-draft.schema.json#/$defs/PolicyDecision'
+    KBCandidate:
+      $ref: './alina-core-draft.schema.json#/$defs/KBCandidate'
+    ReviewDecision:
+      $ref: './alina-core-draft.schema.json#/$defs/ReviewDecision'
+    KBVersion:
+      $ref: './alina-core-draft.schema.json#/$defs/KBVersion'
+    RevocationRecord:
+      $ref: './alina-core-draft.schema.json#/$defs/RevocationRecord'
+    ScopedRetrievalRequest:
+      $ref: './alina-core-draft.schema.json#/$defs/ScopedRetrievalRequest'
+    ScopedRetrievalResponse:
+      $ref: './alina-core-draft.schema.json#/$defs/ScopedRetrievalResponse'
+    AgentDesignManifest:
+      $ref: './alina-core-draft.schema.json#/$defs/AgentDesignManifest'

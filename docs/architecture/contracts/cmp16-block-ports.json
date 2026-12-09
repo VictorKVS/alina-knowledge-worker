@@ -1,0 +1,80 @@
+{
+  "component": "CMP-16",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp16-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "16.01",
+      "method": "admitTransport",
+      "input": "KnowledgeTransportAdmission",
+      "output": "AuthenticatedEnvelope",
+      "receiver": "16.02",
+      "error": "DomainError",
+      "invariants": "Проверить транспорт, размер, JSON, identity; ctx только серверный; query ≤16384."
+    },
+    {
+      "id": "16.02",
+      "method": "authorizeAgent",
+      "input": "AuthenticatedEnvelope",
+      "output": "AuthorizedAgentQuery",
+      "receiver": "16.03",
+      "error": "DomainError",
+      "invariants": "Разрешить уникальный binding из доверенного контекста; совпадение tenant/principal/purpose, TTL и текущая политика."
+    },
+    {
+      "id": "16.03",
+      "method": "resolveKnowledge",
+      "input": "AuthorizedAgentQuery",
+      "output": "BoundKnowledgeQuery",
+      "receiver": "16.04",
+      "error": "DomainError",
+      "invariants": "Точная PUBLISHED KB, версия и scope intersection; не latest."
+    },
+    {
+      "id": "16.04",
+      "method": "boundQuery",
+      "input": "BoundKnowledgeQuery",
+      "output": "BoundedQuery",
+      "receiver": "16.05",
+      "error": "DomainError",
+      "invariants": "Серверный профиль, min лимитов, deadline и admission; при перегрузке fail closed."
+    },
+    {
+      "id": "16.05",
+      "method": "planKnowledge",
+      "input": "BoundedQuery",
+      "output": "BoundPlan",
+      "receiver": "16.06",
+      "error": "DomainError",
+      "invariants": "CMP08Request из ctx/query/kb/budget; trusted scope handle вне публичного DTO; проверить plan scope, digest, версию и epoch."
+    },
+    {
+      "id": "16.06",
+      "method": "retrieveKnowledge",
+      "input": "BoundPlan",
+      "output": "RetrievedEvidence",
+      "receiver": "16.07",
+      "error": "DomainError",
+      "invariants": "CMP09Request с ctx/plan; перепроверить основания каждого evidence, budget и epoch; timeout не NO_EVIDENCE."
+    },
+    {
+      "id": "16.07",
+      "method": "shapeResponse",
+      "input": "RetrievedEvidence",
+      "output": "ScopedResponse",
+      "receiver": "16.08",
+      "error": "DomainError",
+      "invariants": "Отфильтровать evidence, убрать paths/scores, проверить статус и top_k; digest только точного ответа."
+    },
+    {
+      "id": "16.08",
+      "method": "releaseKnowledge",
+      "input": "ScopedResponse",
+      "output": "CMP16Result",
+      "receiver": "Authorized caller",
+      "error": "DomainError",
+      "invariants": "Повторная авторизация, TTL и epoch fence; durable receipt CMP-17 связан с binding и response digest; no-store; ошибки без скрытых метаданных."
+    }
+  ]
+}

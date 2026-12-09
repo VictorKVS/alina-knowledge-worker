@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp03-blocks.schema.json",
+  "$defs": {
+    "AuthorizedHandle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle",
+        "expires_at"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP03Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "StagedBytes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "stage_id",
+        "source_revision",
+        "size_bytes"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedHandle"
+        },
+        "stage_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10485760
+        }
+      }
+    },
+    "VerifiedBlob": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "actual_sha256"
+      ],
+      "properties": {
+        "stage": {
+          "$ref": "#/$defs/StagedBytes"
+        },
+        "actual_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "ClassifiedBlob": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blob",
+        "media_observed",
+        "classification",
+        "license_ref",
+        "scan_result",
+        "scan_revision"
+      ],
+      "properties": {
+        "blob": {
+          "$ref": "#/$defs/VerifiedBlob"
+        },
+        "media_observed": {
+          "enum": [
+            "text/plain",
+            "text/markdown",
+            "application/pdf"
+          ]
+        },
+        "classification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "scan_result": {
+          "const": "PASS"
+        },
+        "scan_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "SourcePassportCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "classified",
+        "source",
+        "origin_ref"
+      ],
+      "properties": {
+        "classified": {
+          "$ref": "#/$defs/ClassifiedBlob"
+        },
+        "source": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/SourceVersionRef"
+        },
+        "origin_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "StoredObjectRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passport",
+        "object_id",
+        "write_receipt",
+        "deduplicated"
+      ],
+      "properties": {
+        "passport": {
+          "$ref": "#/$defs/SourcePassportCandidate"
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "write_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deduplicated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "IntakeCommitOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receipt",
+        "outbox_event_id",
+        "commit_receipt",
+        "ctx"
+      ],
+      "properties": {
+        "receipt": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/IntakeReceipt"
+        },
+        "outbox_event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ctx": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ServerContext"
+        }
+      }
+    },
+    "IntakeFailure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error",
+        "stage",
+        "cleanup_ref"
+      ],
+      "properties": {
+        "error": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/DomainError"
+        },
+        "stage": {
+          "enum": [
+            "03.01",
+            "03.02",
+            "03.03",
+            "03.04",
+            "03.05",
+            "03.06",
+            "03.07"
+          ]
+        },
+        "cleanup_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "IntakeReleaseInput": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/IntakeCommitOutcome"
+        },
+        {
+          "$ref": "#/$defs/IntakeFailure"
+        }
+      ]
+    }
+  }
+}

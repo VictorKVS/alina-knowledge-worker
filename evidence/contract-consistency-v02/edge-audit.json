@@ -1,0 +1,1130 @@
+{
+  "components": 22,
+  "blocks": 181,
+  "canonical_definitions": 111,
+  "local_definitions": 239,
+  "domain_ports": 22,
+  "issues": [],
+  "edges": [
+    {
+      "source": "01.01",
+      "target": "01.02",
+      "output": "EnvelopeRef",
+      "input": "IdentityInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "01.02",
+      "target": "01.03",
+      "output": "ServerContext",
+      "input": "ValidationInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "01.03",
+      "target": "01.04",
+      "output": "CMP01Request",
+      "input": "CMP01Request",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "01.04",
+      "target": "01.05",
+      "output": "AuthorizedAdmission",
+      "input": "AuthorizedAdmission",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "01.05",
+      "target": "01.06",
+      "output": "JobReceipt",
+      "input": "ResponseInput or ResponseTransportRejectInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "02.01",
+      "target": "02.02",
+      "output": "VerifiedIdentity",
+      "input": "VerifiedIdentity",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "02.02",
+      "target": "02.03",
+      "output": "SubjectScope",
+      "input": "SubjectScope",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "02.03",
+      "target": "02.04",
+      "output": "AttributeSnapshot",
+      "input": "AttributeSnapshot",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "02.04",
+      "target": "02.05",
+      "output": "RuleOutcome",
+      "input": "RuleOutcome",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "02.05",
+      "target": "02.06",
+      "output": "ScopedOutcome",
+      "input": "ScopedOutcome",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "02.06",
+      "target": "02.07",
+      "output": "FreshOutcome",
+      "input": "FreshOutcome",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "02.07",
+      "target": "02.08",
+      "output": "DecisionCandidate",
+      "input": "AuditDecisionInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "03.01",
+      "target": "03.02",
+      "output": "AuthorizedHandle",
+      "input": "AuthorizedHandle",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "03.02",
+      "target": "03.03",
+      "output": "StagedBytes",
+      "input": "StagedBytes",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "03.03",
+      "target": "03.04",
+      "output": "VerifiedBlob",
+      "input": "VerifiedBlob",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "03.04",
+      "target": "03.05",
+      "output": "ClassifiedBlob",
+      "input": "ClassifiedBlob",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "03.05",
+      "target": "03.06",
+      "output": "SourcePassportCandidate",
+      "input": "SourcePassportCandidate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "03.06",
+      "target": "03.07",
+      "output": "StoredObjectRef",
+      "input": "StoredObjectRef",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "03.07",
+      "target": "03.08",
+      "output": "IntakeCommitOutcome",
+      "input": "IntakeReleaseInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "04.01",
+      "target": "04.02",
+      "output": "VerifiedSource",
+      "input": "VerifiedSource",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "04.02",
+      "target": "04.03",
+      "output": "ParseSession",
+      "input": "PDFParseSession",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "04.02",
+      "target": "04.07",
+      "output": "ParseSession",
+      "input": "TextParseSession",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "04.03",
+      "target": "04.04",
+      "output": "PageManifest",
+      "input": "PageManifest",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "04.04",
+      "target": "04.05",
+      "output": "NativeTextCandidates",
+      "input": "NativeTextCandidates",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "04.04",
+      "target": "04.06",
+      "output": "NativeTextCandidates",
+      "input": "TextAndRegionCandidates",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "04.05",
+      "target": "04.06",
+      "output": "OCRCandidates",
+      "input": "TextAndRegionCandidates",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "04.06",
+      "target": "04.08",
+      "output": "StructuredCandidates",
+      "input": "StructuredCandidates",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "04.07",
+      "target": "04.09",
+      "output": "TextContentBlocks",
+      "input": "BlocksAndCoverage",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "04.08",
+      "target": "04.09",
+      "output": "ContentBlocks",
+      "input": "BlocksAndCoverage",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "05.01",
+      "target": "05.02",
+      "output": "AuthorizedBatch",
+      "input": "AuthorizedBatch",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "05.02",
+      "target": "05.03",
+      "output": "GroundedFragments",
+      "input": "GroundedFragments",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "05.03",
+      "target": "05.04",
+      "output": "ExtractionWindows",
+      "input": "ExtractionWindows",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "05.04",
+      "target": "05.05",
+      "output": "RawProposals",
+      "input": "RawProposals",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "05.05",
+      "target": "05.06",
+      "output": "SpanCheckedProposals",
+      "input": "SpanCheckedProposals",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "05.06",
+      "target": "05.07",
+      "output": "ClassifiedClaims",
+      "input": "ClassifiedClaims",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "05.07",
+      "target": "05.08",
+      "output": "ScopedClaims",
+      "input": "ScopedClaims",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "06.01",
+      "target": "06.02",
+      "output": "AuthorizedDelta",
+      "input": "AuthorizedDelta",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "06.02",
+      "target": "06.03",
+      "output": "GroundedDelta",
+      "input": "GroundedDelta",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "06.03",
+      "target": "06.04",
+      "output": "NodeProjection",
+      "input": "NodeProjection",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "06.04",
+      "target": "06.05",
+      "output": "ValidatedEdges",
+      "input": "ValidatedEdges",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "06.05",
+      "target": "06.06",
+      "output": "ConflictAwareProjection",
+      "input": "ConflictAwareProjection",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "06.06",
+      "target": "06.07",
+      "output": "ScopedProjection",
+      "input": "ScopedProjection",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "06.07",
+      "target": "06.08",
+      "output": "StagedRevision",
+      "input": "StagedRevision",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "07.01",
+      "target": "07.02",
+      "output": "AuthorizedIndexJob",
+      "input": "AuthorizedIndexJob",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "07.02",
+      "target": "07.03",
+      "output": "ResolvedCorpus",
+      "input": "ResolvedCorpus",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "07.03",
+      "target": "07.04",
+      "output": "PinnedEmbeddingJob",
+      "input": "PinnedEmbeddingJob",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "07.04",
+      "target": "07.05",
+      "output": "RawVectors",
+      "input": "RawVectors",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "07.05",
+      "target": "07.06",
+      "output": "ValidatedVectors",
+      "input": "ValidatedVectors",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "07.06",
+      "target": "07.07",
+      "output": "StagedIndex",
+      "input": "StagedIndex",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "07.07",
+      "target": "07.08",
+      "output": "VerifiedManifest",
+      "input": "VerifiedManifest",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "08.01",
+      "target": "08.02",
+      "output": "AuthorizedQuery",
+      "input": "AuthorizedQuery",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "08.02",
+      "target": "08.03",
+      "output": "PinnedKB",
+      "input": "PinnedKB",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "08.03",
+      "target": "08.04",
+      "output": "ScopedQuery",
+      "input": "ScopedQuery",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "08.04",
+      "target": "08.05",
+      "output": "QueryFeatures",
+      "input": "QueryFeatures",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "08.05",
+      "target": "08.06",
+      "output": "ModeDecision",
+      "input": "ModeDecision",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "08.06",
+      "target": "08.07",
+      "output": "BoundedPlan",
+      "input": "BoundedPlan",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "08.07",
+      "target": "08.08",
+      "output": "ValidatedPlan",
+      "input": "ValidatedPlan",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "09.01",
+      "target": "09.02",
+      "output": "AuthorizedExecution",
+      "input": "AuthorizedExecution",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "09.02",
+      "target": "09.03",
+      "output": "SearchScope",
+      "input": "SearchScope",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "09.02",
+      "target": "09.04",
+      "output": "SearchScope",
+      "input": "SearchScope",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "09.03",
+      "target": "09.05",
+      "output": "LexicalHits",
+      "input": "FusionInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "09.04",
+      "target": "09.05",
+      "output": "VectorHits",
+      "input": "FusionInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "09.05",
+      "target": "09.06",
+      "output": "RankedSeeds",
+      "input": "RankedSeeds",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "09.06",
+      "target": "09.07",
+      "output": "CandidatePaths",
+      "input": "CandidatePaths",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "09.07",
+      "target": "09.08",
+      "output": "ValidatedEvidence",
+      "input": "ValidatedEvidence",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "09.08",
+      "target": "09.09",
+      "output": "PackedContext",
+      "input": "PackedContext",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "10.01",
+      "target": "10.02",
+      "output": "AuthorizedRun",
+      "input": "AuthorizedRun",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "10.02",
+      "target": "10.03",
+      "output": "PinnedRun",
+      "input": "PinnedRun",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "10.03",
+      "target": "10.04",
+      "output": "ScopedMemory",
+      "input": "ScopedMemory",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "10.04",
+      "target": "10.05",
+      "output": "ExecutableRun",
+      "input": "ExecutableRun",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "10.05",
+      "target": "10.06",
+      "output": "RetrievedContext",
+      "input": "RetrievedContext",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "10.06",
+      "target": "10.07",
+      "output": "BoundedPrompt",
+      "input": "BoundedPrompt",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "10.07",
+      "target": "10.08",
+      "output": "DraftProposals",
+      "input": "DraftProposals",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "10.08",
+      "target": "10.09",
+      "output": "ValidatedDraft",
+      "input": "ValidatedDraft",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "10.09",
+      "target": "10.10",
+      "output": "ReviewDisposition",
+      "input": "ReviewDisposition",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "11.01",
+      "target": "11.02",
+      "output": "AuthorizedRequirement",
+      "input": "AuthorizedRequirement",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "11.02",
+      "target": "11.03",
+      "output": "TemplateCandidate",
+      "input": "TemplateCandidate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "11.03",
+      "target": "11.04",
+      "output": "TypedTemplate",
+      "input": "TypedTemplate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "11.04",
+      "target": "11.05",
+      "output": "ContractBoundTemplate",
+      "input": "ContractBoundTemplate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "11.05",
+      "target": "11.06",
+      "output": "SecurityCheckedTemplate",
+      "input": "SecurityCheckedTemplate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "11.06",
+      "target": "11.07",
+      "output": "BudgetedTemplate",
+      "input": "BudgetedTemplate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "11.07",
+      "target": "11.08",
+      "output": "SelectedCandidate",
+      "input": "SelectedCandidate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "11.08",
+      "target": "11.09",
+      "output": "EditorCheckedCandidate",
+      "input": "EditorCheckedCandidate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "12.01",
+      "target": "12.02",
+      "output": "AuthorizedRagTask",
+      "input": "AuthorizedRagTask",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "12.02",
+      "target": "12.03",
+      "output": "FrozenDev",
+      "input": "FrozenDev",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "12.03",
+      "target": "12.04",
+      "output": "CandidateSpace",
+      "input": "CandidateSpace",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "12.04",
+      "target": "12.05",
+      "output": "FeasiblePipelines",
+      "input": "FeasiblePipelines",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "12.05",
+      "target": "12.06",
+      "output": "FrozenExperiment",
+      "input": "FrozenExperiment",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "12.06",
+      "target": "12.07",
+      "output": "TrialLedger",
+      "input": "TrialLedger",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "12.07",
+      "target": "12.08",
+      "output": "CandidateScores",
+      "input": "CandidateScores",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "12.08",
+      "target": "12.09",
+      "output": "SelectedRagProfile",
+      "input": "SelectedRagProfile",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "13.01",
+      "target": "13.02",
+      "output": "AuthorizedReview",
+      "input": "AuthorizedReview",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "13.02",
+      "target": "13.03",
+      "output": "PinnedCandidate",
+      "input": "PinnedCandidate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "13.03",
+      "target": "13.04",
+      "output": "FrozenQualification",
+      "input": "FrozenQualification",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "13.04",
+      "target": "13.05",
+      "output": "TestLedger",
+      "input": "TestLedger",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "13.05",
+      "target": "13.06",
+      "output": "GroundAssessment",
+      "input": "GroundAssessment",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "13.06",
+      "target": "13.07",
+      "output": "MetricReport",
+      "input": "MetricReport",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "13.07",
+      "target": "13.08",
+      "output": "DefectLedger",
+      "input": "DefectLedger",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "13.08",
+      "target": "13.09",
+      "output": "QualificationReviewDecision",
+      "input": "QualificationReviewDecision",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "14.01",
+      "target": "14.02",
+      "output": "AuthorizedPublication",
+      "input": "AuthorizedPublication",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "14.02",
+      "target": "14.03",
+      "output": "PinnedKBCandidate",
+      "input": "PinnedKBCandidate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "14.03",
+      "target": "14.04",
+      "output": "ApprovedCandidate",
+      "input": "ApprovedCandidate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "14.04",
+      "target": "14.05",
+      "output": "VerifiedKBAssembly",
+      "input": "VerifiedKBAssembly",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "14.05",
+      "target": "14.06",
+      "output": "StagedKBVersion",
+      "input": "StagedKBVersion",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "14.06",
+      "target": "14.07",
+      "output": "PublishedKBReceipt",
+      "input": "PublishedKBReceipt",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "15.01",
+      "target": "15.02",
+      "output": "AuthorizedBinding",
+      "input": "AuthorizedBinding",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "15.02",
+      "target": "15.03",
+      "output": "PinnedDependencies",
+      "input": "PinnedDependencies",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "15.03",
+      "target": "15.04",
+      "output": "CompatibleTuple",
+      "input": "CompatibleTuple",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "15.04",
+      "target": "15.05",
+      "output": "FingerprintedTuple",
+      "input": "FingerprintedTuple",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "15.05",
+      "target": "15.06",
+      "output": "ApprovedTuple",
+      "input": "ApprovedTuple",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "15.06",
+      "target": "15.07",
+      "output": "RegisteredManifest",
+      "input": "RegisteredManifest",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "16.01",
+      "target": "16.02",
+      "output": "AuthenticatedEnvelope",
+      "input": "AuthenticatedEnvelope",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "16.02",
+      "target": "16.03",
+      "output": "AuthorizedAgentQuery",
+      "input": "AuthorizedAgentQuery",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "16.03",
+      "target": "16.04",
+      "output": "BoundKnowledgeQuery",
+      "input": "BoundKnowledgeQuery",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "16.04",
+      "target": "16.05",
+      "output": "BoundedQuery",
+      "input": "BoundedQuery",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "16.05",
+      "target": "16.06",
+      "output": "BoundPlan",
+      "input": "BoundPlan",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "16.06",
+      "target": "16.07",
+      "output": "RetrievedEvidence",
+      "input": "RetrievedEvidence",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "16.07",
+      "target": "16.08",
+      "output": "ScopedResponse",
+      "input": "ScopedResponse",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "17.01",
+      "target": "17.02",
+      "output": "AuthorizedAuditEvent",
+      "input": "AuthorizedAuditEvent",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "17.02",
+      "target": "17.03",
+      "output": "SanitizedAuditEvent",
+      "input": "SanitizedAuditEvent",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "17.03",
+      "target": "17.04",
+      "output": "UniqueAuditEvent",
+      "input": "UniqueAuditEvent",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "17.04",
+      "target": "17.08",
+      "output": "DurableAuditRecord",
+      "input": "AuditReleaseInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "17.04",
+      "target": "17.05",
+      "output": "DurableAuditRecord",
+      "input": "DurableAuditRecord",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "17.05",
+      "target": "17.06",
+      "output": "IntegrityCheckedRecord",
+      "input": "IntegrityCheckedRecord",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "17.05",
+      "target": "17.07",
+      "output": "IntegrityCheckedRecord",
+      "input": "AuditRetentionRequest",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "18.01",
+      "target": "18.02",
+      "output": "AuthorizedAttestation",
+      "input": "AuthorizedAttestation",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "18.02",
+      "target": "18.03",
+      "output": "PinnedArtifact",
+      "input": "PinnedArtifact",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "18.03",
+      "target": "18.04",
+      "output": "CompleteProvenanceGraph",
+      "input": "CompleteProvenanceGraph",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "18.04",
+      "target": "18.05",
+      "output": "VerifiedProvenanceInputs",
+      "input": "VerifiedProvenanceInputs",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "18.05",
+      "target": "18.06",
+      "output": "CanonicalProvenance",
+      "input": "CanonicalProvenance",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "18.06",
+      "target": "18.07",
+      "output": "VerifiedAttestationSignature",
+      "input": "VerifiedAttestationSignature",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "18.07",
+      "target": "18.08",
+      "output": "CommittedAttestation",
+      "input": "CommittedAttestation",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "19.01",
+      "target": "19.02",
+      "output": "AuthorizedProfile",
+      "input": "AuthorizedProfile",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "19.02",
+      "target": "19.03",
+      "output": "FrozenCompetencyMatrix",
+      "input": "FrozenCompetencyMatrix",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "19.03",
+      "target": "19.04",
+      "output": "VerifiedMethods",
+      "input": "VerifiedMethods",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "19.04",
+      "target": "19.05",
+      "output": "MethodCandidateBody",
+      "input": "MethodCandidateBody",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "19.05",
+      "target": "19.06",
+      "output": "ProfileCoverage",
+      "input": "ProfileCoverage",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "19.06",
+      "target": "19.07",
+      "output": "ProfileEvaluationBlueprint",
+      "input": "ProfileEvaluationBlueprint",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "19.07",
+      "target": "19.08",
+      "output": "ReviewedProfileCandidate",
+      "input": "ReviewedProfileCandidate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "20.01",
+      "target": "20.02",
+      "output": "AuthorizedExperiment",
+      "input": "AuthorizedExperiment",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "20.02",
+      "target": "20.03",
+      "output": "FrozenExperimentContext",
+      "input": "FrozenExperimentContext",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "20.03",
+      "target": "20.04",
+      "output": "IndependentAssignments",
+      "input": "IndependentAssignments",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "20.04",
+      "target": "20.05",
+      "output": "SealedExpertOpinions",
+      "input": "SealedExpertOpinions",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "20.05",
+      "target": "20.06",
+      "output": "VerifiedExpertOpinions",
+      "input": "VerifiedExpertOpinions",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "20.06",
+      "target": "20.07",
+      "output": "ExpertSynthesis",
+      "input": "ExpertSynthesis",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "20.07",
+      "target": "20.08",
+      "output": "ReviewedExpertCandidate",
+      "input": "ReviewedExpertCandidate",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "21.01",
+      "target": "21.02",
+      "output": "AuthorizedBacktest",
+      "input": "AuthorizedBacktest",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "21.02",
+      "target": "21.03",
+      "output": "PinnedBacktestInputs",
+      "input": "PinnedBacktestInputs",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "21.03",
+      "target": "21.04",
+      "output": "SealedTemporalSplit",
+      "input": "SealedTemporalSplit",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "21.04",
+      "target": "21.05",
+      "output": "IsolatedPredictorInput",
+      "input": "IsolatedPredictorInput",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "21.05",
+      "target": "21.06",
+      "output": "SealedPredictions",
+      "input": "BacktestMatchInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED"
+    },
+    {
+      "source": "21.06",
+      "target": "21.07",
+      "output": "MatchedForecastPairs",
+      "input": "MatchedForecastPairs",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "21.07",
+      "target": "21.08",
+      "output": "ScoredBacktest",
+      "input": "ScoredBacktest",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "22.01",
+      "target": "22.02",
+      "output": "AuthorizedExport",
+      "input": "AuthorizedExport",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "22.02",
+      "target": "22.03",
+      "output": "FrozenExportSet",
+      "input": "FrozenExportSet",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "22.03",
+      "target": "22.04",
+      "output": "PermittedExportProjection",
+      "input": "PermittedExportProjection",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "22.04",
+      "target": "22.05",
+      "output": "SafeExportPaths",
+      "input": "SafeExportPaths",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "22.05",
+      "target": "22.06",
+      "output": "SealedExportPayload",
+      "input": "SealedExportPayload",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "22.06",
+      "target": "22.07",
+      "output": "SignedExportPayload",
+      "input": "SignedExportPayload",
+      "status": "EXACT_TYPE"
+    },
+    {
+      "source": "22.07",
+      "target": "22.08",
+      "output": "ConfirmedExportDelivery",
+      "input": "ConfirmedExportDelivery",
+      "status": "EXACT_TYPE"
+    }
+  ]
+}

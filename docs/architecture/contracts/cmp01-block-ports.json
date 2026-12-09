@@ -1,0 +1,62 @@
+{
+  "component": "CMP-01",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp01-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "01.01",
+      "method": "admit",
+      "input": "TransportMetadata",
+      "output": "EnvelopeRef",
+      "receiver": "01.02",
+      "error": "TransportReject",
+      "invariants": "Bounded streaming body, trusted transport framing, absolute deadline, transfer permit only on success. Body and permit handles are process-local capabilities, not wire DTO. /v1/jobs maps to reference /jobs; raw ingress rejected before allocation."
+    },
+    {
+      "id": "01.02",
+      "method": "identify",
+      "input": "IdentityInput",
+      "output": "ServerContext",
+      "receiver": "01.03",
+      "error": "DomainError",
+      "invariants": "Credential comes from trusted adapter, tenant/purpose hints checked against IAM. Credential never serialized; immutable context uses envelope trace. Denied or blocked."
+    },
+    {
+      "id": "01.03",
+      "method": "validate",
+      "input": "ValidationInput",
+      "output": "CMP01Request",
+      "receiver": "01.04",
+      "error": "DomainError",
+      "invariants": "Resolve bounded body, require trace equality, strict JSON and JobAdmissionCommand. SHA256(JCS(profile,action,resource_id,immutable version)) profile exact composition remains ADR OPEN; never accept client digest."
+    },
+    {
+      "id": "01.04",
+      "method": "authorize",
+      "input": "CMP01Request",
+      "output": "AuthorizedAdmission",
+      "receiver": "01.05",
+      "error": "DomainError",
+      "invariants": "Call CMP02Request with same ctx/action/resource; require explicit allow and exact scope, epoch and revision, bind authorization_handle to digest and expiry. No JobStore reads yet."
+    },
+    {
+      "id": "01.05",
+      "method": "commit",
+      "input": "AuthorizedAdmission",
+      "output": "JobReceipt",
+      "receiver": "01.06",
+      "error": "DomainError",
+      "invariants": "Reauthorize at transaction linearization; unique tenant/key, same digest replay only with current rights. Durable job and receipt required. Atomicity mechanism ADR OPEN; uncertain commit not a proof of rollback."
+    },
+    {
+      "id": "01.06",
+      "method": "respond",
+      "input": "ResponseInput or ResponseTransportRejectInput",
+      "output": "ResponseOutcome",
+      "receiver": "HTTP client",
+      "error": "transport failure",
+      "invariants": "Verify receipt and current permission before 202; error mapping, no raw body or secret; release permit exactly once even on cancellation. sent false does not imply rollback."
+    }
+  ]
+}

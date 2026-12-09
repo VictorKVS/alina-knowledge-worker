@@ -1,0 +1,80 @@
+{
+  "component": "CMP-15",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp15-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "15.01",
+      "method": "authorizeBinding",
+      "input": "CMP15Request",
+      "output": "AuthorizedBinding",
+      "receiver": "15.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02 и tenant, серверную привязку agent_id и мандат конфигурирования; не доверять receipt из запроса."
+    },
+    {
+      "id": "15.02",
+      "method": "pinDependencies",
+      "input": "AuthorizedBinding",
+      "output": "PinnedDependencies",
+      "receiver": "15.03",
+      "error": "DomainError",
+      "invariants": "Разрешить canonical KB/PROMPT/RAG/model и digest всех зависимостей; проверить доступ и актуальность."
+    },
+    {
+      "id": "15.03",
+      "method": "checkCompatibility",
+      "input": "PinnedDependencies",
+      "output": "CompatibleTuple",
+      "receiver": "15.04",
+      "error": "DomainError",
+      "invariants": "Проверить PUBLISHED KB, APPROVED prompt/RAG, соответствие KB и версии индекса/encoder, schema/tool policy, бюджет MVP и окно модели."
+    },
+    {
+      "id": "15.04",
+      "method": "fingerprintTuple",
+      "input": "CompatibleTuple",
+      "output": "FingerprintedTuple",
+      "receiver": "15.05",
+      "error": "DomainError",
+      "invariants": "SHA-256 канонического tuple с agent/tenant, policy и зависимостями; не включать сам digest или evaluation receipt в оцениваемый payload."
+    },
+    {
+      "id": "15.05",
+      "method": "verifyEvaluation",
+      "input": "FingerprintedTuple",
+      "output": "ApprovedTuple",
+      "receiver": "15.06",
+      "error": "DomainError",
+      "invariants": "Авторитетная квитанция CMP-13 для точного candidate digest, независимость, критерии, актуальная политика, 0 critical."
+    },
+    {
+      "id": "15.06",
+      "method": "registerManifest",
+      "input": "ApprovedTuple",
+      "output": "RegisteredManifest",
+      "receiver": "15.07",
+      "error": "DomainError",
+      "invariants": "Неизменяемый APPROVED manifest и binding; scope не шире мандата и KB; atomic commit и audit, epoch fence; регистрация не активация."
+    },
+    {
+      "id": "15.07",
+      "method": "releaseManifest",
+      "input": "RegisteredManifest",
+      "output": "ApprovedConfigResult",
+      "receiver": "Authorized caller / CMP-10",
+      "error": "DomainError",
+      "invariants": "Повторно проверить binding, зависимости, срок, epoch и durable receipt; запуск только через CMP-10 admission."
+    },
+    {
+      "id": "15.08",
+      "method": "applyConfigLifecycle",
+      "input": "AuthorizedConfigCommand",
+      "output": "ConfigLifecycleReceipt",
+      "receiver": "Authorized caller / dependency registry",
+      "error": "DomainError",
+      "invariants": "Отдельный маршрут; CAS active digest, null означает отсутствие активного указателя; activate/rollback только актуальный APPROVED target; revoke необратим, увеличивает epoch, снимает указатель если target активен."
+    }
+  ]
+}

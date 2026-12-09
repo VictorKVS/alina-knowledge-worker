@@ -1,0 +1,80 @@
+{
+  "component": "CMP-07",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp07-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "07.01",
+      "method": "authorizeIndexJob",
+      "input": "CMP07Request",
+      "output": "AuthorizedIndexJob",
+      "receiver": "07.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02 и tenant до чтения; зафиксировать граф, модель и профиль; повтор block_id запрещён."
+    },
+    {
+      "id": "07.02",
+      "method": "resolveCorpus",
+      "input": "AuthorizedIndexJob",
+      "output": "ResolvedCorpus",
+      "receiver": "07.03",
+      "error": "DomainError",
+      "invariants": "Канонический текст и digest из CMP-04; полный набор уникальных разрешённых блоков, версия графа неизменна."
+    },
+    {
+      "id": "07.03",
+      "method": "pinEmbeddingProfile",
+      "input": "ResolvedCorpus",
+      "output": "PinnedEmbeddingJob",
+      "receiver": "07.04",
+      "error": "DomainError",
+      "invariants": "Сверить веса и токенизатор CMP-16, размерность, metric, dtype и лимиты; не смешивать пространства моделей."
+    },
+    {
+      "id": "07.04",
+      "method": "encodeBatches",
+      "input": "PinnedEmbeddingJob",
+      "output": "RawVectors",
+      "receiver": "07.05",
+      "error": "DomainError",
+      "invariants": "Локальный encoder, без сети; каждый блок ровно один результат; превышение token budget не обрезать молча; timeout не READY."
+    },
+    {
+      "id": "07.05",
+      "method": "validateVectors",
+      "input": "RawVectors",
+      "output": "ValidatedVectors",
+      "receiver": "07.06",
+      "error": "DomainError",
+      "invariants": "Проверить конечность всех значений, размерность D, ненулевую норму для COSINE, ключ и digest канонических байтов; ACL наследуется от блока."
+    },
+    {
+      "id": "07.06",
+      "method": "stageIndex",
+      "input": "ValidatedVectors",
+      "output": "StagedIndex",
+      "receiver": "07.07",
+      "error": "DomainError",
+      "invariants": "Изолированное пространство tenant/graph/model/profile; stage не доступен поиску; EXACT baseline либо ANN после измерений, параметры версионированы."
+    },
+    {
+      "id": "07.07",
+      "method": "verifyManifest",
+      "input": "StagedIndex",
+      "output": "VerifiedManifest",
+      "receiver": "07.08",
+      "error": "DomainError",
+      "invariants": "Прочитать фактический inventory; expected_keys = actual_keys, сравнить digest каждого вектора и ACL; совпадения только счётчиков недостаточно. READY здесь кандидат, не публикация."
+    },
+    {
+      "id": "07.08",
+      "method": "publishIndex",
+      "input": "VerifiedManifest",
+      "output": "CMP07Result",
+      "receiver": "CMP-08",
+      "error": "DomainError",
+      "invariants": "Повторный authoritative epoch fence и граф/model guard; durable receipt и atomic publish/outbox; отзыв блокирует выдачу; неполный индекс не READY."
+    }
+  ]
+}

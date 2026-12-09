@@ -1,0 +1,264 @@
+{
+  "version": "0.2",
+  "status": "DESIGN_ONLY",
+  "schema": "alina-core-draft.schema.json",
+  "ports": [
+    {
+      "component": "CMP-01",
+      "method": "admit",
+      "request": "CMP01Request",
+      "result": "CMP01Result",
+      "requirements": [
+        "TZ-M01",
+        "TZ-M08"
+      ],
+      "tests": [
+        "TZ-T01",
+        "TZ-T08"
+      ]
+    },
+    {
+      "component": "CMP-02",
+      "method": "decide",
+      "request": "CMP02Request",
+      "result": "CMP02Result",
+      "requirements": [
+        "TZ-M01",
+        "TZ-M06",
+        "TZ-M12",
+        "TZ-M14"
+      ],
+      "tests": [
+        "TZ-T01",
+        "TZ-T06",
+        "TZ-T12",
+        "TZ-T14"
+      ]
+    },
+    {
+      "component": "CMP-03",
+      "method": "register",
+      "request": "CMP03Request",
+      "result": "CMP03Result",
+      "requirements": [
+        "TZ-M01"
+      ],
+      "tests": [
+        "TZ-T01"
+      ]
+    },
+    {
+      "component": "CMP-04",
+      "method": "parse",
+      "request": "CMP04Request",
+      "result": "CMP04Result",
+      "requirements": [
+        "TZ-M02",
+        "TZ-M14"
+      ],
+      "tests": [
+        "TZ-T02",
+        "TZ-T14"
+      ]
+    },
+    {
+      "component": "CMP-05",
+      "method": "extract",
+      "request": "CMP05Request",
+      "result": "CMP05Result",
+      "requirements": [
+        "TZ-M03"
+      ],
+      "tests": [
+        "TZ-T03"
+      ]
+    },
+    {
+      "component": "CMP-06",
+      "method": "apply",
+      "request": "CMP06Request",
+      "result": "CMP06Result",
+      "requirements": [
+        "TZ-M03"
+      ],
+      "tests": [
+        "TZ-T03",
+        "TZ-T07"
+      ]
+    },
+    {
+      "component": "CMP-07",
+      "method": "build_index",
+      "request": "CMP07Request",
+      "result": "CMP07Result",
+      "requirements": [
+        "TZ-M04",
+        "TZ-M15"
+      ],
+      "tests": [
+        "TZ-T04",
+        "TZ-T15"
+      ]
+    },
+    {
+      "component": "CMP-08",
+      "method": "plan",
+      "request": "CMP08Request",
+      "result": "CMP08Result",
+      "requirements": [
+        "TZ-M07",
+        "TZ-M15"
+      ],
+      "tests": [
+        "TZ-T07",
+        "TZ-T15"
+      ]
+    },
+    {
+      "component": "CMP-09",
+      "method": "retrieve",
+      "request": "CMP09Request",
+      "result": "CMP09Result",
+      "requirements": [
+        "TZ-M07",
+        "TZ-M11",
+        "TZ-M15"
+      ],
+      "tests": [
+        "TZ-T07",
+        "TZ-T11",
+        "TZ-T12",
+        "TZ-T15"
+      ]
+    },
+    {
+      "component": "CMP-10",
+      "method": "execute",
+      "request": "CMP10Request",
+      "result": "CMP10Result",
+      "requirements": [
+        "TZ-M08",
+        "TZ-M11",
+        "TZ-M14",
+        "TZ-M16"
+      ],
+      "tests": [
+        "TZ-T08",
+        "TZ-T11",
+        "TZ-T14",
+        "TZ-T16"
+      ]
+    },
+    {
+      "component": "CMP-11",
+      "method": "propose_prompt",
+      "request": "CMP11Request",
+      "result": "CMP11Result",
+      "requirements": [
+        "TZ-M09"
+      ],
+      "tests": [
+        "TZ-T09",
+        "TZ-T14"
+      ]
+    },
+    {
+      "component": "CMP-12",
+      "method": "propose_rag",
+      "request": "CMP12Request",
+      "result": "CMP12Result",
+      "requirements": [
+        "TZ-M09"
+      ],
+      "tests": [
+        "TZ-T09",
+        "TZ-T10",
+        "TZ-T15"
+      ]
+    },
+    {
+      "component": "CMP-13",
+      "method": "evaluate",
+      "request": "CMP13Request",
+      "result": "CMP13Result",
+      "requirements": [
+        "TZ-M05",
+        "TZ-M10",
+        "TZ-M11",
+        "TZ-M15"
+      ],
+      "tests": [
+        "TZ-T05",
+        "TZ-T10",
+        "TZ-T11",
+        "TZ-T15"
+      ]
+    },
+    {
+      "component": "CMP-14",
+      "method": "publish",
+      "request": "CMP14Request",
+      "result": "CMP14Result",
+      "requirements": [
+        "TZ-M05",
+        "TZ-M12"
+      ],
+      "tests": [
+        "TZ-T05",
+        "TZ-T12"
+      ]
+    },
+    {
+      "component": "CMP-15",
+      "method": "bind_config",
+      "request": "CMP15Request",
+      "result": "CMP15Result",
+      "requirements": [
+        "TZ-M09",
+        "TZ-M16"
+      ],
+      "tests": [
+        "TZ-T09",
+        "TZ-T16"
+      ]
+    },
+    {
+      "component": "CMP-16",
+      "method": "query_agent",
+      "request": "CMP16Request",
+      "result": "CMP16Result",
+      "requirements": [
+        "TZ-M06",
+        "TZ-M12"
+      ],
+      "tests": [
+        "TZ-T06",
+        "TZ-T12"
+      ]
+    },
+    {
+      "component": "CMP-17",
+      "method": "record",
+      "request": "CMP17Request",
+      "result": "CMP17Result",
+      "requirements": [
+        "TZ-M13"
+      ],
+      "tests": [
+        "TZ-T13"
+      ]
+    },
+    {
+      "component": "CMP-18",
+      "method": "attest",
+      "request": "CMP18Request",
+      "result": "CMP18Result",
+      "requirements": [
+        "TZ-M13"
+      ],
+      "tests": [
+        "TZ-T13"
+      ]
+    }
+  ]
+}

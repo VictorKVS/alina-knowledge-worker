@@ -1,0 +1,89 @@
+{
+  "component": "CMP-04",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp04-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "04.01",
+      "method": "verifySource",
+      "input": "CMP04Request",
+      "output": "VerifiedSource",
+      "receiver": "04.02",
+      "error": "ParseFailure",
+      "invariants": "Проверить CMP-02 и актуальный epoch до чтения; сравнить digest полного неизменяемого снимка и версию; лимит размера."
+    },
+    {
+      "id": "04.02",
+      "method": "launchSandbox",
+      "input": "VerifiedSource",
+      "output": "ParseSession",
+      "receiver": "04.03 / 04.07",
+      "error": "ParseFailure",
+      "invariants": "PDFParseSession только PDF; TextParseSession только TXT/MD. Запрет сети, скриптов и записи в источник; ограничение CPU/RAM/deadline."
+    },
+    {
+      "id": "04.03",
+      "method": "enumeratePages",
+      "input": "PDFParseSession",
+      "output": "PageManifest",
+      "receiver": "04.04",
+      "error": "ParseFailure",
+      "invariants": "Физические страницы 1..N, включая пустые; уникальность page и page_id; rotation/crop; N≤1000."
+    },
+    {
+      "id": "04.04",
+      "method": "extractNative",
+      "input": "PageManifest",
+      "output": "NativeTextCandidates",
+      "receiver": "04.05 / 04.06",
+      "error": "ParseFailure",
+      "invariants": "Не считать наличие text layer достаточным. Локаторы, порядок и дефекты; OCR маршрут на сомнительные регионы."
+    },
+    {
+      "id": "04.05",
+      "method": "recognizeOCR",
+      "input": "NativeTextCandidates",
+      "output": "OCRCandidates",
+      "receiver": "04.06",
+      "error": "ParseFailure",
+      "invariants": "Обработать только ocr_regions; локальный движок, pixel budget, confidence нормализован в [0,1] и не является вероятностью достоверности; модель версионирована."
+    },
+    {
+      "id": "04.06",
+      "method": "analyzeLayout",
+      "input": "TextAndRegionCandidates",
+      "output": "StructuredCandidates",
+      "receiver": "04.08",
+      "error": "ParseFailure",
+      "invariants": "Детерминированный порядок, не выдумывать ячейки; проверка геометрии, row/col span и provenance; без OCR допускается только пустой ocr_regions."
+    },
+    {
+      "id": "04.07",
+      "method": "parseText",
+      "input": "TextParseSession",
+      "output": "TextContentBlocks",
+      "receiver": "04.09",
+      "error": "ParseFailure",
+      "invariants": "Строгий UTF-8, half-open byte offsets исходных байтов, нормализация отдельно; offset_start < offset_end, digest исходного фрагмента, ACL наследуется от источника."
+    },
+    {
+      "id": "04.08",
+      "method": "assembleBlocks",
+      "input": "StructuredCandidates",
+      "output": "ContentBlocks",
+      "receiver": "04.09",
+      "error": "ParseFailure",
+      "invariants": "Точные page locator и fragment digest, ACL не расширять, уникальные block IDs, каждый блок относится к физической странице."
+    },
+    {
+      "id": "04.09",
+      "method": "commitCoverage",
+      "input": "BlocksAndCoverage",
+      "output": "CMP04Result",
+      "receiver": "CMP-05 / caller",
+      "error": "DomainError",
+      "invariants": "Проверить полный набор страниц и ссылки block IDs; COMPLETE только без непокрытых страниц/дефектов; повторная проверка политики, durable receipt, освобождение worker; REVIEW_REQUIRED не запускает обычный downstream."
+    }
+  ]
+}

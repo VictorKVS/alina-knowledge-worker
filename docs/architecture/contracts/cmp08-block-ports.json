@@ -1,0 +1,80 @@
+{
+  "component": "CMP-08",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp08-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "08.01",
+      "method": "authorizeQuery",
+      "input": "CMP08Request",
+      "output": "AuthorizedQuery",
+      "receiver": "08.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02, цель, tenant, бюджет и deadline; запрос только из серверного контекста."
+    },
+    {
+      "id": "08.02",
+      "method": "resolvePublishedKB",
+      "input": "AuthorizedQuery",
+      "output": "PinnedKB",
+      "receiver": "08.03",
+      "error": "DomainError",
+      "invariants": "Получить авторитетную опубликованную KB CMP-14, сверить manifest, review receipt, source versions и граф/индекс/модель; не доверять статусу request."
+    },
+    {
+      "id": "08.03",
+      "method": "scopeQuery",
+      "input": "PinnedKB",
+      "output": "ScopedQuery",
+      "receiver": "08.04",
+      "error": "DomainError",
+      "invariants": "Пересечь права субъекта, цели, KB и зависимостей; пустой scope → DENIED; закрепить revision и epoch."
+    },
+    {
+      "id": "08.04",
+      "method": "extractQueryFeatures",
+      "input": "ScopedQuery",
+      "output": "QueryFeatures",
+      "receiver": "08.05",
+      "error": "DomainError",
+      "invariants": "Хеш оригинальных UTF-8 bytes, отдельная нормализация, локальный tokenizer; признаки идентификатора и связевого намерения не дают полномочий."
+    },
+    {
+      "id": "08.05",
+      "method": "selectMode",
+      "input": "QueryFeatures",
+      "output": "ModeDecision",
+      "receiver": "08.06",
+      "error": "DomainError",
+      "invariants": "Выбрать только intersection available_modes и allowed_modes по фиксированному приоритету; отсутствие режима → BLOCKED; не предполагать готовность lexical."
+    },
+    {
+      "id": "08.06",
+      "method": "allocateBudget",
+      "input": "ModeDecision",
+      "output": "BoundedPlan",
+      "receiver": "08.07",
+      "error": "DomainError",
+      "invariants": "Покомпонентный минимум request/profile/system; timeout не больше остатка монотонного deadline; исчерпание → TIMEOUT; max_hops=0 для режима без графа."
+    },
+    {
+      "id": "08.07",
+      "method": "assemblePlan",
+      "input": "BoundedPlan",
+      "output": "ValidatedPlan",
+      "receiver": "08.08",
+      "error": "DomainError",
+      "invariants": "Канонический RetrievalPlan, точная привязка KB/query digest/mode/budget/scope/revision/epoch; digest плана; не возвращать полномочия без commit."
+    },
+    {
+      "id": "08.08",
+      "method": "commitPlan",
+      "input": "ValidatedPlan",
+      "output": "CMP08Result",
+      "receiver": "CMP-09",
+      "error": "DomainError",
+      "invariants": "Проверить актуальные зависимости, epoch и deadline; durable receipt и аудит; передать только committed plan; CMP-09 повторно проверяет права и original query digest."
+    }
+  ]
+}

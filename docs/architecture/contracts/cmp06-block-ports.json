@@ -1,0 +1,80 @@
+{
+  "component": "CMP-06",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp06-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "06.01",
+      "method": "authorizeDelta",
+      "input": "CMP06Request",
+      "output": "AuthorizedDelta",
+      "receiver": "06.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02 и tenant до чтения; expected_revision = delta.base_revision = head; immutable snapshot."
+    },
+    {
+      "id": "06.02",
+      "method": "resolveGrounds",
+      "input": "AuthorizedDelta",
+      "output": "GroundedDelta",
+      "receiver": "06.03",
+      "error": "DomainError",
+      "invariants": "Разрешить все claim IDs, включая основания и концы рёбер из базы; сверить канонические evidence и digest, статус и права; отсутствие или подмена → отказ."
+    },
+    {
+      "id": "06.03",
+      "method": "normalizeNodes",
+      "input": "GroundedDelta",
+      "output": "NodeProjection",
+      "receiver": "06.04",
+      "error": "DomainError",
+      "invariants": "Стабильный tenant/claim_id; одинаковый ID с другим payload → CONFLICT; не сливать сходные по смыслу утверждения."
+    },
+    {
+      "id": "06.04",
+      "method": "validateRelations",
+      "input": "NodeProjection",
+      "output": "ValidatedEdges",
+      "receiver": "06.05",
+      "error": "DomainError",
+      "invariants": "Только SUPPORTS/REFUTES/RELATED; оба конца и каждое основание существуют в проекции; не выводить истинность из типа связи."
+    },
+    {
+      "id": "06.05",
+      "method": "preserveConflicts",
+      "input": "ValidatedEdges",
+      "output": "ConflictAwareProjection",
+      "receiver": "06.06",
+      "error": "DomainError",
+      "invariants": "Сохранять REFUTES и противоположные утверждения; отдельная запись review; не удалять данные и не повышать статус автоматически."
+    },
+    {
+      "id": "06.06",
+      "method": "calculateScope",
+      "input": "ConflictAwareProjection",
+      "output": "ScopedProjection",
+      "receiver": "06.07",
+      "error": "DomainError",
+      "invariants": "Пересечение прав вершины, оснований, политики и для ребра обоих концов; пустое пересечение → отказ; проверить также затронутые существующие рёбра."
+    },
+    {
+      "id": "06.07",
+      "method": "stageRevision",
+      "input": "ScopedProjection",
+      "output": "StagedRevision",
+      "receiver": "06.08",
+      "error": "DomainError",
+      "invariants": "Канонический snapshot, digest, parent revision и точные счётчики; stage не head и не доступен индексу."
+    },
+    {
+      "id": "06.08",
+      "method": "commitRevision",
+      "input": "StagedRevision",
+      "output": "CMP06Result",
+      "receiver": "CMP-07",
+      "error": "DomainError",
+      "invariants": "CAS ожидаемой ревизии и authoritative epoch fence в точке commit; атомарные head/revision/outbox; durable receipt; неопределённый commit — reconciliation, не слепой повтор."
+    }
+  ]
+}

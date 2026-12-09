@@ -1,0 +1,80 @@
+{
+  "component": "CMP-20",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp20-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "20.01",
+      "method": "authorizeExperiment",
+      "input": "CMP20Request",
+      "output": "AuthorizedExperiment",
+      "receiver": "20.02",
+      "error": "DomainError",
+      "invariants": "Доверенный автор и отдельный экспериментальный мандат; уникальный tenant/experiment_id, уникальные гипотезы."
+    },
+    {
+      "id": "20.02",
+      "method": "freezeExperiment",
+      "input": "AuthorizedExperiment",
+      "output": "FrozenExperimentContext",
+      "receiver": "20.03",
+      "error": "DomainError",
+      "invariants": "Точные версии гипотез и доказательств, digest и права; неизменяемый snapshot."
+    },
+    {
+      "id": "20.03",
+      "method": "assignExperts",
+      "input": "FrozenExperimentContext",
+      "output": "IndependentAssignments",
+      "receiver": "20.04",
+      "error": "DomainError",
+      "invariants": "Мандаты из реестра, конфликт интересов, срок, независимость групп; общая модель/данные фиксируются как риск, не доказательство независимости."
+    },
+    {
+      "id": "20.04",
+      "method": "collectSealedOpinions",
+      "input": "IndependentAssignments",
+      "output": "SealedExpertOpinions",
+      "receiver": "20.05",
+      "error": "DomainError",
+      "invariants": "Изолированный первый раунд; полная матрица эксперт × гипотеза; seal до раскрытия мнений."
+    },
+    {
+      "id": "20.05",
+      "method": "verifyArguments",
+      "input": "SealedExpertOpinions",
+      "output": "VerifiedExpertOpinions",
+      "receiver": "20.06",
+      "error": "DomainError",
+      "invariants": "Проверить точные evidence, тезис, правило вывода, ограничения и контраргумент; содержательная проверка уполномоченным экспертом."
+    },
+    {
+      "id": "20.06",
+      "method": "synthesizeDisagreement",
+      "input": "VerifiedExpertOpinions",
+      "output": "ExpertSynthesis",
+      "receiver": "20.07",
+      "error": "DomainError",
+      "invariants": "Группировать по гипотезам, считать SUPPORT/REFUTE/UNKNOWN и missing, сохранять dissent; согласие не вероятность истинности."
+    },
+    {
+      "id": "20.07",
+      "method": "reviewExpertCandidate",
+      "input": "ExpertSynthesis",
+      "output": "ReviewedExpertCandidate",
+      "receiver": "20.08",
+      "error": "DomainError",
+      "invariants": "Канонический digest точного заключения; независимый рецензент, не автор или участник; review отдельно от digest."
+    },
+    {
+      "id": "20.08",
+      "method": "commitExperiment",
+      "input": "ReviewedExpertCandidate",
+      "output": "CMP20Result",
+      "receiver": "Authorized caller",
+      "error": "DomainError",
+      "invariants": "Pending/committed, durable CMP-17 receipt, повторная policy и evidence проверка; только CANDIDATE/REVIEW_REQUIRED, не истина."
+    }
+  ]
+}

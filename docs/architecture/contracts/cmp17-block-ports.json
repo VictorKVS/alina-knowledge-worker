@@ -1,0 +1,80 @@
+{
+  "component": "CMP-17",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp17-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "17.01",
+      "method": "authorizeProducer",
+      "input": "CMP17Request",
+      "output": "AuthorizedAuditEvent",
+      "receiver": "17.02",
+      "error": "DomainError",
+      "invariants": "Проверить мандат producer, tenant, trace; DENY записывает доверенная служба; исключить рекурсивный аудит CMP-02."
+    },
+    {
+      "id": "17.02",
+      "method": "minimizeMetadata",
+      "input": "AuthorizedAuditEvent",
+      "output": "SanitizedAuditEvent",
+      "receiver": "17.03",
+      "error": "DomainError",
+      "invariants": "Allowlist AuditEvent; исключить содержимое и секреты, использовать непрозрачный object_ref; не менять outcome."
+    },
+    {
+      "id": "17.03",
+      "method": "fingerprintEvent",
+      "input": "SanitizedAuditEvent",
+      "output": "UniqueAuditEvent",
+      "receiver": "17.04",
+      "error": "DomainError",
+      "invariants": "JCS + SHA-256; ключ tenant/event_id; одинаковый digest повторно разрешает исходную квитанцию, иной digest CONFLICT; атомарная проверка в sink обязательна."
+    },
+    {
+      "id": "17.04",
+      "method": "appendDurably",
+      "input": "UniqueAuditEvent",
+      "output": "DurableAuditRecord",
+      "receiver": "17.08 / 17.05",
+      "error": "DomainError",
+      "invariants": "Атомарная запись события, sequence и receipt; повтор возвращает исходную запись, не новую; только после durable commit."
+    },
+    {
+      "id": "17.05",
+      "method": "verifyIntegrity",
+      "input": "DurableAuditRecord",
+      "output": "IntegrityCheckedRecord",
+      "receiver": "17.06 / 17.07",
+      "error": "DomainError",
+      "invariants": "Проверить цепочку по partition и независимый checkpoint; REVIEW_REQUIRED при дефекте; не заявлять WORM по одной hash chain."
+    },
+    {
+      "id": "17.06",
+      "method": "projectTelemetry",
+      "input": "IntegrityCheckedRecord",
+      "output": "TelemetryProjection",
+      "receiver": "Metrics sink",
+      "error": "DomainError",
+      "invariants": "Проекция только разрешённых меток; без trace, principal и object_ref в labels; сбой метрик не отменяет durable receipt."
+    },
+    {
+      "id": "17.07",
+      "method": "checkRetention",
+      "input": "AuditRetentionRequest",
+      "output": "RetentionCheckedAudit",
+      "receiver": "Authorized auditor",
+      "error": "DomainError",
+      "invariants": "Проверить полномочия чтения и retention/hold; не удалять автоматически; отдельный read/retention port."
+    },
+    {
+      "id": "17.08",
+      "method": "releaseReceipt",
+      "input": "AuditReleaseInput",
+      "output": "CMP17Result",
+      "receiver": "Authorized producer",
+      "error": "DomainError",
+      "invariants": "Проверить текущий доступ, receipt binding и durable commit; обязательный audit failure → BLOCKED; telemetry/retention не синхронные gates."
+    }
+  ]
+}

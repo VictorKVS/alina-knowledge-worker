@@ -1,0 +1,275 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AuthorizedAttestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP18Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PinnedArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "artifact_version",
+        "object_handle",
+        "observed_sha256",
+        "size_bytes"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedAttestation"
+        },
+        "artifact_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "object_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observed_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ProvenanceDependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_id",
+        "entity_revision",
+        "digest"
+      ],
+      "properties": {
+        "entity_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entity_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "ProvenanceEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "derived_id",
+        "derived_revision",
+        "source_id",
+        "source_revision",
+        "activity_id",
+        "activity_revision",
+        "agent_id",
+        "agent_revision"
+      ],
+      "properties": {
+        "derived_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "derived_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "activity_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "activity_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "agent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "agent_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CompleteProvenanceGraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact",
+        "dependencies",
+        "edges",
+        "graph_receipt"
+      ],
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/PinnedArtifact"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProvenanceDependency"
+          },
+          "uniqueItems": true
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProvenanceEdge"
+          },
+          "uniqueItems": true
+        },
+        "graph_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "VerifiedProvenanceInputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "graph",
+        "sbom_sha256",
+        "model_revision",
+        "license_ref",
+        "verification_receipt"
+      ],
+      "properties": {
+        "graph": {
+          "$ref": "#/$defs/CompleteProvenanceGraph"
+        },
+        "sbom_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verification_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CanonicalProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verified",
+        "manifest",
+        "canonical_handle",
+        "digest_profile"
+      ],
+      "properties": {
+        "verified": {
+          "$ref": "#/$defs/VerifiedProvenanceInputs"
+        },
+        "manifest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ProvenanceManifest"
+        },
+        "canonical_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest_profile": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "VerifiedAttestationSignature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical",
+        "signature_handle",
+        "key_id",
+        "algorithm",
+        "trust_profile",
+        "verification_receipt"
+      ],
+      "properties": {
+        "canonical": {
+          "$ref": "#/$defs/CanonicalProvenance"
+        },
+        "signature_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "algorithm": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trust_profile": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verification_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CommittedAttestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signed",
+        "audit",
+        "commit_handle",
+        "state"
+      ],
+      "properties": {
+        "signed": {
+          "$ref": "#/$defs/VerifiedAttestationSignature"
+        },
+        "audit": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/AuditReceipt"
+        },
+        "commit_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "const": "COMMITTED"
+        }
+      }
+    }
+  }
+}

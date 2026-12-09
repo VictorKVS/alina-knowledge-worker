@@ -1,0 +1,89 @@
+{
+  "component": "CMP-09",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp09-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "09.01",
+      "method": "authorizeExecution",
+      "input": "CMP09Request",
+      "output": "AuthorizedExecution",
+      "receiver": "09.02",
+      "error": "DomainError",
+      "invariants": "Проверить committed plan CMP-08, CMP-02, tenant, epoch и deadline; оригинал query разрешить из защищённого store, сверить digest."
+    },
+    {
+      "id": "09.02",
+      "method": "resolveSearchScope",
+      "input": "AuthorizedExecution",
+      "output": "SearchScope",
+      "receiver": "09.03 / 09.04",
+      "error": "DomainError",
+      "invariants": "Проверить опубликованную KB и закреплённые версии; сформировать разрешённую проекцию до поиска; отсутствующая capability → BLOCKED."
+    },
+    {
+      "id": "09.03",
+      "method": "searchLexical",
+      "input": "SearchScope",
+      "output": "LexicalHits",
+      "receiver": "09.05",
+      "error": "DomainError",
+      "invariants": "BM25 по разрешённому корпусу; df, avgdl и статистика только разрешённой области; не запускать для VECTOR."
+    },
+    {
+      "id": "09.04",
+      "method": "searchVector",
+      "input": "SearchScope",
+      "output": "VectorHits",
+      "receiver": "09.05",
+      "error": "DomainError",
+      "invariants": "Локальный encoder, pinned model и metric; exact эталон либо проверенный ANN; фильтрация до поиска; не запускать для LEXICAL."
+    },
+    {
+      "id": "09.05",
+      "method": "fuseRanks",
+      "input": "FusionInput",
+      "output": "RankedSeeds",
+      "receiver": "09.06",
+      "error": "DomainError",
+      "invariants": "Для hybrid требуются обе ветви, для одиночного режима только нужная; отсутствие обязательной ветви не равно пустому результату; RRF, устойчивые tie-break по ID."
+    },
+    {
+      "id": "09.06",
+      "method": "expandGraph",
+      "input": "RankedSeeds",
+      "output": "CandidatePaths",
+      "receiver": "09.07",
+      "error": "DomainError",
+      "invariants": "BFS с visited seed/node, max_hops≤2 и лимитами; проверять права вершины, ребра и оснований до расширения; для режима без графа paths=[]; truncation не считать исчерпывающим поиском."
+    },
+    {
+      "id": "09.07",
+      "method": "validateEvidence",
+      "input": "CandidatePaths",
+      "output": "ValidatedEvidence",
+      "receiver": "09.08",
+      "error": "DomainError",
+      "invariants": "Разрешить canonical claim/source/edition/locator/digest; проверить все основания пути; исключить REJECTED и недоступное; не повышать verification_status."
+    },
+    {
+      "id": "09.08",
+      "method": "packContext",
+      "input": "ValidatedEvidence",
+      "output": "PackedContext",
+      "receiver": "09.09",
+      "error": "DomainError",
+      "invariants": "Дедупликация по claim/source/edition/locator/digest; проверка serialized tokens, top_k, max_hops; целые доказательства, без подмены цитаты; NO_EVIDENCE только при успешном поиске без оснований."
+    },
+    {
+      "id": "09.09",
+      "method": "commitContext",
+      "input": "PackedContext",
+      "output": "CMP09Result",
+      "receiver": "CMP-10",
+      "error": "DomainError",
+      "invariants": "Повторная авторизация всех зависимостей и epoch перед выдачей, durable receipt, deadline; не выдавать скрытые IDs; REVIEW_REQUIRED при неполноте, DomainError при отказе."
+    }
+  ]
+}

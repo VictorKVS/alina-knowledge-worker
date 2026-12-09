@@ -1,0 +1,80 @@
+{
+  "component": "CMP-03",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp03-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "03.01",
+      "method": "authorizeHandle",
+      "input": "CMP03Request",
+      "output": "AuthorizedHandle",
+      "receiver": "03.02",
+      "error": "IntakeFailure",
+      "invariants": "Проверить мандат CMP-02, tenant, epoch, TTL и media до открытия потока; handle не путь файловой системы."
+    },
+    {
+      "id": "03.02",
+      "method": "stageStream",
+      "input": "AuthorizedHandle",
+      "output": "StagedBytes",
+      "receiver": "03.03",
+      "error": "IntakeFailure",
+      "invariants": "Один неизменяемый снимок, карантин, квота, deadline, максимум 10485760 байт; фактический размер равен заявленному, прекращение чтения при превышении."
+    },
+    {
+      "id": "03.03",
+      "method": "verifyDigest",
+      "input": "StagedBytes",
+      "output": "VerifiedBlob",
+      "receiver": "03.04",
+      "error": "IntakeFailure",
+      "invariants": "SHA-256 фактических байтов; сравнение с expected_sha256; несовпадение или изменение снимка → CONFLICT."
+    },
+    {
+      "id": "03.04",
+      "method": "classifyBlob",
+      "input": "VerifiedBlob",
+      "output": "ClassifiedBlob",
+      "receiver": "03.05",
+      "error": "IntakeFailure",
+      "invariants": "Сопоставить заявленный и наблюдаемый формат, проверить метки и scan profile; неизвестное или ошибка сканера не PASS; карантин при отказе."
+    },
+    {
+      "id": "03.05",
+      "method": "buildPassport",
+      "input": "ClassifiedBlob",
+      "output": "SourcePassportCandidate",
+      "receiver": "03.06",
+      "error": "IntakeFailure",
+      "invariants": "Сохранить origin, digest, source/edition, classification, лицензию и revision; неизвестная лицензия null не разрешает экспорт."
+    },
+    {
+      "id": "03.06",
+      "method": "storeImmutable",
+      "input": "SourcePassportCandidate",
+      "output": "StoredObjectRef",
+      "receiver": "03.07",
+      "error": "IntakeFailure",
+      "invariants": "Create-if-absent в пределах tenant; при совпадении digest сравнить байты; не расширять ACL; обязательна durable write receipt."
+    },
+    {
+      "id": "03.07",
+      "method": "commitRegistry",
+      "input": "StoredObjectRef",
+      "output": "IntakeCommitOutcome",
+      "receiver": "03.08",
+      "error": "IntakeFailure",
+      "invariants": "Атомарная запись версии, intake и outbox; UNIQUE tenant/delivery_key; повтор того же запроса только при текущих правах; конфликт при другой семантике; проверить epoch в точке фиксации."
+    },
+    {
+      "id": "03.08",
+      "method": "releaseIntake",
+      "input": "IntakeReleaseInput",
+      "output": "CMP03Result",
+      "receiver": "CMP-01 / CMP-04 / CMP-17",
+      "error": "DomainError",
+      "invariants": "Проверить committed outbox и актуальность прав; CMP-04 получает SourceVersionRef через событие, CMP-17 аудит; очистка лишь доказанно бесхозного stage/object; неопределенность commit требует reconciliation."
+    }
+  ]
+}

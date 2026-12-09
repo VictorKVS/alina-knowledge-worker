@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AuthorizedProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle",
+        "catalog_revision"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP19Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "catalog_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CompetencyLevel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "competency_id",
+        "level_id",
+        "observable_criteria"
+      ],
+      "properties": {
+        "competency_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observable_criteria": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "FrozenCompetencyMatrix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "levels"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedProfile"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CompetencyLevel"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "VerifiedMethods": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "matrix",
+        "methods",
+        "source_receipt"
+      ],
+      "properties": {
+        "matrix": {
+          "$ref": "#/$defs/FrozenCompetencyMatrix"
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/MethodRecord"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "source_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "MethodCandidateBody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verified",
+        "ordered_methods"
+      ],
+      "properties": {
+        "verified": {
+          "$ref": "#/$defs/VerifiedMethods"
+        },
+        "ordered_methods": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/MethodRecord"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "ProfileCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "body",
+        "covered_ids",
+        "missing_ids"
+      ],
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/MethodCandidateBody"
+        },
+        "covered_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "missing_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "CompetencyTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "competency_id",
+        "training_task_ref",
+        "hidden_evaluation_ref",
+        "rubric_ref",
+        "evidence_spec_ref"
+      ],
+      "properties": {
+        "competency_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "training_task_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hidden_evaluation_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rubric_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_spec_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ProfileEvaluationBlueprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coverage",
+        "tasks",
+        "split_sha256"
+      ],
+      "properties": {
+        "coverage": {
+          "$ref": "#/$defs/ProfileCoverage"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CompetencyTask"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "split_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "ReviewedProfileCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blueprint",
+        "candidate_sha256",
+        "review_receipt",
+        "review_status"
+      ],
+      "properties": {
+        "blueprint": {
+          "$ref": "#/$defs/ProfileEvaluationBlueprint"
+        },
+        "candidate_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "review_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "review_status": {
+          "enum": [
+            "ACCEPTED",
+            "REVIEW_REQUIRED"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,336 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp11-blocks.schema.json",
+  "$defs": {
+    "AuthorizedRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "requirement_revision",
+        "requirement_digest",
+        "authorization_handle",
+        "profile_revision"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP11Request"
+        },
+        "requirement_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirement_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profile_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "TemplateCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "base_template_ref",
+        "template_ast_handle",
+        "template_digest"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedRequirement"
+        },
+        "base_template_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "template_ast_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "template_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "PromptSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "slot_type",
+        "source_role",
+        "max_length"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slot_type": {
+          "enum": [
+            "STRING",
+            "INTEGER",
+            "BOOLEAN",
+            "JSON"
+          ]
+        },
+        "source_role": {
+          "enum": [
+            "TASK",
+            "DATA"
+          ]
+        },
+        "max_length": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "TypedTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate",
+        "slots",
+        "grammar_revision"
+      ],
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/TemplateCandidate"
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PromptSlot"
+          }
+        },
+        "grammar_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ContractBoundTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "typed",
+        "output_schema_ref",
+        "tool_policy_ref",
+        "schema_digest",
+        "policy_digest",
+        "allowed_tools"
+      ],
+      "properties": {
+        "typed": {
+          "$ref": "#/$defs/TypedTemplate"
+        },
+        "output_schema_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tool_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schema_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "policy_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "allowed_tools": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "SecurityCheckedTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bound",
+        "security_profile_revision",
+        "fixture_ids",
+        "security_receipt",
+        "result"
+      ],
+      "properties": {
+        "bound": {
+          "$ref": "#/$defs/ContractBoundTemplate"
+        },
+        "security_profile_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fixture_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "security_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result": {
+          "const": "PASS"
+        }
+      }
+    },
+    "BudgetedTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "checked",
+        "model_revision",
+        "tokenizer_digest",
+        "model_window",
+        "system_tokens",
+        "task_max",
+        "context_max",
+        "output_reserve",
+        "overhead_tokens"
+      ],
+      "properties": {
+        "checked": {
+          "$ref": "#/$defs/SecurityCheckedTemplate"
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tokenizer_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "model_window": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "system_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "task_max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "context_max": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_reserve": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "overhead_tokens": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "SelectedCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "budgeted",
+        "candidate_id",
+        "dev_split_digest",
+        "experiment_receipt",
+        "selection_rule_revision"
+      ],
+      "properties": {
+        "budgeted": {
+          "$ref": "#/$defs/BudgetedTemplate"
+        },
+        "candidate_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dev_split_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "experiment_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "selection_rule_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "EditorCheckedCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selected",
+        "candidate_digest",
+        "revision_token",
+        "preview_fixture_id",
+        "validation_errors"
+      ],
+      "properties": {
+        "selected": {
+          "$ref": "#/$defs/SelectedCandidate"
+        },
+        "candidate_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "revision_token": {
+          "type": "string",
+          "minLength": 1
+        },
+        "preview_fixture_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "validation_errors": {
+          "type": "array",
+          "maxItems": 0
+        }
+      }
+    },
+    "CandidatePromptResult": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP11Result"
+        },
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "properties": {
+                  "status": {
+                    "const": "CANDIDATE"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

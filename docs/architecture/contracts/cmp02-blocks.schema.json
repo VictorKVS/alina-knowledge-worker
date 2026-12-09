@@ -1,0 +1,476 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp02-blocks.schema.json",
+  "$defs": {
+    "IdentityCheckInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "credential_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP02Request"
+        },
+        "credential_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "VerifiedIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "session_id",
+        "identity_revision"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP02Request"
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "identity_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "SubjectScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "roles",
+        "role_revision"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/VerifiedIdentity"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "role_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "AttributeSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "subject_attrs",
+        "resource_attrs",
+        "lineage_refs",
+        "snapshot_revision"
+      ],
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/SubjectScope"
+        },
+        "subject_attrs": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              }
+            ]
+          }
+        },
+        "resource_attrs": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              }
+            ]
+          }
+        },
+        "lineage_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "snapshot_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "RuleOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot",
+        "matched_rules",
+        "policy_revision",
+        "decision",
+        "effective_scope"
+      ],
+      "properties": {
+        "snapshot": {
+          "$ref": "#/$defs/AttributeSnapshot"
+        },
+        "matched_rules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decision": {
+          "enum": [
+            "ALLOW",
+            "DENY",
+            "INDETERMINATE"
+          ]
+        },
+        "effective_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "ALLOW"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effective_scope": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "effective_scope": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ScopedOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "source_versions",
+        "lineage_complete",
+        "decision",
+        "effective_scope"
+      ],
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/RuleOutcome"
+        },
+        "source_versions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "lineage_complete": {
+          "type": "boolean"
+        },
+        "decision": {
+          "enum": [
+            "ALLOW",
+            "DENY",
+            "INDETERMINATE"
+          ]
+        },
+        "effective_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "ALLOW"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effective_scope": {
+                "minItems": 1
+              },
+              "lineage_complete": {
+                "const": true
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "effective_scope": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "FreshOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scoped",
+        "policy_revision",
+        "revocation_epoch",
+        "decision",
+        "effective_scope"
+      ],
+      "properties": {
+        "scoped": {
+          "$ref": "#/$defs/ScopedOutcome"
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "decision": {
+          "enum": [
+            "ALLOW",
+            "DENY",
+            "INDETERMINATE"
+          ]
+        },
+        "effective_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "ALLOW"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effective_scope": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "effective_scope": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DecisionCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fresh",
+        "reason_code",
+        "decision",
+        "effective_scope"
+      ],
+      "properties": {
+        "fresh": {
+          "$ref": "#/$defs/FreshOutcome"
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decision": {
+          "enum": [
+            "ALLOW",
+            "DENY",
+            "INDETERMINATE"
+          ]
+        },
+        "effective_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "ALLOW"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effective_scope": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "effective_scope": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PolicyRevocationSignal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenant_id",
+        "policy_revision",
+        "revocation_epoch",
+        "revocation_id"
+      ],
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revocation_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PolicyFailure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error",
+        "stage"
+      ],
+      "properties": {
+        "error": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/DomainError"
+        },
+        "stage": {
+          "enum": [
+            "02.01",
+            "02.02",
+            "02.03",
+            "02.04",
+            "02.05",
+            "02.06",
+            "02.07"
+          ]
+        }
+      }
+    },
+    "AuditDecisionInput": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/DecisionCandidate"
+        },
+        {
+          "$ref": "#/$defs/PolicyFailure"
+        }
+      ]
+    }
+  }
+}

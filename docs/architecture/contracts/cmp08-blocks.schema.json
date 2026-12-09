@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp08-blocks.schema.json",
+  "$defs": {
+    "AuthorizedQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle",
+        "profile_revision",
+        "deadline_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP08Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profile_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deadline_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PublishedKBRef": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/KBVersion"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "PUBLISHED"
+            }
+          }
+        }
+      ]
+    },
+    "PinnedKB": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "kb",
+        "dependency_snapshot_handle",
+        "graph_revision",
+        "index_revision",
+        "model_revision"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedQuery"
+        },
+        "kb": {
+          "$ref": "#/$defs/PublishedKBRef"
+        },
+        "dependency_snapshot_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "graph_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "index_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ScopedQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pinned",
+        "scope",
+        "policy_revision",
+        "revocation_epoch"
+      ],
+      "properties": {
+        "pinned": {
+          "$ref": "#/$defs/PinnedKB"
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "QueryFeatures": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scoped",
+        "query_sha256",
+        "tokens",
+        "has_identifier",
+        "relation_intent"
+      ],
+      "properties": {
+        "scoped": {
+          "$ref": "#/$defs/ScopedQuery"
+        },
+        "query_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "tokens": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "has_identifier": {
+          "type": "boolean"
+        },
+        "relation_intent": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ModeDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "features",
+        "available_modes",
+        "allowed_modes",
+        "mode",
+        "reason_code"
+      ],
+      "properties": {
+        "features": {
+          "$ref": "#/$defs/QueryFeatures"
+        },
+        "available_modes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "LEXICAL",
+              "VECTOR",
+              "HYBRID",
+              "GRAPH_HYBRID"
+            ]
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "allowed_modes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "LEXICAL",
+              "VECTOR",
+              "HYBRID",
+              "GRAPH_HYBRID"
+            ]
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "mode": {
+          "enum": [
+            "LEXICAL",
+            "VECTOR",
+            "HYBRID",
+            "GRAPH_HYBRID"
+          ]
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "BoundedPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "budget",
+        "remaining_ms"
+      ],
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/ModeDecision"
+        },
+        "budget": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/RetrievalBudget"
+        },
+        "remaining_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 180000
+        }
+      }
+    },
+    "ValidatedPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bounded",
+        "plan",
+        "plan_digest"
+      ],
+      "properties": {
+        "bounded": {
+          "$ref": "#/$defs/BoundedPlan"
+        },
+        "plan": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/RetrievalPlan"
+        },
+        "plan_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "version": "0.1",
+  "scope": "FULL_ONLY_NOT_MVP",
+  "ports": [
+    {
+      "component": "CMP-19",
+      "method": "curate_profile",
+      "request": "CMP19Request",
+      "result": "CMP19Result",
+      "requirements": [
+        "SYS-G13",
+        "SYS-G18",
+        "SYS-G16",
+        "SYS-G22"
+      ],
+      "tests": [
+        "FULL-T19"
+      ],
+      "status": "FULL_PROPOSED"
+    },
+    {
+      "component": "CMP-20",
+      "method": "evaluate_hypotheses",
+      "request": "CMP20Request",
+      "result": "CMP20Result",
+      "requirements": [
+        "SYS-G09",
+        "SYS-G10",
+        "SYS-G11",
+        "SYS-G12",
+        "SYS-G16",
+        "SYS-G22"
+      ],
+      "tests": [
+        "FULL-T20"
+      ],
+      "status": "FULL_PROPOSED"
+    },
+    {
+      "component": "CMP-21",
+      "method": "backtest",
+      "request": "CMP21Request",
+      "result": "CMP21Result",
+      "requirements": [
+        "SYS-G14",
+        "SYS-G20"
+      ],
+      "tests": [
+        "FULL-T21"
+      ],
+      "status": "FULL_PROPOSED"
+    },
+    {
+      "component": "CMP-22",
+      "method": "export",
+      "request": "CMP22Request",
+      "result": "CMP22Result",
+      "requirements": [
+        "SYS-G15",
+        "SYS-G17",
+        "SYS-G19",
+        "SYS-G22"
+      ],
+      "tests": [
+        "FULL-T22"
+      ],
+      "status": "FULL_PROPOSED"
+    }
+  ]
+}

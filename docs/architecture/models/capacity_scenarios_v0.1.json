@@ -1,0 +1,55 @@
+{
+  "model_id": "FATHER-ALINA-CAPACITY-v0.1",
+  "assumptions_only": true,
+  "source": "illustrative design hypotheses, no historical measurements or vendor prices",
+  "scenarios": [
+    {
+      "id": "S0_LAB",
+      "answers_per_day": 100,
+      "output_tokens_per_answer": 400,
+      "active_hours_per_day": 8,
+      "peak_factor": 5,
+      "utilization": 0.7,
+      "ocr_pages_per_day": 100,
+      "ocr_seconds_per_page": 1.5,
+      "ocr_batch_hours": 6,
+      "ocr_utilization": 0.7
+    },
+    {
+      "id": "S1_PILOT",
+      "answers_per_day": 1000,
+      "output_tokens_per_answer": 400,
+      "active_hours_per_day": 8,
+      "peak_factor": 5,
+      "utilization": 0.7,
+      "ocr_pages_per_day": 1000,
+      "ocr_seconds_per_page": 1.5,
+      "ocr_batch_hours": 6,
+      "ocr_utilization": 0.7
+    },
+    {
+      "id": "S2_CORPORATE",
+      "answers_per_day": 10000,
+      "output_tokens_per_answer": 400,
+      "active_hours_per_day": 8,
+      "peak_factor": 5,
+      "utilization": 0.7,
+      "ocr_pages_per_day": 10000,
+      "ocr_seconds_per_page": 1.5,
+      "ocr_batch_hours": 6,
+      "ocr_utilization": 0.7
+    },
+    {
+      "id": "S3_HIGH_LOAD",
+      "answers_per_day": 100000,
+      "output_tokens_per_answer": 400,
+      "active_hours_per_day": 8,
+      "peak_factor": 5,
+      "utilization": 0.7,
+      "ocr_pages_per_day": 100000,
+      "ocr_seconds_per_page": 1.5,
+      "ocr_batch_hours": 6,
+      "ocr_utilization": 0.7
+    }
+  ]
+}

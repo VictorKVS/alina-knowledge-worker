@@ -1,0 +1,5 @@
+413313b14b1e131918d77930c393af6436dda6f3bcfa717ef28b3d24de8af45c  src/alina/gateway/identity.py
+eeb446600dcd121e40b95cede9d98e4606bf4648db49b9bb67eb1394e46cf55e  tests/gateway/test_cmp01_identity.py
+acfc80d600552b4c514c6c07e5cb924896c98e1e9f0924ecc0ef166966490266  evidence/cmp01-02/README.md
+6cfa2f5dcae8a3aa5c1592b15965be6e96329c2d53eac14472ffa0f7f6b41fdb  evidence/cmp01-02/red.txt
+79d5f1ce9e77231b02f053e9fc3574417b617fa9f08b1e154220a2a9f5241b81  evidence/cmp01-02/green.txt

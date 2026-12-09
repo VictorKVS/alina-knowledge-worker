@@ -1,0 +1,176 @@
+{
+  "model": "ALINA-IDEF0",
+  "version": "0.1",
+  "status": "DRAFT",
+  "scope": "FULL_TO_BE",
+  "context": "A-0",
+  "source": "NIST FIPS PUB 183 §§3.2.2–3.3.3",
+  "namespace_note": "IDEF0 A1-A4 nodes differ from ALINA capability A1-A8",
+  "boundary": {
+    "inputs": [
+      {
+        "id": "I1",
+        "name": "AuthorizedSource"
+      },
+      {
+        "id": "I2",
+        "name": "UserTask"
+      }
+    ],
+    "controls": [
+      {
+        "id": "C1",
+        "name": "RequirementsAndQualityRules"
+      },
+      {
+        "id": "C2",
+        "name": "AccessAndExecutionPolicies"
+      }
+    ],
+    "outputs": [
+      {
+        "id": "O1",
+        "name": "EvidenceKnowledgeState"
+      },
+      {
+        "id": "O2",
+        "name": "ReviewedReportAndReceipts"
+      }
+    ],
+    "mechanisms": [
+      {
+        "id": "M1",
+        "name": "LocalAIAndDataPlatform"
+      },
+      {
+        "id": "M2",
+        "name": "PeopleWorkflowAndSecurityTools"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "A1",
+      "name": "Принимать и восстанавливать источники",
+      "capabilities": [
+        "CAP-A1",
+        "CAP-A2"
+      ],
+      "inputs": [
+        "I1",
+        "I2"
+      ],
+      "controls": [
+        "C1",
+        "C2"
+      ],
+      "outputs": [
+        "E12"
+      ],
+      "mechanisms": [
+        "M1",
+        "M2"
+      ]
+    },
+    {
+      "id": "A2",
+      "name": "Формировать доказательные знания",
+      "capabilities": [
+        "CAP-A3",
+        "CAP-A4"
+      ],
+      "inputs": [
+        "E12"
+      ],
+      "controls": [
+        "C1",
+        "C2"
+      ],
+      "outputs": [
+        "E23"
+      ],
+      "mechanisms": [
+        "M1",
+        "M2"
+      ]
+    },
+    {
+      "id": "A3",
+      "name": "Выполнять контекстный анализ",
+      "capabilities": [
+        "CAP-A4",
+        "CAP-A5",
+        "CAP-A7"
+      ],
+      "inputs": [
+        "E23",
+        "I2"
+      ],
+      "controls": [
+        "C1",
+        "C2"
+      ],
+      "outputs": [
+        "E34"
+      ],
+      "mechanisms": [
+        "M1",
+        "M2"
+      ]
+    },
+    {
+      "id": "A4",
+      "name": "Проверять и выпускать результаты",
+      "capabilities": [
+        "CAP-A6",
+        "CAP-A8"
+      ],
+      "inputs": [
+        "E34"
+      ],
+      "controls": [
+        "C1",
+        "C2"
+      ],
+      "outputs": [
+        "O1",
+        "O2"
+      ],
+      "mechanisms": [
+        "M1",
+        "M2"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "E12",
+      "source": "A1",
+      "target": "A2"
+    },
+    {
+      "id": "E23",
+      "source": "A2",
+      "target": "A3"
+    },
+    {
+      "id": "E34",
+      "source": "A3",
+      "target": "A4"
+    }
+  ],
+  "validation": {
+    "boundary_name_alignment": "DESIGN_ONLY",
+    "parent_child_balancing": "MANUAL_REVIEW_REQUIRED",
+    "svg_semantics": "NOT_QUALIFIED",
+    "external_outputs": [
+      "O1",
+      "O2"
+    ],
+    "known_gaps": [
+      "A0 rendered has only O1/O2 outgoing from A4 while other knowledge outputs need detailed routing",
+      "I2 UserTask used by A3 not separately drawn on SVG",
+      "C1/C2 grouped labels require explicit fork labels"
+    ]
+  }
+}

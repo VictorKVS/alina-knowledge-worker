@@ -1,0 +1,89 @@
+{
+  "component": "CMP-12",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp12-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "12.01",
+      "method": "authorizeRagTask",
+      "input": "CMP12Request",
+      "output": "AuthorizedRagTask",
+      "receiver": "12.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02, tenant, мандат и authoritative requirement/KB; закрепить DEV digest, профиль и epoch."
+    },
+    {
+      "id": "12.02",
+      "method": "freezeDev",
+      "input": "AuthorizedRagTask",
+      "output": "FrozenDev",
+      "receiver": "12.03",
+      "error": "DomainError",
+      "invariants": "Групповое разделение по источнику/редакции; запрет пересечения DEV и sealed TEST; критерии до эксперимента; TEST не выдавать проектировщику."
+    },
+    {
+      "id": "12.03",
+      "method": "buildCandidateSpace",
+      "input": "FrozenDev",
+      "output": "CandidateSpace",
+      "receiver": "12.04",
+      "error": "DomainError",
+      "invariants": "Перечислить только доступные локальные chunk/encoder/metric/index варианты; ограничить число; неизменяемые версии."
+    },
+    {
+      "id": "12.04",
+      "method": "composePipelines",
+      "input": "CandidateSpace",
+      "output": "FeasiblePipelines",
+      "receiver": "12.05",
+      "error": "DomainError",
+      "invariants": "Проверить capabilities CMP-04/07/08/09; режим и fusion совместимы, graph hops только для графа; ANN и reranker лишь кандидаты."
+    },
+    {
+      "id": "12.05",
+      "method": "freezeExperiment",
+      "input": "FeasiblePipelines",
+      "output": "FrozenExperiment",
+      "receiver": "12.06",
+      "error": "DomainError",
+      "invariants": "Одинаковые DEV cases, стенд, лимиты и правила остановки; зафиксировать квоту испытаний; бюджет MVP не превышать."
+    },
+    {
+      "id": "12.06",
+      "method": "runTrials",
+      "input": "FrozenExperiment",
+      "output": "TrialLedger",
+      "receiver": "12.07",
+      "error": "DomainError",
+      "invariants": "Изолированный локальный runner, фиксированные версии и измерения monotonic clock; записать ошибки/timeout, не исключать неудачные попытки."
+    },
+    {
+      "id": "12.07",
+      "method": "scoreCandidates",
+      "input": "TrialLedger",
+      "output": "CandidateScores",
+      "receiver": "12.08",
+      "error": "DomainError",
+      "invariants": "Recall@k, nDCG@k, p95 и ресурсная стоимость по фиксированному протоколу; нулевой gold отдельно; неполный ledger или нарушение безопасности не hard_pass."
+    },
+    {
+      "id": "12.08",
+      "method": "selectProfile",
+      "input": "CandidateScores",
+      "output": "SelectedRagProfile",
+      "receiver": "12.09",
+      "error": "DomainError",
+      "invariants": "Сначала hard constraints, затем Pareto и фиксированная selection rule; no winner → BLOCKED; UI изменение кандидата требует повторной оценки."
+    },
+    {
+      "id": "12.09",
+      "method": "commitProfile",
+      "input": "SelectedRagProfile",
+      "output": "CandidateRagResult",
+      "receiver": "CMP-13 / CMP-17",
+      "error": "DomainError",
+      "invariants": "Неизменяемый CANDIDATE, current epoch, durable receipt, audit; независимый TEST CMP-13; не утверждать самостоятельно."
+    }
+  ]
+}

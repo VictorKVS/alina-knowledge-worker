@@ -1,0 +1,89 @@
+{
+  "component": "CMP-13",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp13-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "13.01",
+      "method": "authorizeReviewer",
+      "input": "CMP13Request",
+      "output": "AuthorizedReview",
+      "receiver": "13.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02 и независимость эксперта от канонического автора; запрет самооценки; не доверять автору из запроса."
+    },
+    {
+      "id": "13.02",
+      "method": "freezeCandidate",
+      "input": "AuthorizedReview",
+      "output": "PinnedCandidate",
+      "receiver": "13.03",
+      "error": "DomainError",
+      "invariants": "Закрепить точный digest кандидата и все зависимости; изменение любого артефакта инвалидирует испытания."
+    },
+    {
+      "id": "13.03",
+      "method": "resolveSealedTest",
+      "input": "PinnedCandidate",
+      "output": "FrozenQualification",
+      "receiver": "13.04",
+      "error": "DomainError",
+      "invariants": "Независимый TEST и критерии до исполнения; сравнить DEV/TEST provenance, исключить пересечение групп; закрытый набор не раскрывать автору."
+    },
+    {
+      "id": "13.04",
+      "method": "runQualification",
+      "input": "FrozenQualification",
+      "output": "TestLedger",
+      "receiver": "13.05",
+      "error": "DomainError",
+      "invariants": "Изолированный POLYGON runner; каждый ожидаемый case представлен ровно один раз; PASS/FAIL требуют evidence; ERROR/NOT_RUN не PASS."
+    },
+    {
+      "id": "13.05",
+      "method": "assessGrounding",
+      "input": "TestLedger",
+      "output": "GroundAssessment",
+      "receiver": "13.06",
+      "error": "DomainError",
+      "invariants": "Проверить exact source/edition/locator/digest и независимую смысловую разметку; совпадение цитаты не доказывает следование."
+    },
+    {
+      "id": "13.06",
+      "method": "evaluateMetrics",
+      "input": "GroundAssessment",
+      "output": "MetricReport",
+      "receiver": "13.07",
+      "error": "DomainError",
+      "invariants": "Метрики retrieval, генерации, ресурсов по frozen criteria; null для неопределённой метрики; локальный judge не единственный эксперт."
+    },
+    {
+      "id": "13.07",
+      "method": "checkDefects",
+      "input": "MetricReport",
+      "output": "DefectLedger",
+      "receiver": "13.08",
+      "error": "DomainError",
+      "invariants": "Проверить security suite, ACL, injection, revocation; критические дефекты блокируют APPROVED; отсутствие испытания не отсутствие дефектов."
+    },
+    {
+      "id": "13.08",
+      "method": "decideReview",
+      "input": "DefectLedger",
+      "output": "QualificationReviewDecision",
+      "receiver": "13.09",
+      "error": "DomainError",
+      "invariants": "APPROVED только при полном evidence, всех обязательных гейтах, 0 critical и независимом эксперте; доказанный дефект → REJECTED, недостаточность → REVIEW_REQUIRED."
+    },
+    {
+      "id": "13.09",
+      "method": "commitReceipt",
+      "input": "QualificationReviewDecision",
+      "output": "CMP13Result",
+      "receiver": "Authorized lifecycle / CMP-17",
+      "error": "DomainError",
+      "invariants": "Связать квитанцию с candidate/split/criteria/policy и субъектами; current epoch, durable commit и аудит; не раскрывать TEST; квитанция не автоматическая публикация."
+    }
+  ]
+}

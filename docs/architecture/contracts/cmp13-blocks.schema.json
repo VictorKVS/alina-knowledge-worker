@@ -1,0 +1,428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp13-blocks.schema.json",
+  "$defs": {
+    "AuthorizedReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "author_id",
+        "reviewer_id",
+        "authorization_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP13Request"
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PinnedCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "review",
+        "candidate_handle",
+        "candidate_sha256",
+        "dependency_digests",
+        "model_revision"
+      ],
+      "properties": {
+        "review": {
+          "$ref": "#/$defs/AuthorizedReview"
+        },
+        "candidate_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "dependency_digests": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+          },
+          "uniqueItems": true
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "FrozenQualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate",
+        "test_handle",
+        "split_sha256",
+        "criterion_sha256",
+        "split_receipt",
+        "case_count"
+      ],
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/PinnedCandidate"
+        },
+        "test_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "criterion_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "split_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "case_count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "QualificationCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "oracle_ref",
+        "outcome",
+        "artifact_digest",
+        "duration_ms"
+      ],
+      "properties": {
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "oracle_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "ERROR",
+            "NOT_RUN"
+          ]
+        },
+        "artifact_digest": {
+          "oneOf": [
+            {
+              "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "PASS",
+                  "FAIL"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "artifact_digest": {
+                "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "TestLedger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frozen",
+        "cases",
+        "ledger_digest"
+      ],
+      "properties": {
+        "frozen": {
+          "$ref": "#/$defs/FrozenQualification"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QualificationCase"
+          }
+        },
+        "ledger_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "GroundCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "locator",
+        "fragment_sha256",
+        "support_label",
+        "gold_ref"
+      ],
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fragment_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "support_label": {
+          "enum": [
+            "SUPPORTED",
+            "UNSUPPORTED",
+            "UNCERTAIN"
+          ]
+        },
+        "gold_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "GroundAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ledger",
+        "checks"
+      ],
+      "properties": {
+        "ledger": {
+          "$ref": "#/$defs/TestLedger"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroundCheck"
+          }
+        }
+      }
+    },
+    "QualificationMetric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric_id",
+        "value",
+        "sample_count",
+        "protocol_revision"
+      ],
+      "properties": {
+        "metric_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "protocol_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "MetricReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ground",
+        "metrics",
+        "judge_revision"
+      ],
+      "properties": {
+        "ground": {
+          "$ref": "#/$defs/GroundAssessment"
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QualificationMetric"
+          }
+        },
+        "judge_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "QualificationDefect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "defect_id",
+        "severity",
+        "test_evidence"
+      ],
+      "properties": {
+        "defect_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "enum": [
+            "CRITICAL",
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ]
+        },
+        "test_evidence": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "DefectLedger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "report",
+        "defects",
+        "critical_defects",
+        "security_complete"
+      ],
+      "properties": {
+        "report": {
+          "$ref": "#/$defs/MetricReport"
+        },
+        "defects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QualificationDefect"
+          }
+        },
+        "critical_defects": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "security_complete": {
+          "type": "boolean"
+        }
+      }
+    },
+    "QualificationReviewDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ledger",
+        "status",
+        "mandatory_pass",
+        "evidence_complete",
+        "critical_defects",
+        "reason_code",
+        "review_receipt"
+      ],
+      "properties": {
+        "ledger": {
+          "$ref": "#/$defs/DefectLedger"
+        },
+        "status": {
+          "enum": [
+            "APPROVED",
+            "REJECTED",
+            "REVIEW_REQUIRED"
+          ]
+        },
+        "mandatory_pass": {
+          "type": "boolean"
+        },
+        "evidence_complete": {
+          "type": "boolean"
+        },
+        "critical_defects": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "review_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "APPROVED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "mandatory_pass": {
+                "const": true
+              },
+              "evidence_complete": {
+                "const": true
+              },
+              "critical_defects": {
+                "const": 0
+              },
+              "ledger": {
+                "properties": {
+                  "critical_defects": {
+                    "const": 0
+                  },
+                  "security_complete": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

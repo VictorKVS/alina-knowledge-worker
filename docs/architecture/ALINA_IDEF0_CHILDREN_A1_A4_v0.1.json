@@ -1,0 +1,286 @@
+{
+  "model_id": "ALINA-IDEF0-CHILDREN-001",
+  "revision": "0.1",
+  "date": "2026-12-06",
+  "status": "DRAFT",
+  "notation": "IDEF0-inspired functional SVG; formal review pending",
+  "source": "NIST FIPS PUB 183 §§3.2–3.3",
+  "parents": [
+    {
+      "parent": "A1",
+      "title": "Принимать и восстанавливать источники",
+      "capabilities": [
+        "CAP-A1",
+        "CAP-A2"
+      ],
+      "interfaces": {
+        "inputs": [
+          "I1",
+          "I2"
+        ],
+        "controls": [
+          "C1",
+          "C2"
+        ],
+        "outputs": [
+          "E12"
+        ],
+        "mechanisms": [
+          "M1",
+          "M2"
+        ]
+      },
+      "children": [
+        {
+          "id": "A11",
+          "name": "Проверить допуск",
+          "control": "C2",
+          "mechanism": "M2",
+          "output": "AdmissionReceipt"
+        },
+        {
+          "id": "A12",
+          "name": "Зарегистрировать источник",
+          "control": "C1",
+          "mechanism": "M1",
+          "output": "SourcePassport"
+        },
+        {
+          "id": "A13",
+          "name": "Распознать содержание",
+          "control": "C1",
+          "mechanism": "M1",
+          "output": "ContentBlocks"
+        },
+        {
+          "id": "A14",
+          "name": "Проверить полноту",
+          "control": "C2",
+          "mechanism": "M2",
+          "output": "E12"
+        }
+      ],
+      "intermediates": [
+        "AdmissionReceipt",
+        "SourcePassport",
+        "ContentBlocks"
+      ],
+      "balancing": {
+        "status": "STRUCTURAL_MATCH",
+        "formal_review": "NOT_RUN",
+        "known_gaps": [
+          "Control/mechanism forks simplified; inspect actual arrow routing",
+          "Child sibling outputs flattened to one payload envelope; schemas not yet authored",
+          "Error and exception flows in block passports; not separate IDEF0 boundary arrows"
+        ]
+      }
+    },
+    {
+      "parent": "A2",
+      "title": "Формировать доказательные знания",
+      "capabilities": [
+        "CAP-A3",
+        "CAP-A4"
+      ],
+      "interfaces": {
+        "inputs": [
+          "E12"
+        ],
+        "controls": [
+          "C1",
+          "C2"
+        ],
+        "outputs": [
+          "E23"
+        ],
+        "mechanisms": [
+          "M1",
+          "M2"
+        ]
+      },
+      "children": [
+        {
+          "id": "A21",
+          "name": "Выделить факты и требования",
+          "control": "C1",
+          "mechanism": "M1",
+          "output": "ClaimCandidates"
+        },
+        {
+          "id": "A22",
+          "name": "Установить источники",
+          "control": "C2",
+          "mechanism": "M2",
+          "output": "EvidenceLinks"
+        },
+        {
+          "id": "A23",
+          "name": "Нормализовать граф",
+          "control": "C1",
+          "mechanism": "M1",
+          "output": "GraphDelta"
+        },
+        {
+          "id": "A24",
+          "name": "Сохранить граф и индекс",
+          "control": "C2",
+          "mechanism": "M1",
+          "output": "E23"
+        }
+      ],
+      "intermediates": [
+        "ClaimCandidates",
+        "EvidenceLinks",
+        "GraphDelta"
+      ],
+      "balancing": {
+        "status": "STRUCTURAL_MATCH",
+        "formal_review": "NOT_RUN",
+        "known_gaps": [
+          "Control/mechanism forks simplified; inspect actual arrow routing",
+          "Child sibling outputs flattened to one payload envelope; schemas not yet authored",
+          "Error and exception flows in block passports; not separate IDEF0 boundary arrows"
+        ]
+      }
+    },
+    {
+      "parent": "A3",
+      "title": "Выполнять контекстный анализ",
+      "capabilities": [
+        "CAP-A4",
+        "CAP-A5",
+        "CAP-A7"
+      ],
+      "interfaces": {
+        "inputs": [
+          "E23",
+          "I2"
+        ],
+        "controls": [
+          "C1",
+          "C2"
+        ],
+        "outputs": [
+          "E34"
+        ],
+        "mechanisms": [
+          "M1",
+          "M2"
+        ]
+      },
+      "children": [
+        {
+          "id": "A31",
+          "name": "Авторизовать поиск",
+          "control": "C2",
+          "mechanism": "M2",
+          "output": "AuthorizedQuery"
+        },
+        {
+          "id": "A32",
+          "name": "Выполнить GraphRAG",
+          "control": "C2",
+          "mechanism": "M1",
+          "output": "RetrievedEvidence"
+        },
+        {
+          "id": "A33",
+          "name": "Спланировать tool-работу",
+          "control": "C1",
+          "mechanism": "M1",
+          "output": "AgentPlanAndToolResults"
+        },
+        {
+          "id": "A34",
+          "name": "Составить проект ответа",
+          "control": "C1",
+          "mechanism": "M1",
+          "output": "E34"
+        }
+      ],
+      "intermediates": [
+        "AuthorizedQuery",
+        "RetrievedEvidence",
+        "AgentPlanAndToolResults"
+      ],
+      "balancing": {
+        "status": "STRUCTURAL_MATCH",
+        "formal_review": "NOT_RUN",
+        "known_gaps": [
+          "Control/mechanism forks simplified; inspect actual arrow routing",
+          "Child sibling outputs flattened to one payload envelope; schemas not yet authored",
+          "Error and exception flows in block passports; not separate IDEF0 boundary arrows"
+        ]
+      }
+    },
+    {
+      "parent": "A4",
+      "title": "Проверять и выпускать результаты",
+      "capabilities": [
+        "CAP-A6",
+        "CAP-A8"
+      ],
+      "interfaces": {
+        "inputs": [
+          "E34"
+        ],
+        "controls": [
+          "C1",
+          "C2"
+        ],
+        "outputs": [
+          "O1",
+          "O2"
+        ],
+        "mechanisms": [
+          "M1",
+          "M2"
+        ]
+      },
+      "children": [
+        {
+          "id": "A41",
+          "name": "Проверить ссылки и факты",
+          "control": "C1",
+          "mechanism": "M1",
+          "output": "VerificationReceipt"
+        },
+        {
+          "id": "A42",
+          "name": "Проверить права выдачи",
+          "control": "C2",
+          "mechanism": "M2",
+          "output": "AuthorizedDraft"
+        },
+        {
+          "id": "A43",
+          "name": "Получить решение эксперта",
+          "control": "C1",
+          "mechanism": "M2",
+          "output": "ReviewDecision"
+        },
+        {
+          "id": "A44",
+          "name": "Выпустить или отклонить",
+          "control": "C2",
+          "mechanism": "M1",
+          "output": "O1,O2"
+        }
+      ],
+      "intermediates": [
+        "VerificationReceipt",
+        "AuthorizedDraft",
+        "ReviewDecision"
+      ],
+      "balancing": {
+        "status": "STRUCTURAL_MATCH",
+        "formal_review": "NOT_RUN",
+        "known_gaps": [
+          "Control/mechanism forks simplified; inspect actual arrow routing",
+          "Child sibling outputs flattened to one payload envelope; schemas not yet authored",
+          "Error and exception flows in block passports; not separate IDEF0 boundary arrows"
+        ]
+      }
+    }
+  ]
+}
