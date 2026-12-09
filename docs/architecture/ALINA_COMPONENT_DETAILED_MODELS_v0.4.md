@@ -15526,6 +15526,1541 @@ sequenceDiagram
 - Отрицательный oracle: TEST readable by optimizer or budget mismatch → invalidate trial.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `RAGProfileVersion`, привязанный к `profile_id + version`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T09, TZ-T10, TZ-T15; runtime NOT_RUN.
 
+### CMP-12 — детализация 12.01–12.09 (09.12.2026)
+
+**Статус:** DESIGN / REVIEW_REQUIRED. TZ-M09 → TZ-T09/T10/T15, ADR-FTH-005/006/011. CMP-12 создаёт RAGProfileVersion CANDIDATE. Не утверждает профиль, не изменяет опубликованную KB и не оптимизирует sealed TEST. Вход CMP12Request: ctx, requirement_id, kb, dev_split_sha256. Дополнительные параметры эксперимента хранятся в закрытом reproducibility manifest, не расширяют DTO.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Requirement owner"] --> B["12.01 Admission"]
+ B --> C["12.02 DEV split"]
+ C --> D["12.03 Candidate space"]
+ D --> E["12.04 Pipeline composition"]
+ E --> F["12.05 Budget"]
+ F --> G["12.06 Experiment runner"]
+ G --> H["12.07 Metrics"]
+ H --> I["12.08 Selection"]
+ I --> J["12.09 Candidate commit"]
+ J --> K["CMP-13: independent TEST"]
+ B & C & D & E & F & G & H & I & J --> X["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** внутренние DTO несут tenant, principal, purpose, requirement digest, published KB, DEV digest, profile, policy revision, revocation epoch, deadline, trace_id. Никаких внешних API, production side effects, фиктивных замеров, доступа к sealed TEST. Сравнение только на разрешённых проекциях. Численные лимиты кроме контрактных диапазонов — OPEN.
+
+#### CMP-12.01 — Допуск проектирования и закрепление требования / ALINA-CMP12-ALG01
+
+**1. Назначение:** Допуск проектирования и закрепление требования. Владелец CMP-12, трасса TZ-M09/TZ-T09/T10/T15, ADR-FTH-005/006/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP12Request | Policy, requirement, DEV digest, pinned profile, deadline | AuthorizedRagTask → 12.02 | CMP-02 Policy, RequirementStore, CMP-14 KB |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| ctx | ServerContext | контекст |
+| requirement_id | string | требование |
+| kb | KBVersion | версия |
+| dev_split_sha256 | hex64 | корпус DEV |
+| epoch | uint | отзыв |
+
+**Источники:** вход предыдущих подблоков, requirement store, CMP-02 policy, KB CMP-14, профили CMP-15, разрешённые CMP-04/07/08/09 capabilities; локальные значения RagAdmissionGate. **Постоянные:** ALG01, schema enum, RetrievalBudget bounds. **Условно-постоянные:** requirement revision, KB, policy, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** AuthorizedRagTask → 12.02. Ошибка → DomainError, не утверждать версию. Аудит без текста и закрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP12Request"] --> B["RagAdmissionGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, RequirementStore, CMP-14 KB"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedRagTask"| D["12.02"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class RagAdmissionGate {
+  +execute(CMP12Request input) TypedResult
+ }
+ class CMP12Request {
+  +validate() bool
+ }
+ class AuthorizedRagTask {
+  +validate() bool
+ }
+ RagAdmissionGate ..> CMP12Request
+ RagAdmissionGate ..> AuthorizedRagTask
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as RagAdmissionGate
+ participant C as CMP-02 Policy, RequirementStore, CMP-14 KB
+ participant D as 12.02
+ A->>B: CMP12Request
+ B->>C: Проверить DTO и право propose_rag
+ C-->>B: scoped result
+ B->>B: Разрешить требование и опубликованную KB
+ B->>B: Закрепить профиль ресурсов и срок
+ alt checks pass
+  B-->>D: AuthorizedRagTask
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Мандат действителен
+ Received --> Rejected: input failure
+ Checked --> Processed: Версии и digest совпадают
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Зависимости доступны
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow=valid∧authorized∧published_KB∧current_epoch. O(B+S).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и право propose_rag"]
+ A --> Q{"Мандат действителен?"}
+ Q -->|Да| B["Разрешить требование и опубликованную KB"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Версии и digest совпадают?"}
+ W -->|Да| C["Закрепить профиль ресурсов и срок"]
+ W -->|Нет| X
+ C --> R{"Зависимости доступны?"}
+ R -->|Да| O["AuthorizedRagTask"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Проверить DTO и право propose_rag
+require(Мандат действителен)
+Разрешить требование и опубликованную KB
+require(Версии и digest совпадают)
+Закрепить профиль ресурсов и срок
+require(Зависимости доступны)
+return validate_output(AuthorizedRagTask)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Проектирование не даёт доступ к произвольной KB, TEST или сторонним моделям. Источник требования доверенный.
+
+**7. Источник:** NIST SP 800-162 §2–3. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| RAG-01-T1 | чужой tenant → DENIED | NOT_RUN |
+| RAG-01-T2 | KB REVOKED → DENIED | NOT_RUN |
+| RAG-01-T3 | неизвестное требование → BLOCKED | NOT_RUN |
+| RAG-01-T4 | подмена digest → CONFLICT | NOT_RUN |
+| RAG-01-T5 | валидный запрос → AuthorizedRagTask | NOT_RUN |
+
+#### CMP-12.02 — Разделение корпуса DEV и независимого TEST / ALINA-CMP12-ALG02
+
+**1. Назначение:** Разделение корпуса DEV и независимого TEST. Владелец CMP-12, трасса TZ-M09/TZ-T09/T10/T15, ADR-FTH-005/006/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedRagTask | Policy, requirement, DEV digest, pinned profile, deadline | FrozenDev → 12.03 | DatasetRegistry, CMP-13 sealed test |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| dev_split_sha256 | hex64 | заявленный DEV |
+| source_groups | set | группы источников |
+| dev_cases | list | размеченные задачи |
+| criterion_sha256 | hex64 | критерии |
+| split_receipt | string | квитанция |
+
+**Источники:** вход предыдущих подблоков, requirement store, CMP-02 policy, KB CMP-14, профили CMP-15, разрешённые CMP-04/07/08/09 capabilities; локальные значения DatasetGate. **Постоянные:** ALG02, schema enum, RetrievalBudget bounds. **Условно-постоянные:** requirement revision, KB, policy, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** FrozenDev → 12.03. Ошибка → DomainError, не утверждать версию. Аудит без текста и закрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedRagTask"] --> B["DatasetGate"]
+ B -->|"Проверка"| C["DatasetRegistry, CMP-13 sealed test"]
+ C -->|"Scoped result"| B
+ B -->|"FrozenDev"| D["12.03"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class DatasetGate {
+  +execute(AuthorizedRagTask input) TypedResult
+ }
+ class AuthorizedRagTask {
+  +validate() bool
+ }
+ class FrozenDev {
+  +validate() bool
+ }
+ DatasetGate ..> AuthorizedRagTask
+ DatasetGate ..> FrozenDev
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as DatasetGate
+ participant C as DatasetRegistry, CMP-13 sealed test
+ participant D as 12.03
+ A->>B: AuthorizedRagTask
+ B->>C: Разрешить DEV split по digest
+ C-->>B: scoped result
+ B->>B: Проверить разделение источников и редакций
+ B->>B: Закрепить критерии до эксперимента
+ alt checks pass
+  B-->>D: FrozenDev
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Разметка и scope подтверждены
+ Received --> Rejected: input failure
+ Checked --> Processed: Нет пересечений или утечки TEST
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Критерии и корпус неизменяемы
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** DEV_groups∩TEST_groups=∅ по receipt независимого администратора; O(N) для DEV, optimizer не читает TEST. Группировать связанные версии и near duplicates.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить DEV split по digest"]
+ A --> Q{"Разметка и scope подтверждены?"}
+ Q -->|Да| B["Проверить разделение источников и редакций"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Нет пересечений или утечки TEST?"}
+ W -->|Да| C["Закрепить критерии до эксперимента"]
+ W -->|Нет| X
+ C --> R{"Критерии и корпус неизменяемы?"}
+ R -->|Да| O["FrozenDev"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разрешить DEV split по digest
+require(Разметка и scope подтверждены)
+Проверить разделение источников и редакций
+require(Нет пересечений или утечки TEST)
+Закрепить критерии до эксперимента
+require(Критерии и корпус неизменяемы)
+return validate_output(FrozenDev)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** CMP-12 получает только факт разделения и закрытый идентификатор handoff, не содержание TEST. Не оптимизировать по результатам sealed TEST.
+
+**7. Источник:** Thakur et al. 2021; NIST AI 600-1. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| RAG-02-T1 | неверный DEV digest → CONFLICT | NOT_RUN |
+| RAG-02-T2 | доступ к TEST → DENIED | NOT_RUN |
+| RAG-02-T3 | пересечение групп по receipt → BLOCKED | NOT_RUN |
+| RAG-02-T4 | нет критериев → BLOCKED | NOT_RUN |
+| RAG-02-T5 | валидная выборка → FrozenDev | NOT_RUN |
+
+#### CMP-12.03 — Формирование вариантов сегментации и эмбеддингов / ALINA-CMP12-ALG03
+
+**1. Назначение:** Формирование вариантов сегментации и эмбеддингов. Владелец CMP-12, трасса TZ-M09/TZ-T09/T10/T15, ADR-FTH-005/006/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| FrozenDev | Policy, requirement, DEV digest, pinned profile, deadline | CandidateSpace → 12.04 | CMP-04/07 capability registry, CMP-15 Config |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| chunk_policy | string | версия сегментации |
+| encoder_revision | string | версия модели |
+| metric | enum | метрика |
+| index_algorithm | enum | exact или ANN |
+| candidate_limit | uint | квота |
+
+**Источники:** вход предыдущих подблоков, requirement store, CMP-02 policy, KB CMP-14, профили CMP-15, разрешённые CMP-04/07/08/09 capabilities; локальные значения CandidateSpaceBuilder. **Постоянные:** ALG03, schema enum, RetrievalBudget bounds. **Условно-постоянные:** requirement revision, KB, policy, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** CandidateSpace → 12.04. Ошибка → DomainError, не утверждать версию. Аудит без текста и закрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["FrozenDev"] --> B["CandidateSpaceBuilder"]
+ B -->|"Проверка"| C["CMP-04/07 capability registry, CMP-15 Config"]
+ C -->|"Scoped result"| B
+ B -->|"CandidateSpace"| D["12.04"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class CandidateSpaceBuilder {
+  +execute(FrozenDev input) TypedResult
+ }
+ class FrozenDev {
+  +validate() bool
+ }
+ class CandidateSpace {
+  +validate() bool
+ }
+ CandidateSpaceBuilder ..> FrozenDev
+ CandidateSpaceBuilder ..> CandidateSpace
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as CandidateSpaceBuilder
+ participant C as CMP-04/07 capability registry, CMP-15 Config
+ participant D as 12.04
+ A->>B: FrozenDev
+ B->>C: Перечислить утверждённые варианты upstream
+ C-->>B: scoped result
+ B->>B: Проверить совместимость chunk и encoder
+ B->>B: Сформировать ограниченный набор кандидатов
+ alt checks pass
+  B-->>D: CandidateSpace
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Их проекции готовы и разрешены
+ Received --> Rejected: input failure
+ Checked --> Processed: Нет смешения embedding spaces
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Квота вариантов соблюдена
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** K≤∏|options_i| и K≤profile_cap, pruning несовместимых комбинаций. O(K·F) проверок F признаков.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Перечислить утверждённые варианты upstream"]
+ A --> Q{"Их проекции готовы и разрешены?"}
+ Q -->|Да| B["Проверить совместимость chunk и encoder"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Нет смешения embedding spaces?"}
+ W -->|Да| C["Сформировать ограниченный набор кандидатов"]
+ W -->|Нет| X
+ C --> R{"Квота вариантов соблюдена?"}
+ R -->|Да| O["CandidateSpace"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Перечислить утверждённые варианты upstream
+require(Их проекции готовы и разрешены)
+Проверить совместимость chunk и encoder
+require(Нет смешения embedding spaces)
+Сформировать ограниченный набор кандидатов
+require(Квота вариантов соблюдена)
+return validate_output(CandidateSpace)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Смена chunking или encoder требует новой проекции CMP-04/07, не изменение существующей KB. Эксперимент только на изолированной DEV проекции по отдельному мандату. Нельзя обещать rebuild в CMP12Request.
+
+**7. Источник:** Karpukhin et al. 2020; Lewis et al. 2020. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| RAG-03-T1 | модель без digest → BLOCKED | NOT_RUN |
+| RAG-03-T2 | несовместимая D → CONFLICT | NOT_RUN |
+| RAG-03-T3 | скрытый truncation → INVALID | NOT_RUN |
+| RAG-03-T4 | превышение K → BLOCKED | NOT_RUN |
+| RAG-03-T5 | валидные варианты → CandidateSpace | NOT_RUN |
+
+#### CMP-12.04 — Выбор топологии RAG и алгоритмов ранжирования / ALINA-CMP12-ALG04
+
+**1. Назначение:** Выбор топологии RAG и алгоритмов ранжирования. Владелец CMP-12, трасса TZ-M09/TZ-T09/T10/T15, ADR-FTH-005/006/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CandidateSpace | Policy, requirement, DEV digest, pinned profile, deadline | FeasiblePipelines → 12.05 | CMP-08/09 capabilities, profile registry |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| retrieval_mode | enum | LEXICAL VECTOR HYBRID GRAPH_HYBRID |
+| reranker_ref | string | опциональный кандидат |
+| graph_hops | uint | глубина |
+| fusion_policy | string | правило |
+| pipeline_digest | hex64 | версия |
+
+**Источники:** вход предыдущих подблоков, requirement store, CMP-02 policy, KB CMP-14, профили CMP-15, разрешённые CMP-04/07/08/09 capabilities; локальные значения PipelineComposer. **Постоянные:** ALG04, schema enum, RetrievalBudget bounds. **Условно-постоянные:** requirement revision, KB, policy, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** FeasiblePipelines → 12.05. Ошибка → DomainError, не утверждать версию. Аудит без текста и закрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CandidateSpace"] --> B["PipelineComposer"]
+ B -->|"Проверка"| C["CMP-08/09 capabilities, profile registry"]
+ C -->|"Scoped result"| B
+ B -->|"FeasiblePipelines"| D["12.05"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PipelineComposer {
+  +execute(CandidateSpace input) TypedResult
+ }
+ class CandidateSpace {
+  +validate() bool
+ }
+ class FeasiblePipelines {
+  +validate() bool
+ }
+ PipelineComposer ..> CandidateSpace
+ PipelineComposer ..> FeasiblePipelines
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PipelineComposer
+ participant C as CMP-08/09 capabilities, profile registry
+ participant D as 12.05
+ A->>B: CandidateSpace
+ B->>C: Собрать DAG поиска и проверки доказательств
+ C-->>B: scoped result
+ B->>B: Проверить режим, fusion и graph binding
+ B->>B: Проверить reranker и ACL для каждой стадии
+ alt checks pass
+  B-->>D: FeasiblePipelines
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Все операции поддержаны
+ Received --> Rejected: input failure
+ Checked --> Processed: Зависимости совместимы
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Ни одна стадия не расширяет scope
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** Pipeline=(retrieval,fusion,graph expansion,rerank,packing), только нужные стадии. O(K·F) проектная проверка.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Собрать DAG поиска и проверки доказательств"]
+ A --> Q{"Все операции поддержаны?"}
+ Q -->|Да| B["Проверить режим, fusion и graph binding"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Зависимости совместимы?"}
+ W -->|Да| C["Проверить reranker и ACL для каждой стадии"]
+ W -->|Нет| X
+ C --> R{"Ни одна стадия не расширяет scope?"}
+ R -->|Да| O["FeasiblePipelines"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Собрать DAG поиска и проверки доказательств
+require(Все операции поддержаны)
+Проверить режим, fusion и graph binding
+require(Зависимости совместимы)
+Проверить reranker и ACL для каждой стадии
+require(Ни одна стадия не расширяет scope)
+return validate_output(FeasiblePipelines)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** BM25 требует реально готовой лексической проекции. Cross-encoder rerank только экспериментальный, не часть публичного RAGProfileVersion; для production нужен approved binding и поддержка CMP-09.
+
+**7. Источник:** Nogueira, Cho 2019; Edge et al. 2024; Cormack et al. 2009. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| RAG-04-T1 | LEXICAL без проекции → исключить | NOT_RUN |
+| RAG-04-T2 | GRAPH_HYBRID без graph → исключить | NOT_RUN |
+| RAG-04-T3 | reranker с external API → DENIED | NOT_RUN |
+| RAG-04-T4 | scope расширяется → DENIED | NOT_RUN |
+| RAG-04-T5 | валидный DAG → FeasiblePipelines | NOT_RUN |
+
+#### CMP-12.05 — Бюджет ресурсов и справедливость эксперимента / ALINA-CMP12-ALG05
+
+**1. Назначение:** Бюджет ресурсов и справедливость эксперимента. Владелец CMP-12, трасса TZ-M09/TZ-T09/T10/T15, ADR-FTH-005/006/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| FeasiblePipelines | Policy, requirement, DEV digest, pinned profile, deadline | FrozenExperiment → 12.06 | Resource profile, monotonic clock |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| top_k | uint | 1..10 MVP |
+| max_hops | uint | 0..2 MVP |
+| max_context_tokens | uint | 1..2048 MVP |
+| timeout_ms | uint | 1..180000 |
+| trial_count | uint | квота |
+| hardware_profile | string | стенд |
+
+**Источники:** вход предыдущих подблоков, requirement store, CMP-02 policy, KB CMP-14, профили CMP-15, разрешённые CMP-04/07/08/09 capabilities; локальные значения ExperimentBudgetGate. **Постоянные:** ALG05, schema enum, RetrievalBudget bounds. **Условно-постоянные:** requirement revision, KB, policy, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** FrozenExperiment → 12.06. Ошибка → DomainError, не утверждать версию. Аудит без текста и закрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["FeasiblePipelines"] --> B["ExperimentBudgetGate"]
+ B -->|"Проверка"| C["Resource profile, monotonic clock"]
+ C -->|"Scoped result"| B
+ B -->|"FrozenExperiment"| D["12.06"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ExperimentBudgetGate {
+  +execute(FeasiblePipelines input) TypedResult
+ }
+ class FeasiblePipelines {
+  +validate() bool
+ }
+ class FrozenExperiment {
+  +validate() bool
+ }
+ ExperimentBudgetGate ..> FeasiblePipelines
+ ExperimentBudgetGate ..> FrozenExperiment
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ExperimentBudgetGate
+ participant C as Resource profile, monotonic clock
+ participant D as 12.06
+ A->>B: FeasiblePipelines
+ B->>C: Сузить профиль до MVP границ
+ C-->>B: scoped result
+ B->>B: Закрепить одинаковые условия сравнения
+ B->>B: Зафиксировать лимит trials и измерения
+ alt checks pass
+  B-->>D: FrozenExperiment
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Все кандидаты укладываются
+ Received --> Rejected: input failure
+ Checked --> Processed: Модель, corpus и hardware согласованы
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Бюджет утверждён
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** b_eff=min(profile,request_cap,policy) покомпонентно; total trials≤K·D·R, где D задачи, R повторы. T_total=ΣT_trial.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сузить профиль до MVP границ"]
+ A --> Q{"Все кандидаты укладываются?"}
+ Q -->|Да| B["Закрепить одинаковые условия сравнения"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Модель, corpus и hardware согласованы?"}
+ W -->|Да| C["Зафиксировать лимит trials и измерения"]
+ W -->|Нет| X
+ C --> R{"Бюджет утверждён?"}
+ R -->|Да| O["FrozenExperiment"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Сузить профиль до MVP границ
+require(Все кандидаты укладываются)
+Закрепить одинаковые условия сравнения
+require(Модель, corpus и hardware согласованы)
+Зафиксировать лимит trials и измерения
+require(Бюджет утверждён)
+return validate_output(FrozenExperiment)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** RAGProfileVersion допускает hops≤10, top_k≤100 и неограниченный сверху max_context_tokens; MVP обязателен строгий subset. Если сравниваются разные encoder, фиксируются как исследуемый фактор, остальное контролируется.
+
+**7. Источник:** Thakur et al. 2021; TZ-M15. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| RAG-05-T1 | hops=3 для MVP → INVALID | NOT_RUN |
+| RAG-05-T2 | top_k=11 → INVALID | NOT_RUN |
+| RAG-05-T3 | разный corpus → INVALID comparison | NOT_RUN |
+| RAG-05-T4 | нет timeout → BLOCKED | NOT_RUN |
+| RAG-05-T5 | валидный experiment → FrozenExperiment | NOT_RUN |
+
+#### CMP-12.06 — Исполнение экспериментов и сбор измерений / ALINA-CMP12-ALG06
+
+**1. Назначение:** Исполнение экспериментов и сбор измерений. Владелец CMP-12, трасса TZ-M09/TZ-T09/T10/T15, ADR-FTH-005/006/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| FrozenExperiment | Policy, requirement, DEV digest, pinned profile, deadline | TrialLedger → 12.07 | Local isolated runner, CMP-08/09 adapters |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| trial_id | string | ключ |
+| candidate_digest | hex64 | вариант |
+| case_id | string | DEV пример |
+| result | record | выдача |
+| latency_ms | uint | время |
+| resource_usage | record | ресурсы |
+
+**Источники:** вход предыдущих подблоков, requirement store, CMP-02 policy, KB CMP-14, профили CMP-15, разрешённые CMP-04/07/08/09 capabilities; локальные значения ExperimentRunner. **Постоянные:** ALG06, schema enum, RetrievalBudget bounds. **Условно-постоянные:** requirement revision, KB, policy, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** TrialLedger → 12.07. Ошибка → DomainError, не утверждать версию. Аудит без текста и закрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["FrozenExperiment"] --> B["ExperimentRunner"]
+ B -->|"Проверка"| C["Local isolated runner, CMP-08/09 adapters"]
+ C -->|"Scoped result"| B
+ B -->|"TrialLedger"| D["12.07"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ExperimentRunner {
+  +execute(FrozenExperiment input) TypedResult
+ }
+ class FrozenExperiment {
+  +validate() bool
+ }
+ class TrialLedger {
+  +validate() bool
+ }
+ ExperimentRunner ..> FrozenExperiment
+ ExperimentRunner ..> TrialLedger
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ExperimentRunner
+ participant C as Local isolated runner, CMP-08/09 adapters
+ participant D as 12.07
+ A->>B: FrozenExperiment
+ B->>C: Выполнить каждый разрешённый trial по фиксированному manifest
+ C-->>B: scoped result
+ B->>B: Сохранить все outcomes, включая ошибки
+ B->>B: Проверить receipts и одинаковые условия
+ alt checks pass
+  B-->>D: TrialLedger
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Run bounded и isolated
+ Received --> Rejected: input failure
+ Checked --> Processed: Ledger полный
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Набор измерений пригоден для сравнения
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** T=Σ_{c,q,r} T(c,q,r), memory per trial измеряется. Не удалять неудачные runs, timeout входит в denominator.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Выполнить каждый разрешённый trial по фиксированному manifest"]
+ A --> Q{"Run bounded и isolated?"}
+ Q -->|Да| B["Сохранить все outcomes, включая ошибки"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Ledger полный?"}
+ W -->|Да| C["Проверить receipts и одинаковые условия"]
+ W -->|Нет| X
+ C --> R{"Набор измерений пригоден для сравнения?"}
+ R -->|Да| O["TrialLedger"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Выполнить каждый разрешённый trial по фиксированному manifest
+require(Run bounded и isolated)
+Сохранить все outcomes, включая ошибки
+require(Ledger полный)
+Проверить receipts и одинаковые условия
+require(Набор измерений пригоден для сравнения)
+return validate_output(TrialLedger)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Использовать локальные DEV fixtures, без production side effects. Не генерировать фиктивные метрики. Если runtime отсутствует, сохранить дизайн без заявления о победителе, status REVIEW_REQUIRED либо error согласно gate.
+
+**7. Источник:** Thakur et al. 2021; Es et al. 2023. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| RAG-06-T1 | timeout → зафиксирован failure | NOT_RUN |
+| RAG-06-T2 | неполный ledger → REVIEW_REQUIRED | NOT_RUN |
+| RAG-06-T3 | неравный budget → invalidate | NOT_RUN |
+| RAG-06-T4 | отзыв → DENIED | NOT_RUN |
+| RAG-06-T5 | полные trials → TrialLedger | NOT_RUN |
+
+#### CMP-12.07 — Оценка качества, скорости и стоимости / ALINA-CMP12-ALG07
+
+**1. Назначение:** Оценка качества, скорости и стоимости. Владелец CMP-12, трасса TZ-M09/TZ-T09/T10/T15, ADR-FTH-005/006/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| TrialLedger | Policy, requirement, DEV digest, pinned profile, deadline | CandidateScores → 12.08 | Metric engine, independent DEV labels |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| gold | set | разметка |
+| retrieved | list | ответ поиска |
+| recall | float | полнота |
+| ndcg | float | ранжирование |
+| p95_ms | float | задержка |
+| cost | record | расход |
+
+**Источники:** вход предыдущих подблоков, requirement store, CMP-02 policy, KB CMP-14, профили CMP-15, разрешённые CMP-04/07/08/09 capabilities; локальные значения MetricEvaluator. **Постоянные:** ALG07, schema enum, RetrievalBudget bounds. **Условно-постоянные:** requirement revision, KB, policy, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** CandidateScores → 12.08. Ошибка → DomainError, не утверждать версию. Аудит без текста и закрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["TrialLedger"] --> B["MetricEvaluator"]
+ B -->|"Проверка"| C["Metric engine, independent DEV labels"]
+ C -->|"Scoped result"| B
+ B -->|"CandidateScores"| D["12.08"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class MetricEvaluator {
+  +execute(TrialLedger input) TypedResult
+ }
+ class TrialLedger {
+  +validate() bool
+ }
+ class CandidateScores {
+  +validate() bool
+ }
+ MetricEvaluator ..> TrialLedger
+ MetricEvaluator ..> CandidateScores
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as MetricEvaluator
+ participant C as Metric engine, independent DEV labels
+ participant D as 12.08
+ A->>B: TrialLedger
+ B->>C: Вычислить retrieval metrics по DEV разметке
+ C-->>B: scoped result
+ B->>B: Оценить безопасность, качество оснований и ресурсы
+ B->>B: Сформировать сравнительный отчёт
+ alt checks pass
+  B-->>D: CandidateScores
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Denominators и N/A обработаны
+ Received --> Rejected: input failure
+ Checked --> Processed: Критические дефекты учтены
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Метрики сопоставимы
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** Recall@k=|R∩G|/|G|, Precision@k=|R∩G|/|R|, nDCG=DCG/IDCG; p95 по заранее заданному quantile; local cost=CPU/GPU time·rate + storage allocation, rates OPEN.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Вычислить retrieval metrics по DEV разметке"]
+ A --> Q{"Denominators и N/A обработаны?"}
+ Q -->|Да| B["Оценить безопасность, качество оснований и ресурсы"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Критические дефекты учтены?"}
+ W -->|Да| C["Сформировать сравнительный отчёт"]
+ W -->|Нет| X
+ C --> R{"Метрики сопоставимы?"}
+ R -->|Да| O["CandidateScores"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Вычислить retrieval metrics по DEV разметке
+require(Denominators и N/A обработаны)
+Оценить безопасность, качество оснований и ресурсы
+require(Критические дефекты учтены)
+Сформировать сравнительный отчёт
+require(Метрики сопоставимы)
+return validate_output(CandidateScores)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** RAGAS — вспомогательная оценка автоматическим судьёй, не заменяет независимую проверку. Faithfulness требует разбора утверждений, LLM judge локальный и проверенный. Не сравнивать N/A как ноль.
+
+**7. Источник:** Es, James, Espinosa-Anke, Schockaert 2023; Thakur et al. 2021. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| RAG-07-T1 | gold empty → N/A recall | NOT_RUN |
+| RAG-07-T2 | timeout включён в failure rate | NOT_RUN |
+| RAG-07-T3 | cross-tenant leak → hard fail | NOT_RUN |
+| RAG-07-T4 | fixture scores → точные формулы | NOT_RUN |
+| RAG-07-T5 | валидные метрики → CandidateScores | NOT_RUN |
+
+#### CMP-12.08 — Выбор кандидата и визуальный конструктор / ALINA-CMP12-ALG08
+
+**1. Назначение:** Выбор кандидата и визуальный конструктор. Владелец CMP-12, трасса TZ-M09/TZ-T09/T10/T15, ADR-FTH-005/006/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CandidateScores | Policy, requirement, DEV digest, pinned profile, deadline | SelectedRagProfile → 12.09 | Selection policy, CMP-16 project UI |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| hard_pass | bool | допуск |
+| candidate_id | string | вариант |
+| utility | float | оценка |
+| pareto_front | set | недоминируемые |
+| selection_receipt | string | обоснование |
+
+**Источники:** вход предыдущих подблоков, requirement store, CMP-02 policy, KB CMP-14, профили CMP-15, разрешённые CMP-04/07/08/09 capabilities; локальные значения RagSelectionGate. **Постоянные:** ALG08, schema enum, RetrievalBudget bounds. **Условно-постоянные:** requirement revision, KB, policy, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** SelectedRagProfile → 12.09. Ошибка → DomainError, не утверждать версию. Аудит без текста и закрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CandidateScores"] --> B["RagSelectionGate"]
+ B -->|"Проверка"| C["Selection policy, CMP-16 project UI"]
+ C -->|"Scoped result"| B
+ B -->|"SelectedRagProfile"| D["12.09"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class RagSelectionGate {
+  +execute(CandidateScores input) TypedResult
+ }
+ class CandidateScores {
+  +validate() bool
+ }
+ class SelectedRagProfile {
+  +validate() bool
+ }
+ RagSelectionGate ..> CandidateScores
+ RagSelectionGate ..> SelectedRagProfile
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as RagSelectionGate
+ participant C as Selection policy, CMP-16 project UI
+ participant D as 12.09
+ A->>B: CandidateScores
+ B->>C: Отсеять критические дефекты
+ C-->>B: scoped result
+ B->>B: Сравнить Pareto и утверждённое правило выбора
+ B->>B: Зафиксировать выбранный вариант и обоснование
+ alt checks pass
+  B-->>D: SelectedRagProfile
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Есть hard-pass варианты
+ Received --> Rejected: input failure
+ Checked --> Processed: Правило не менялось после trials
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Выбор прослеживаем
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** c*=argmax J(c) среди hard-pass; J=Σ w_i·normalized_metric_i при утверждённых весах, иначе Pareto и авторизованный выбор. O(K²·M) naive dominance.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Отсеять критические дефекты"]
+ A --> Q{"Есть hard-pass варианты?"}
+ Q -->|Да| B["Сравнить Pareto и утверждённое правило выбора"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Правило не менялось после trials?"}
+ W -->|Да| C["Зафиксировать выбранный вариант и обоснование"]
+ W -->|Нет| X
+ C --> R{"Выбор прослеживаем?"}
+ R -->|Да| O["SelectedRagProfile"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Отсеять критические дефекты
+require(Есть hard-pass варианты)
+Сравнить Pareto и утверждённое правило выбора
+require(Правило не менялось после trials)
+Зафиксировать выбранный вариант и обоснование
+require(Выбор прослеживаем)
+return validate_output(SelectedRagProfile)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Визуальный UI позволяет сравнить, но не менять критерии задним числом. Отдельные UI endpoints требуют ADR. Если ни один вариант не проходит, REVIEW_REQUIRED, не утверждать лучший из плохих.
+
+**7. Источник:** NIST AI 600-1 MEASURE; проектное правило multi-objective. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| RAG-08-T1 | все hard fail → REVIEW_REQUIRED | NOT_RUN |
+| RAG-08-T2 | изменение веса после trial → INVALID | NOT_RUN |
+| RAG-08-T3 | tie → pinned rule | NOT_RUN |
+| RAG-08-T4 | неразрешённый UI edit → DENIED | NOT_RUN |
+| RAG-08-T5 | валидный выбор → SelectedRagProfile | NOT_RUN |
+
+#### CMP-12.09 — Фиксация RAG-профиля и handoff CMP-13 / ALINA-CMP12-ALG09
+
+**1. Назначение:** Фиксация RAG-профиля и handoff CMP-13. Владелец CMP-12, трасса TZ-M09/TZ-T09/T10/T15, ADR-FTH-005/006/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| SelectedRagProfile | Policy, requirement, DEV digest, pinned profile, deadline | CMP12Result → CMP-13 Quality Validator | ProfileStore, CMP-02 Policy, CMP-17 Audit |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| profile_id | string | ID |
+| version | string | версия |
+| status | enum | CANDIDATE |
+| candidate_sha256 | hex64 | внутренний digest |
+| policy_revision | string | версия политики |
+| receipt | record | квитанция |
+
+**Источники:** вход предыдущих подблоков, requirement store, CMP-02 policy, KB CMP-14, профили CMP-15, разрешённые CMP-04/07/08/09 capabilities; локальные значения RagProfileCommitGate. **Постоянные:** ALG09, schema enum, RetrievalBudget bounds. **Условно-постоянные:** requirement revision, KB, policy, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** CMP12Result → CMP-13 Quality Validator. Ошибка → DomainError, не утверждать версию. Аудит без текста и закрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["SelectedRagProfile"] --> B["RagProfileCommitGate"]
+ B -->|"Проверка"| C["ProfileStore, CMP-02 Policy, CMP-17 Audit"]
+ C -->|"Scoped result"| B
+ B -->|"CMP12Result"| D["CMP-13 Quality Validator"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class RagProfileCommitGate {
+  +execute(SelectedRagProfile input) TypedResult
+ }
+ class SelectedRagProfile {
+  +validate() bool
+ }
+ class CMP12Result {
+  +validate() bool
+ }
+ RagProfileCommitGate ..> SelectedRagProfile
+ RagProfileCommitGate ..> CMP12Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as RagProfileCommitGate
+ participant C as ProfileStore, CMP-02 Policy, CMP-17 Audit
+ participant D as CMP-13 Quality Validator
+ A->>B: SelectedRagProfile
+ B->>C: Валидировать RAGProfileVersion и внутренний manifest
+ C-->>B: scoped result
+ B->>B: Повторно проверить мандат и зависимости
+ B->>B: Атомарно сохранить CANDIDATE и handoff receipt
+ alt checks pass
+  B-->>D: CMP12Result
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Поля и digest согласованы
+ Received --> Rejected: input failure
+ Checked --> Processed: Epoch и KB актуальны
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Commit подтверждён
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** digest=SHA256(canonical(profile DTO,dependency bindings,experiment manifest,criteria,ledger digest)); publish_candidate=valid∧current_policy∧receipt. O(B).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Валидировать RAGProfileVersion и внутренний manifest"]
+ A --> Q{"Поля и digest согласованы?"}
+ Q -->|Да| B["Повторно проверить мандат и зависимости"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Epoch и KB актуальны?"}
+ W -->|Да| C["Атомарно сохранить CANDIDATE и handoff receipt"]
+ W -->|Нет| X
+ C --> R{"Commit подтверждён?"}
+ R -->|Да| O["CMP12Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Валидировать RAGProfileVersion и внутренний manifest
+require(Поля и digest согласованы)
+Повторно проверить мандат и зависимости
+require(Epoch и KB актуальны)
+Атомарно сохранить CANDIDATE и handoff receipt
+require(Commit подтверждён)
+return validate_output(CMP12Result)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** RAGProfileVersion не содержит digest и дополнительных параметров; защищённая запись ProfileStore обязательна. status явно CANDIDATE, несмотря на необязательность поля schema. CMP-13 получает точный digest и sealed TEST reference только через независимую роль.
+
+**7. Источник:** W3C PROV-DM §5.1; NIST AI 600-1. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| RAG-09-T1 | попытка APPROVED → INVALID | NOT_RUN |
+| RAG-09-T2 | подмена candidate → CONFLICT | NOT_RUN |
+| RAG-09-T3 | отзыв перед commit → DENIED | NOT_RUN |
+| RAG-09-T4 | сбой receipt → BLOCKED | NOT_RUN |
+| RAG-09-T5 | валидный профиль → CMP12Result CANDIDATE | NOT_RUN |
+
+### CMP-12 — информационная модель, эксперимент и интерфейс
+
+<details>
+<summary><strong>ERD — профили и воспроизводимые эксперименты</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ KB_VERSION ||--o{ RAG_PROFILE : binds
+ RAG_PROFILE ||--o{ EXPERIMENT_MANIFEST : describes
+ EXPERIMENT_MANIFEST ||--o{ TRIAL : records
+ DEV_SPLIT ||--o{ EXPERIMENT_MANIFEST : uses
+ RAG_PROFILE ||--o{ EVALUATION_RECEIPT : evaluates
+ KB_VERSION {
+ string tenant_id PK
+ string kb_id PK
+ string version PK
+ }
+ RAG_PROFILE {
+ string tenant_id PK
+ string profile_id PK
+ string version PK
+ string candidate_digest
+ string status
+ }
+ EXPERIMENT_MANIFEST {
+ string tenant_id PK
+ string experiment_id PK
+ string profile_id FK
+ string dev_digest FK
+ string criterion_digest
+ }
+ TRIAL {
+ string tenant_id PK
+ string experiment_id PK
+ string trial_id PK
+ string outcome_digest
+ }
+ DEV_SPLIT {
+ string tenant_id PK
+ string digest PK
+ }
+ EVALUATION_RECEIPT {
+ string tenant_id PK
+ string receipt_id PK
+ string profile_id FK
+ string version FK
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход | Правило |
+|---|---|---|---|
+| propose_rag | CMP12Request | CMP12Result | ctx, requirement_id, kb, dev_split_sha256 |
+| profile | immutable candidate receipt | RAGProfileVersion | profile_id, version, kb_id, kb_version, mode, hops, top_k, max_context_tokens, policy_revision, status CANDIDATE |
+| handoff | internal candidate digest | CMP-13 | exact manifest, independent sealed TEST reference |
+| error | typed failure | DomainError | trace_id, code |
+
+**Алгоритм контролируемого эксперимента:**
+
+```text
+freeze(DEV, criteria, profiles, model_bindings, hardware, budgets)
+for candidate in bounded_candidates:
+    require(security_and_compatibility(candidate))
+    for case in permitted_DEV:
+        for repeat in fixed_repeats:
+            check_deadline_and_policy()
+            reserve_trial()
+            outcome = execute_isolated(candidate, case)
+            persist_outcome_including_failure(outcome)
+scores = evaluate_all_trials(ledger, frozen_criteria)
+selected = select_only_hard_pass(scores, frozen_rule)
+commit_candidate(selected, manifest_digest, receipt)
+```
+
+<details>
+<summary><strong>Цикл эксперимента</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A([Начало]) --> B["Freeze manifest"]
+ B --> C{"Есть кандидат?"}
+ C -->|Да| D{"Есть DEV trial?"}
+ D -->|Да| E["Проверка квоты и политики"]
+ E --> F{"Допустимо?"}
+ F -->|Да| G["Run trial"]
+ G --> H["Записать outcome включая failure"]
+ H --> D
+ F -->|Нет| X["Typed error / incomplete"]
+ D -->|Нет| C
+ C -->|Нет| I["Evaluate all runs"]
+ I --> J{"Hard-pass exists?"}
+ J -->|Да| K["Select candidate"]
+ J -->|Нет| X
+ K & X --> L([Конец])
+```
+
+</details>
+
+
+**Визуальный конструктор RAG Studio (проект сайта, не реализация):**
+
+<details>
+<summary><strong>Навигация RAG Studio</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Каталог профилей"] --> B["Конструктор pipeline"]
+ B --> C["Segmentation and encoder"]
+ B --> D["Retrieval and rerank"]
+ C & D --> E["Budget and access"]
+ E --> F["DEV test"]
+ F --> G["Compare results"]
+ G --> H["Save CANDIDATE"]
+ H --> I["CMP-13 evaluation"]
+```
+
+</details>
+
+
+| Экран | Содержание | Ограничения |
+|---|---|---|
+| Каталог | KB, версия, режим, статус, автор | только разрешённые записи |
+| Pipeline | визуальные узлы chunk, embed, retrieval, fusion, graph, rerank, evidence packing | только поддержанные capabilities, недоступные помечены |
+| Настройки | top_k, hops, токены, deadline, model revision | серверная проверка MVP bounds |
+| DEV Lab | выбранный split, фиксированные критерии, список runs | TEST недоступен |
+| Сравнение | Recall, Precision, nDCG, groundedness, p95, ресурсы, failures | не показывать вымышленные значения |
+| Версия | digest, dependencies, ADR, CANDIDATE | отправка на независимую оценку, не approve |
+
+UI адаптивный, доступный с клавиатуры, статусы сопровождаются текстом, ошибки привязаны к полям. Изменения pipeline не должны автоматически запускать дорогие trials. UI endpoints и разрешения требуют отдельного контракта, CMP12Request не расширяется.
+
+**Критерии:** security gates обязательны; cross-tenant leak=0, fabricated evidence=0 для negative fixtures. Recall/Precision/nDCG/MRR на независимых DEV labels, отдельно faithfulness/groundedness. При отсутствии gold N/A, не ноль. Сохранять denominator, sample size, uncertainty, timeout/failure rate. p95 по заранее заданному правилу, hardware и model digests фиксированы. Cost в локальном режиме — учёт времени CPU/GPU и выделенного storage, тарифы и пороги OPEN. Pareto сравнение не заменяет утверждённые веса. 45 оракулов NOT_RUN.
+
+**Библиография:**
+- Nandan Thakur, Nils Reimers, Andreas Rücklé, Abhishek Srivastava, Iryna Gurevych. *BEIR: A Heterogenous Benchmark for Zero-shot Evaluation of Information Retrieval Models*, 2021, [arXiv:2104.08663](https://arxiv.org/abs/2104.08663), §3–4. Сравнение retrieval методов на наборах задач, не готовый корпус ALINA.
+- Shahul Es, Jithin James, Luis Espinosa-Anke, Steven Schockaert. *RAGAS: Automated Evaluation of Retrieval Augmented Generation*, 2023, [arXiv:2309.15217](https://arxiv.org/abs/2309.15217), раздел метрик. Автоматизированное оценивание, не замена независимому эксперту.
+- Rodrigo Nogueira, Kyunghyun Cho. *Passage Re-ranking with BERT*, 2019, [arXiv:1901.04085](https://arxiv.org/abs/1901.04085), §2. Cross-encoder как кандидат reranking.
+- Patrick Lewis и соавторы, *Retrieval-Augmented Generation*, NeurIPS 2020, [§2](https://proceedings.nips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html). Полный состав авторов см. CMP-07.
+- Darren Edge и соавторы, *From Local to Global*, 2024, [arXiv:2404.16130](https://arxiv.org/abs/2404.16130), §3. Полный состав авторов см. CMP-06.
+- Gordon V. Cormack, Charles L. A. Clarke, Stefan Büttcher, *Reciprocal Rank Fusion*, SIGIR 2009, [DOI](https://doi.org/10.1145/1571941.1572114).
+- NIST AI 600-1, [MEASURE](https://doi.org/10.6028/NIST.AI.600-1); W3C PROV-DM, Luc Moreau, Paolo Missier (ред.), [§5.1–5.2](https://www.w3.org/TR/prov-dm/).
+
+**Открытые решения:** independent split receipt и критерии, параметры encoder/chunk/reranker и их доступные проекции, profile binding, cost rates, UI API, policy fence, canonical digest. Формальное соответствие ГОСТ Р 59795-2021 и ГОСТ 19.701-90 не подтверждено независимой экспертизой. Реализация, CI и квалификация NOT_RUN / NOT_QUALIFIED.
+
 ## CMP-13 — Quality Validator (MVP)
 **Трасса:** TZ-M05, TZ-M10, TZ-M11, TZ-M15 → TZ-T05, TZ-T10, TZ-T11, TZ-T15; ADR-FTH-006, ADR-FTH-009; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP13Request` / `CMP13Result`.
 
