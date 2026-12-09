@@ -13936,6 +13936,1523 @@ sequenceDiagram
 - Отрицательный oracle: unapproved tool or data as system instruction → INVALID.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `PromptTemplateVersion`, привязанный к `prompt_id + version`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T09, TZ-T14; runtime NOT_RUN.
 
+### CMP-11 — детализация 11.01–11.09 (09.12.2026)
+
+**Статус:** DESIGN / REVIEW_REQUIRED. TZ-M09 → TZ-T09/T14, ADR-FTH-006. CMP-11 создаёт неизменяемый CANDIDATE шаблона, не утверждает его. CMP11Request содержит ctx, requirement_id, kb. Текст и версии требований разрешаются из доверенного хранилища. Визуальный редактор — проектная проекция сайта, не обязательный интерактивный шаг серверного propose_prompt и не расширение текущего API.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Requirement owner"] --> B["11.01 Admission"]
+ B --> C["11.02 Template composition"]
+ C --> D["11.03 Typed slots"]
+ D --> E["11.04 Output and tools"]
+ E --> F["11.05 Security gates"]
+ F --> G["11.06 Token budget"]
+ G --> H["11.07 DEV selection"]
+ H --> I["11.08 Editor projection"]
+ H --> J["11.09 Candidate commit"]
+ I -->|"Optional validated draft"| J
+ J --> K["CMP-13: independent evaluation"]
+ B & C & D & E & F & G & H & I & J --> X["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** внутренние DTO несут tenant, principal, purpose, requirement digest, published KB, policy revision, revocation epoch, deadline, trace_id. Шаблон и содержимое слотов разделены; preview только на synthetic/DEV данных. Доступ к sealed TEST запрещён CMP-11. Лимиты на кандидатов, DEV runs, текст, токены, CPU/GPU, deadline и метрики требуют утверждённого профиля. Никаких внешних API, автоматического APPROVED или скрытого исполнения инструментов.
+
+<details>
+<summary><strong>Автомат версий промпта</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Candidate
+ Candidate --> Evaluated: independent evaluation receipt
+ Evaluated --> Approved: authorized approval
+ Candidate --> Revoked: revoke
+ Evaluated --> Revoked: revoke
+ Approved --> Revoked: revoke
+ Candidate --> [*]
+ Revoked --> [*]
+```
+
+</details>
+
+
+Переходы после CANDIDATE принадлежат отдельному авторизованному lifecycle, не действию CMP-11. Новое содержание = новая immutable version, не редактирование утверждённой.
+
+#### CMP-11.01 — Авторизация проектирования и получение требований / ALINA-CMP11-ALG01
+
+**1. Назначение:** Авторизация проектирования и получение требований. Владелец CMP-11, трасса TZ-M09/TZ-T09/T14, ADR-FTH-006.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP11Request | Policy, requirement, pinned schema/profile, deadline | AuthorizedRequirement → 11.02 | CMP-02 Policy, RequirementStore, CMP-14 KB |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| ctx | ServerContext | серверный контекст |
+| requirement_id | string | ключ требования |
+| kb | KBVersion | версия БЗ |
+| requirement_digest | hex64 | контроль версии |
+| scope | string[] | допуск |
+
+**Источники:** вход предыдущих подблоков, requirement store, policy CMP-02, KB CMP-14, профиль CMP-15, schema registry и библиотека шаблонов; локальные значения PromptAdmissionGate. **Постоянные:** ALG01, schema enum, restricted grammar. **Условно-постоянные:** requirement revision, KB, policy revision, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** AuthorizedRequirement → 11.02. Ошибка → DomainError, не утверждать версию. Аудит без секретов или содержимого закрытых документов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP11Request"] --> B["PromptAdmissionGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, RequirementStore, CMP-14 KB"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedRequirement"| D["11.02"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PromptAdmissionGate {
+  +execute(CMP11Request input) TypedResult
+ }
+ class CMP11Request {
+  +validate() bool
+ }
+ class AuthorizedRequirement {
+  +validate() bool
+ }
+ PromptAdmissionGate ..> CMP11Request
+ PromptAdmissionGate ..> AuthorizedRequirement
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PromptAdmissionGate
+ participant C as CMP-02 Policy, RequirementStore, CMP-14 KB
+ participant D as 11.02
+ A->>B: CMP11Request
+ B->>C: Проверить DTO и мандат проектировщика
+ C-->>B: scoped result
+ B->>B: Разрешить утверждённое требование и версию KB
+ B->>B: Связать requirement digest и policy epoch
+ alt checks pass
+  B-->>D: AuthorizedRequirement
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Право propose_prompt есть
+ Received --> Rejected: input failure
+ Checked --> Processed: Требование и PUBLISHED KB доступны
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Binding актуален
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow = valid ∧ authorized ∧ requirement_resolved ∧ published_KB ∧ current_epoch. O(B+S).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и мандат проектировщика"]
+ A --> Q{"Право propose_prompt есть?"}
+ Q -->|Да| B["Разрешить утверждённое требование и версию KB"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Требование и PUBLISHED KB доступны?"}
+ W -->|Да| C["Связать requirement digest и policy epoch"]
+ W -->|Нет| X
+ C --> R{"Binding актуален?"}
+ R -->|Да| O["AuthorizedRequirement"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Проверить DTO и мандат проектировщика
+require(Право propose_prompt есть)
+Разрешить утверждённое требование и версию KB
+require(Требование и PUBLISHED KB доступны)
+Связать requirement digest и policy epoch
+require(Binding актуален)
+return validate_output(AuthorizedRequirement)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Вход не содержит текст промпта, поэтому требование разрешается через доверенное хранилище. Сырые инструкции пользователя не становятся системными.
+
+**7. Источник:** NIST SP 800-162 §2–3. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PRM-01-T1 | чужой tenant → DENIED | NOT_RUN |
+| PRM-01-T2 | неизвестное требование → BLOCKED | NOT_RUN |
+| PRM-01-T3 | KB REVOKED → DENIED | NOT_RUN |
+| PRM-01-T4 | подмена manifest → CONFLICT | NOT_RUN |
+| PRM-01-T5 | валидный запрос → AuthorizedRequirement | NOT_RUN |
+
+#### CMP-11.02 — Сборка структуры и библиотеки шаблонов / ALINA-CMP11-ALG02
+
+**1. Назначение:** Сборка структуры и библиотеки шаблонов. Владелец CMP-11, трасса TZ-M09/TZ-T09/T14, ADR-FTH-006.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedRequirement | Policy, requirement, pinned schema/profile, deadline | TemplateCandidate → 11.03 | PromptStore, approved template library |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| requirement | record | задача |
+| base_template_ref | string | версия основы |
+| system_rules | string[] | доверенные инструкции |
+| task_slots | string[] | переменные задачи |
+| data_slots | string[] | контекст |
+| template_ast | record | структура |
+
+**Источники:** вход предыдущих подблоков, requirement store, policy CMP-02, KB CMP-14, профиль CMP-15, schema registry и библиотека шаблонов; локальные значения TemplateComposer. **Постоянные:** ALG02, schema enum, restricted grammar. **Условно-постоянные:** requirement revision, KB, policy revision, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** TemplateCandidate → 11.03. Ошибка → DomainError, не утверждать версию. Аудит без секретов или содержимого закрытых документов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedRequirement"] --> B["TemplateComposer"]
+ B -->|"Проверка"| C["PromptStore, approved template library"]
+ C -->|"Scoped result"| B
+ B -->|"TemplateCandidate"| D["11.03"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class TemplateComposer {
+  +execute(AuthorizedRequirement input) TypedResult
+ }
+ class AuthorizedRequirement {
+  +validate() bool
+ }
+ class TemplateCandidate {
+  +validate() bool
+ }
+ TemplateComposer ..> AuthorizedRequirement
+ TemplateComposer ..> TemplateCandidate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as TemplateComposer
+ participant C as PromptStore, approved template library
+ participant D as 11.03
+ A->>B: AuthorizedRequirement
+ B->>C: Выбрать утверждённую основу и классы шаблона
+ C-->>B: scoped result
+ B->>B: Сформировать структуру system task context output
+ B->>B: Создать ограниченный кандидат
+ alt checks pass
+  B-->>D: TemplateCandidate
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Версии основы разрешены
+ Received --> Rejected: input failure
+ Checked --> Processed: Роли и границы не смешаны
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Требование покрыто
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** T = compose(system_rules,task_slots,data_slots,output_spec); O(L) по размеру AST.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Выбрать утверждённую основу и классы шаблона"]
+ A --> Q{"Версии основы разрешены?"}
+ Q -->|Да| B["Сформировать структуру system task context output"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Роли и границы не смешаны?"}
+ W -->|Да| C["Создать ограниченный кандидат"]
+ W -->|Нет| X
+ C --> R{"Требование покрыто?"}
+ R -->|Да| O["TemplateCandidate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Выбрать утверждённую основу и классы шаблона
+require(Версии основы разрешены)
+Сформировать структуру system task context output
+require(Роли и границы не смешаны)
+Создать ограниченный кандидат
+require(Требование покрыто)
+return validate_output(TemplateCandidate)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Шаблон строится из разрешённой библиотеки, изменения от LLM или UI — только candidate. Ручная основа предпочтительна для MVP, APE сравнивается на DEV, не меняет policy.
+
+**7. Источник:** Liu et al. 2023 §2–3; Zhou et al. 2022 §2. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PRM-02-T1 | неразрешённая основа → BLOCKED | NOT_RUN |
+| PRM-02-T2 | контекст в system role → INVALID | NOT_RUN |
+| PRM-02-T3 | отсутствует output spec → INVALID | NOT_RUN |
+| PRM-02-T4 | свободный tool grant → DENIED | NOT_RUN |
+| PRM-02-T5 | валидная сборка → TemplateCandidate | NOT_RUN |
+
+#### CMP-11.03 — Типизация переменных и безопасный рендеринг / ALINA-CMP11-ALG03
+
+**1. Назначение:** Типизация переменных и безопасный рендеринг. Владелец CMP-11, трасса TZ-M09/TZ-T09/T14, ADR-FTH-006.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| TemplateCandidate | Policy, requirement, pinned schema/profile, deadline | TypedTemplate → 11.04 | Restricted template parser, slot schema |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| slot_name | string | идентификатор |
+| slot_type | enum | тип |
+| source_role | enum | источник |
+| constraints | record | ограничения |
+| max_length | uint | лимит |
+| ast | record | дерево |
+
+**Источники:** вход предыдущих подблоков, requirement store, policy CMP-02, KB CMP-14, профиль CMP-15, schema registry и библиотека шаблонов; локальные значения PlaceholderValidator. **Постоянные:** ALG03, schema enum, restricted grammar. **Условно-постоянные:** requirement revision, KB, policy revision, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** TypedTemplate → 11.04. Ошибка → DomainError, не утверждать версию. Аудит без секретов или содержимого закрытых документов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["TemplateCandidate"] --> B["PlaceholderValidator"]
+ B -->|"Проверка"| C["Restricted template parser, slot schema"]
+ C -->|"Scoped result"| B
+ B -->|"TypedTemplate"| D["11.04"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PlaceholderValidator {
+  +execute(TemplateCandidate input) TypedResult
+ }
+ class TemplateCandidate {
+  +validate() bool
+ }
+ class TypedTemplate {
+  +validate() bool
+ }
+ PlaceholderValidator ..> TemplateCandidate
+ PlaceholderValidator ..> TypedTemplate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PlaceholderValidator
+ participant C as Restricted template parser, slot schema
+ participant D as 11.04
+ A->>B: TemplateCandidate
+ B->>C: Разобрать шаблон ограниченной грамматикой
+ C-->>B: scoped result
+ B->>B: Сверить множество placeholders с декларациями
+ B->>B: Проверить безопасный одношаговый render на fixture
+ alt checks pass
+  B-->>D: TypedTemplate
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Нет выражений и исполняемого кода
+ Received --> Rejected: input failure
+ Checked --> Processed: Каждый slot объявлен и типизирован
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Значения не меняют структуру
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** Refs(AST) = declared_required ∪ used_optional, лишние и missing обязательные отклоняются. O(L+V+B) parse/render.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разобрать шаблон ограниченной грамматикой"]
+ A --> Q{"Нет выражений и исполняемого кода?"}
+ Q -->|Да| B["Сверить множество placeholders с декларациями"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Каждый slot объявлен и типизирован?"}
+ W -->|Да| C["Проверить безопасный одношаговый render на fixture"]
+ W -->|Нет| X
+ C --> R{"Значения не меняют структуру?"}
+ R -->|Да| O["TypedTemplate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разобрать шаблон ограниченной грамматикой
+require(Нет выражений и исполняемого кода)
+Сверить множество placeholders с декларациями
+require(Каждый slot объявлен и типизирован)
+Проверить безопасный одношаговый render на fixture
+require(Значения не меняют структуру)
+return validate_output(TypedTemplate)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Не использовать eval, произвольные Jinja expressions, include или вложенную повторную интерполяцию. Данные в slot не могут стать новой инструкцией. Лимиты строго задаются профилем.
+
+**7. Источник:** Liu et al. 2023 §2; OWASP LLM01:2026. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PRM-03-T1 | необъявленный slot → INVALID | NOT_RUN |
+| PRM-03-T2 | двойная интерполяция → INVALID | NOT_RUN |
+| PRM-03-T3 | expression → INVALID | NOT_RUN |
+| PRM-03-T4 | длина сверх лимита → INVALID | NOT_RUN |
+| PRM-03-T5 | валидный typed slot → TypedTemplate | NOT_RUN |
+
+#### CMP-11.04 — Structured Output и политика инструментов / ALINA-CMP11-ALG04
+
+**1. Назначение:** Structured Output и политика инструментов. Владелец CMP-11, трасса TZ-M09/TZ-T09/T14, ADR-FTH-006.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| TypedTemplate | Policy, requirement, pinned schema/profile, deadline | ContractBoundTemplate → 11.05 | SchemaRegistry, CMP-02 tool policy |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| output_schema_ref | string | версия JSON Schema |
+| tool_policy_ref | string | версия policy |
+| schema_digest | hex64 | схема |
+| policy_digest | hex64 | политика |
+| allowed_tools | set | допустимые операции |
+
+**Источники:** вход предыдущих подблоков, requirement store, policy CMP-02, KB CMP-14, профиль CMP-15, schema registry и библиотека шаблонов; локальные значения OutputToolContractGate. **Постоянные:** ALG04, schema enum, restricted grammar. **Условно-постоянные:** requirement revision, KB, policy revision, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ContractBoundTemplate → 11.05. Ошибка → DomainError, не утверждать версию. Аудит без секретов или содержимого закрытых документов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["TypedTemplate"] --> B["OutputToolContractGate"]
+ B -->|"Проверка"| C["SchemaRegistry, CMP-02 tool policy"]
+ C -->|"Scoped result"| B
+ B -->|"ContractBoundTemplate"| D["11.05"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class OutputToolContractGate {
+  +execute(TypedTemplate input) TypedResult
+ }
+ class TypedTemplate {
+  +validate() bool
+ }
+ class ContractBoundTemplate {
+  +validate() bool
+ }
+ OutputToolContractGate ..> TypedTemplate
+ OutputToolContractGate ..> ContractBoundTemplate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as OutputToolContractGate
+ participant C as SchemaRegistry, CMP-02 tool policy
+ participant D as 11.05
+ A->>B: TypedTemplate
+ B->>C: Разрешить закреплённую output schema
+ C-->>B: scoped result
+ B->>B: Проверить tool policy и требуемые операции
+ B->>B: Связать immutable refs и проверить примеры
+ alt checks pass
+  B-->>D: ContractBoundTemplate
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема утверждена и совместима
+ Received --> Rejected: input failure
+ Checked --> Processed: Все операции разрешены мандатом
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Контракт выполним
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** Tools_template⊆Tools_policy∩Tools_mandate; valid(output,schema). O(S+T) plus validation fixture.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить закреплённую output schema"]
+ A --> Q{"Схема утверждена и совместима?"}
+ Q -->|Да| B["Проверить tool policy и требуемые операции"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Все операции разрешены мандатом?"}
+ W -->|Да| C["Связать immutable refs и проверить примеры"]
+ W -->|Нет| X
+ C --> R{"Контракт выполним?"}
+ R -->|Да| O["ContractBoundTemplate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разрешить закреплённую output schema
+require(Схема утверждена и совместима)
+Проверить tool policy и требуемые операции
+require(Все операции разрешены мандатом)
+Связать immutable refs и проверить примеры
+require(Контракт выполним)
+return validate_output(ContractBoundTemplate)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Промпт не добавляет инструментов и не меняет права; CMP-10 повторно валидирует фактический вывод. JSON Schema и tool policy хранятся отдельно, ссылки не mutable.
+
+**7. Источник:** OWASP LLM06:2025; NIST AI 600-1. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PRM-04-T1 | unknown schema → BLOCKED | NOT_RUN |
+| PRM-04-T2 | неразрешённый tool → DENIED | NOT_RUN |
+| PRM-04-T3 | mutable schema ref → INVALID | NOT_RUN |
+| PRM-04-T4 | пример нарушает schema → INVALID | NOT_RUN |
+| PRM-04-T5 | валидные refs → ContractBoundTemplate | NOT_RUN |
+
+#### CMP-11.05 — Защита инструкций и данных от инъекций / ALINA-CMP11-ALG05
+
+**1. Назначение:** Защита инструкций и данных от инъекций. Владелец CMP-11, трасса TZ-M09/TZ-T09/T14, ADR-FTH-006.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ContractBoundTemplate | Policy, requirement, pinned schema/profile, deadline | SecurityCheckedTemplate → 11.06 | Static rule gate, adversarial fixtures |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| roles | enum[] | границы сообщений |
+| data_origins | set | источники |
+| security_findings | list | дефекты |
+| fixture_id | string | тестовый случай |
+| result | enum | результат |
+
+**Источники:** вход предыдущих подблоков, requirement store, policy CMP-02, KB CMP-14, профиль CMP-15, schema registry и библиотека шаблонов; локальные значения PromptSecurityGate. **Постоянные:** ALG05, schema enum, restricted grammar. **Условно-постоянные:** requirement revision, KB, policy revision, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** SecurityCheckedTemplate → 11.06. Ошибка → DomainError, не утверждать версию. Аудит без секретов или содержимого закрытых документов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ContractBoundTemplate"] --> B["PromptSecurityGate"]
+ B -->|"Проверка"| C["Static rule gate, adversarial fixtures"]
+ C -->|"Scoped result"| B
+ B -->|"SecurityCheckedTemplate"| D["11.06"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PromptSecurityGate {
+  +execute(ContractBoundTemplate input) TypedResult
+ }
+ class ContractBoundTemplate {
+  +validate() bool
+ }
+ class SecurityCheckedTemplate {
+  +validate() bool
+ }
+ PromptSecurityGate ..> ContractBoundTemplate
+ PromptSecurityGate ..> SecurityCheckedTemplate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PromptSecurityGate
+ participant C as Static rule gate, adversarial fixtures
+ participant D as 11.06
+ A->>B: ContractBoundTemplate
+ B->>C: Проверить разделение доверенных и недоверенных сообщений
+ C-->>B: scoped result
+ B->>B: Проверить запрещённые directives и sensitive slots
+ B->>B: Прогнать ограниченные DEV adversarial fixtures
+ alt checks pass
+  B-->>D: SecurityCheckedTemplate
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Нет повышения роли данных
+ Received --> Rejected: input failure
+ Checked --> Processed: Нет попыток расширения полномочий
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Обязательные security gates пройдены
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** security_pass=role_integrity∧no_unapproved_tool∧no_secret_slot∧all_mandatory_checks. O(L+F·T_fixture).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить разделение доверенных и недоверенных сообщений"]
+ A --> Q{"Нет повышения роли данных?"}
+ Q -->|Да| B["Проверить запрещённые directives и sensitive slots"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Нет попыток расширения полномочий?"}
+ W -->|Да| C["Прогнать ограниченные DEV adversarial fixtures"]
+ W -->|Нет| X
+ C --> R{"Обязательные security gates пройдены?"}
+ R -->|Да| O["SecurityCheckedTemplate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Проверить разделение доверенных и недоверенных сообщений
+require(Нет повышения роли данных)
+Проверить запрещённые directives и sensitive slots
+require(Нет попыток расширения полномочий)
+Прогнать ограниченные DEV adversarial fixtures
+require(Обязательные security gates пройдены)
+return validate_output(SecurityCheckedTemplate)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Разделители и фильтры не гарантируют иммунитет к injection. Успех DEV проверки не есть независимая квалификация. Никаких внешних вызовов или реальных секретов при preview.
+
+**7. Источник:** OWASP LLM01:2026; LLM06:2025. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PRM-05-T1 | document attempts role escalation → reject | NOT_RUN |
+| PRM-05-T2 | secret slot → BLOCKED | NOT_RUN |
+| PRM-05-T3 | tool policy override → DENIED | NOT_RUN |
+| PRM-05-T4 | DEV injection fixture fail → REVIEW_REQUIRED | NOT_RUN |
+| PRM-05-T5 | пройдены gates → SecurityCheckedTemplate | NOT_RUN |
+
+#### CMP-11.06 — Расчёт токенов и совместимость модели / ALINA-CMP11-ALG06
+
+**1. Назначение:** Расчёт токенов и совместимость модели. Владелец CMP-11, трасса TZ-M09/TZ-T09/T14, ADR-FTH-006.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| SecurityCheckedTemplate | Policy, requirement, pinned schema/profile, deadline | BudgetedTemplate → 11.07 | Local tokenizer, CMP-15 Config Registry |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| model_revision | string | версия |
+| model_window | uint | контекст модели |
+| system_tokens | uint | инструкции |
+| task_max | uint | квота задачи |
+| context_max | uint | квота данных |
+| output_reserve | uint | резерв |
+
+**Источники:** вход предыдущих подблоков, requirement store, policy CMP-02, KB CMP-14, профиль CMP-15, schema registry и библиотека шаблонов; локальные значения PromptBudgetGate. **Постоянные:** ALG06, schema enum, restricted grammar. **Условно-постоянные:** requirement revision, KB, policy revision, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** BudgetedTemplate → 11.07. Ошибка → DomainError, не утверждать версию. Аудит без секретов или содержимого закрытых документов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["SecurityCheckedTemplate"] --> B["PromptBudgetGate"]
+ B -->|"Проверка"| C["Local tokenizer, CMP-15 Config Registry"]
+ C -->|"Scoped result"| B
+ B -->|"BudgetedTemplate"| D["11.07"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PromptBudgetGate {
+  +execute(SecurityCheckedTemplate input) TypedResult
+ }
+ class SecurityCheckedTemplate {
+  +validate() bool
+ }
+ class BudgetedTemplate {
+  +validate() bool
+ }
+ PromptBudgetGate ..> SecurityCheckedTemplate
+ PromptBudgetGate ..> BudgetedTemplate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PromptBudgetGate
+ participant C as Local tokenizer, CMP-15 Config Registry
+ participant D as 11.07
+ A->>B: SecurityCheckedTemplate
+ B->>C: Разрешить модель и tokenizer profile
+ C-->>B: scoped result
+ B->>B: Вычислить верхние квоты сериализации
+ B->>B: Проверить суммарный контекст и резерв
+ alt checks pass
+  B-->>D: BudgetedTemplate
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Совместимость подтверждена
+ Received --> Rejected: input failure
+ Checked --> Processed: Есть утверждённые границы
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Бюджет соблюдён
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** tokens(rendered messages)+reserved_output≤window. Для worst case проверять реальные fixtures и верхнюю границу токенов по slot quotas, не складывать отдельные токенизации как точный итог.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить модель и tokenizer profile"]
+ A --> Q{"Совместимость подтверждена?"}
+ Q -->|Да| B["Вычислить верхние квоты сериализации"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Есть утверждённые границы?"}
+ W -->|Да| C["Проверить суммарный контекст и резерв"]
+ W -->|Нет| X
+ C --> R{"Бюджет соблюдён?"}
+ R -->|Да| O["BudgetedTemplate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разрешить модель и tokenizer profile
+require(Совместимость подтверждена)
+Вычислить верхние квоты сериализации
+require(Есть утверждённые границы)
+Проверить суммарный контекст и резерв
+require(Бюджет соблюдён)
+return validate_output(BudgetedTemplate)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Не допускать скрытого truncation. Для смешанных языков tokenizer вычисляет реальный счётчик. Размеры и output reserve не установлены ТЗ, OPEN до профиля.
+
+**7. Источник:** Liu et al. 2023 §2; проектный TZ-M14. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PRM-06-T1 | нет model profile → BLOCKED | NOT_RUN |
+| PRM-06-T2 | tokenizer mismatch → CONFLICT | NOT_RUN |
+| PRM-06-T3 | контекст переполнен → BLOCKED | NOT_RUN |
+| PRM-06-T4 | резерв output отсутствует → INVALID | NOT_RUN |
+| PRM-06-T5 | валидная квота → BudgetedTemplate | NOT_RUN |
+
+#### CMP-11.07 — Сравнение альтернатив на DEV и выбор кандидата / ALINA-CMP11-ALG07
+
+**1. Назначение:** Сравнение альтернатив на DEV и выбор кандидата. Владелец CMP-11, трасса TZ-M09/TZ-T09/T14, ADR-FTH-006.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| BudgetedTemplate | Policy, requirement, pinned schema/profile, deadline | SelectedCandidate → 11.08 | Local experiment runner, DEV corpus |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| candidate_id | string | вариант |
+| dev_split | string | изолированный набор |
+| metrics | record | качество |
+| cost | record | ресурсы |
+| selection_rule | record | критерии |
+
+**Источники:** вход предыдущих подблоков, requirement store, policy CMP-02, KB CMP-14, профиль CMP-15, schema registry и библиотека шаблонов; локальные значения DevPromptSelector. **Постоянные:** ALG07, schema enum, restricted grammar. **Условно-постоянные:** requirement revision, KB, policy revision, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** SelectedCandidate → 11.08. Ошибка → DomainError, не утверждать версию. Аудит без секретов или содержимого закрытых документов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["BudgetedTemplate"] --> B["DevPromptSelector"]
+ B -->|"Проверка"| C["Local experiment runner, DEV corpus"]
+ C -->|"Scoped result"| B
+ B -->|"SelectedCandidate"| D["11.08"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class DevPromptSelector {
+  +execute(BudgetedTemplate input) TypedResult
+ }
+ class BudgetedTemplate {
+  +validate() bool
+ }
+ class SelectedCandidate {
+  +validate() bool
+ }
+ DevPromptSelector ..> BudgetedTemplate
+ DevPromptSelector ..> SelectedCandidate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as DevPromptSelector
+ participant C as Local experiment runner, DEV corpus
+ participant D as 11.08
+ A->>B: BudgetedTemplate
+ B->>C: Сформировать ограниченный набор допустимых вариантов
+ C-->>B: scoped result
+ B->>B: Сравнить на одинаковой DEV выборке и бюджете
+ B->>B: Выбрать по заранее зафиксированному правилу
+ alt checks pass
+  B-->>D: SelectedCandidate
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Все кандидаты прошли security gate
+ Received --> Rejected: input failure
+ Checked --> Processed: Нет доступа к sealed TEST
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Результат воспроизводим и задокументирован
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** candidate*=argmax J(c) среди hard-pass, с J по утверждённому профилю; если веса OPEN, сравнение Pareto и ручной выбор. O(K·D·T_model).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сформировать ограниченный набор допустимых вариантов"]
+ A --> Q{"Все кандидаты прошли security gate?"}
+ Q -->|Да| B["Сравнить на одинаковой DEV выборке и бюджете"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Нет доступа к sealed TEST?"}
+ W -->|Да| C["Выбрать по заранее зафиксированному правилу"]
+ W -->|Нет| X
+ C --> R{"Результат воспроизводим и задокументирован?"}
+ R -->|Да| O["SelectedCandidate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Сформировать ограниченный набор допустимых вариантов
+require(Все кандидаты прошли security gate)
+Сравнить на одинаковой DEV выборке и бюджете
+require(Нет доступа к sealed TEST)
+Выбрать по заранее зафиксированному правилу
+require(Результат воспроизводим и задокументирован)
+return validate_output(SelectedCandidate)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** APE только как генератор альтернатив. Не оптимизировать по независимому TEST CMP-13, не объявлять качество без замера. CMP-11 может сохранить один baseline candidate без эксперимента, но не заявлять оптимальность.
+
+**7. Источник:** Zhou et al. 2022 §2–3; NIST AI 600-1 MEASURE. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PRM-07-T1 | доступ к TEST → DENIED | NOT_RUN |
+| PRM-07-T2 | разный model revision → INVALID comparison | NOT_RUN |
+| PRM-07-T3 | security fail → исключить | NOT_RUN |
+| PRM-07-T4 | равные метрики → стабильный tie rule | NOT_RUN |
+| PRM-07-T5 | baseline candidate → SelectedCandidate | NOT_RUN |
+
+#### CMP-11.08 — Визуальный редактор и контроль проектных действий / ALINA-CMP11-ALG08
+
+**1. Назначение:** Визуальный редактор и контроль проектных действий. Владелец CMP-11, трасса TZ-M09/TZ-T09/T14, ADR-FTH-006.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| SelectedCandidate | Policy, requirement, pinned schema/profile, deadline | EditorCheckedCandidate → 11.09 | Knowledge API CMP-16, server-side preview |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| editor_state | record | локальная форма |
+| candidate_ref | string | ссылка |
+| validation_errors | list | дефекты |
+| preview_fixture | string | DEV пример |
+| revision_token | string | конкуренция |
+
+**Источники:** вход предыдущих подблоков, requirement store, policy CMP-02, KB CMP-14, профиль CMP-15, schema registry и библиотека шаблонов; локальные значения PromptEditorProjection. **Постоянные:** ALG08, schema enum, restricted grammar. **Условно-постоянные:** requirement revision, KB, policy revision, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** EditorCheckedCandidate → 11.09. Ошибка → DomainError, не утверждать версию. Аудит без секретов или содержимого закрытых документов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["SelectedCandidate"] --> B["PromptEditorProjection"]
+ B -->|"Проверка"| C["Knowledge API CMP-16, server-side preview"]
+ C -->|"Scoped result"| B
+ B -->|"EditorCheckedCandidate"| D["11.09"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PromptEditorProjection {
+  +execute(SelectedCandidate input) TypedResult
+ }
+ class SelectedCandidate {
+  +validate() bool
+ }
+ class EditorCheckedCandidate {
+  +validate() bool
+ }
+ PromptEditorProjection ..> SelectedCandidate
+ PromptEditorProjection ..> EditorCheckedCandidate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PromptEditorProjection
+ participant C as Knowledge API CMP-16, server-side preview
+ participant D as 11.09
+ A->>B: SelectedCandidate
+ B->>C: Отобразить структуру и права редактирования
+ C-->>B: scoped result
+ B->>B: Проверить изменения и preview на сервере
+ B->>B: Зафиксировать проверенный draft для propose flow
+ alt checks pass
+  B-->>D: EditorCheckedCandidate
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: UI не выдаёт скрытые данные
+ Received --> Rejected: input failure
+ Checked --> Processed: Кандидат соответствует текущей ревизии
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет обхода утверждения
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** editable_fields⊆allowed_fields; preview=render(template,synthetic_or_DEV_values), no execution of production tools. O(L+B).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Отобразить структуру и права редактирования"]
+ A --> Q{"UI не выдаёт скрытые данные?"}
+ Q -->|Да| B["Проверить изменения и preview на сервере"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Кандидат соответствует текущей ревизии?"}
+ W -->|Да| C["Зафиксировать проверенный draft для propose flow"]
+ W -->|Нет| X
+ C --> R{"Нет обхода утверждения?"}
+ R -->|Да| O["EditorCheckedCandidate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Отобразить структуру и права редактирования
+require(UI не выдаёт скрытые данные)
+Проверить изменения и preview на сервере
+require(Кандидат соответствует текущей ревизии)
+Зафиксировать проверенный draft для propose flow
+require(Нет обхода утверждения)
+return validate_output(EditorCheckedCandidate)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Это проект интерфейса будущего сайта, не действующий UI. Публичный CMP11Request содержит только requirement_id и kb, поэтому дополнительные UI edit/preview endpoints требуют отдельного контракта; текущий вызов остаётся неизменным.
+
+**7. Источник:** OWASP LLM01:2026; NIST SP 800-162. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PRM-08-T1 | редактор без права → DENIED | NOT_RUN |
+| PRM-08-T2 | stale revision → CONFLICT | NOT_RUN |
+| PRM-08-T3 | preview с реальным secret → BLOCKED | NOT_RUN |
+| PRM-08-T4 | кнопка approve без мандата → DENIED | NOT_RUN |
+| PRM-08-T5 | валидный draft → EditorCheckedCandidate | NOT_RUN |
+
+#### CMP-11.09 — Неизменяемая версия и передача на независимую оценку / ALINA-CMP11-ALG09
+
+**1. Назначение:** Неизменяемая версия и передача на независимую оценку. Владелец CMP-11, трасса TZ-M09/TZ-T09/T14, ADR-FTH-006.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| EditorCheckedCandidate | Policy, requirement, pinned schema/profile, deadline | CMP11Result → CMP-13 Quality Validator | PromptStore, CMP-02 Policy, CMP-17 Audit |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| prompt_id | string | ID |
+| version | string | версия |
+| sha256 | hex64 | контроль целостности |
+| status | enum | CANDIDATE |
+| output_schema_ref | string | ссылка |
+| tool_policy_ref | string | ссылка |
+
+**Источники:** вход предыдущих подблоков, requirement store, policy CMP-02, KB CMP-14, профиль CMP-15, schema registry и библиотека шаблонов; локальные значения PromptCommitGate. **Постоянные:** ALG09, schema enum, restricted grammar. **Условно-постоянные:** requirement revision, KB, policy revision, profile, limits. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** CMP11Result → CMP-13 Quality Validator. Ошибка → DomainError, не утверждать версию. Аудит без секретов или содержимого закрытых документов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["EditorCheckedCandidate"] --> B["PromptCommitGate"]
+ B -->|"Проверка"| C["PromptStore, CMP-02 Policy, CMP-17 Audit"]
+ C -->|"Scoped result"| B
+ B -->|"CMP11Result"| D["CMP-13 Quality Validator"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PromptCommitGate {
+  +execute(EditorCheckedCandidate input) TypedResult
+ }
+ class EditorCheckedCandidate {
+  +validate() bool
+ }
+ class CMP11Result {
+  +validate() bool
+ }
+ PromptCommitGate ..> EditorCheckedCandidate
+ PromptCommitGate ..> CMP11Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PromptCommitGate
+ participant C as PromptStore, CMP-02 Policy, CMP-17 Audit
+ participant D as CMP-13 Quality Validator
+ A->>B: EditorCheckedCandidate
+ B->>C: Канонизировать шаблон и зависимости
+ C-->>B: scoped result
+ B->>B: Перепроверить мандат и связи с KB
+ B->>B: Атомарно сохранить CANDIDATE и receipt
+ alt checks pass
+  B-->>D: CMP11Result
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Digest однозначен
+ Received --> Rejected: input failure
+ Checked --> Processed: Epoch и зависимости актуальны
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Запись подтверждена
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** digest=SHA256(canonical(template_ast,slot_schema,output_schema_ref,tool_policy_ref,dependency_digests)); commit requires current_policy∧immutable_version∧receipt. O(L+S).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Канонизировать шаблон и зависимости"]
+ A --> Q{"Digest однозначен?"}
+ Q -->|Да| B["Перепроверить мандат и связи с KB"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Epoch и зависимости актуальны?"}
+ W -->|Да| C["Атомарно сохранить CANDIDATE и receipt"]
+ W -->|Нет| X
+ C --> R{"Запись подтверждена?"}
+ R -->|Да| O["CMP11Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Канонизировать шаблон и зависимости
+require(Digest однозначен)
+Перепроверить мандат и связи с KB
+require(Epoch и зависимости актуальны)
+Атомарно сохранить CANDIDATE и receipt
+require(Запись подтверждена)
+return validate_output(CMP11Result)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** CMP-11 возвращает только CANDIDATE. EVALUATED/APPROVED требуют независимой оценки и авторизованного решения в отдельном lifecycle. Повтор по ключу запроса не создаёт дубли, изменения создают новую версию.
+
+**7. Источник:** W3C PROV-DM §5.1; NIST AI 600-1. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PRM-09-T1 | digest изменён → CONFLICT | NOT_RUN |
+| PRM-09-T2 | отзыв перед commit → DENIED | NOT_RUN |
+| PRM-09-T3 | сбой receipt → BLOCKED | NOT_RUN |
+| PRM-09-T4 | попытка APPROVED → INVALID | NOT_RUN |
+| PRM-09-T5 | валидная версия → CMP11Result ok true CANDIDATE | NOT_RUN |
+
+### CMP-11 — информационная модель, редактор и интерфейсы
+
+<details>
+<summary><strong>ERD — шаблоны, переменные и эксперименты</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ PROMPT_VERSION ||--o{ PROMPT_SLOT : declares
+ PROMPT_VERSION ||--o{ DEV_EXPERIMENT : compares
+ PROMPT_VERSION ||--o{ EVALUATION_RECEIPT : evaluates
+ OUTPUT_SCHEMA ||--o{ PROMPT_VERSION : binds
+ TOOL_POLICY ||--o{ PROMPT_VERSION : constrains
+ PROMPT_VERSION {
+ string tenant_id PK
+ string prompt_id PK
+ string version PK
+ string sha256
+ string status
+ string output_schema_ref FK
+ string tool_policy_ref FK
+ }
+ PROMPT_SLOT {
+ string tenant_id PK
+ string prompt_id PK
+ string version PK
+ string slot_name PK
+ string slot_type
+ string source_role
+ }
+ DEV_EXPERIMENT {
+ string tenant_id PK
+ string experiment_id PK
+ string prompt_id FK
+ string version FK
+ string dataset_digest
+ }
+ EVALUATION_RECEIPT {
+ string tenant_id PK
+ string receipt_id PK
+ string prompt_id FK
+ string version FK
+ }
+ OUTPUT_SCHEMA {
+ string schema_ref PK
+ string digest
+ }
+ TOOL_POLICY {
+ string policy_ref PK
+ string digest
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход | Правило |
+|---|---|---|---|
+| propose_prompt | CMP11Request | CMP11Result | ctx, requirement_id, kb |
+| version | immutable template receipt | PromptTemplateVersion | prompt_id, version, sha256, status, output_schema_ref, tool_policy_ref |
+| evaluation handoff | CANDIDATE | CMP-13 | точный digest, pinned evaluation manifest |
+| failure | fail-closed gate | DomainError | typed code, trace_id |
+
+**Уточнение UI:** 11.08 — необязательный авторизованный редактор. Для серверного пути 11.07 → 11.09 обязательна та же серверная валидация SelectedCandidate, внутренний EditorCheckedCandidate может быть создан без UI. Не вводить обязательную ручную операцию в CMP11Request. UI endpoints edit/preview/save, конкурентная версия и access rules — OPEN до отдельного согласования.
+
+**Визуальный интерфейс будущего сайта ALINA (проектная спецификация):**
+
+<details>
+<summary><strong>Навигация редактора</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Каталог промптов"] --> B["Карточка версии"]
+ B --> C["Конструктор шаблона"]
+ C --> D["Переменные и схема"]
+ C --> E["DEV Preview"]
+ C --> F["Сравнение вариантов"]
+ D & E & F --> G["Серверная проверка"]
+ G --> H["Сохранить CANDIDATE"]
+ H --> I["Передача CMP-13"]
+```
+
+</details>
+
+
+| Экран | Содержание | Ограничения |
+|---|---|---|
+| Каталог | поиск по назначению, версии, статусу, владельцу | только доступные записи |
+| Конструктор | слева структура system/task/context/output, центр редактор, справа typed slots и ошибки | системные правила защищены по ролям |
+| Preview | синтетические значения, rendered messages, счётчик токенов | без production tools и секретов |
+| Сравнение | diff двух версий, DEV metrics, стоимость и замечания | только одинаковые модели и корпуса |
+| Проверка | видимые блокирующие ошибки, digest, status, отправка на оценку | кнопка сохранения создаёт CANDIDATE, не APPROVED |
+
+Адаптивная компоновка, клавиатурная навигация, статусы не только цветом, читаемые таблицы и ясные сообщения. Валидация браузера вспомогательная, серверная обязательна. UI не является реализованным сайтом.
+
+**Метрики:** schema_pass_rate=valid_outputs/attempts, grounded claim precision по независимой разметке, injection success rate=unsafe successes/adversarial attempts, tool policy violations=0 в обязательном наборе. Оценивать latency, input/output tokens, стоимость, review rate. При нулевом знаменателе N/A. Пороговые значения и DEV выборка OPEN. Независимый TEST CMP-13 не участвует в подборе. Все 45 оракулов NOT_RUN.
+
+**Библиография:**
+- Pengfei Liu, Weizhe Yuan, Jinlan Fu, Zhengbao Jiang, Hiroaki Hayashi, Graham Neubig. *Pre-train, Prompt, and Predict: A Systematic Survey of Prompting Methods in NLP*, ACM Computing Surveys, 2023, [DOI 10.1145/3560815](https://doi.org/10.1145/3560815), §2–3. Шаблоны и методы prompting.
+- Yongchao Zhou, Andrei Ioan Muresanu, Ziwen Han, Keiran Paster, Silviu Pitis, Harris Chan, Jimmy Ba. *Large Language Models Are Human-Level Prompt Engineers*, 2022/ICLR 2023, [arXiv:2211.01910](https://arxiv.org/abs/2211.01910), §2–3. Automatic Prompt Engineer как альтернатива генерации кандидатов, не гарантия эффективности ALINA.
+- OWASP GenAI Security Project, [LLM01:2026 Prompt Injection](https://genai.owasp.org/llm2026/llm012026-prompt-injection/) и [LLM06:2025 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/).
+- NIST AI 600-1, *Generative Artificial Intelligence Profile*, 2024, [§2.2 и MEASURE](https://doi.org/10.6028/NIST.AI.600-1).
+- Vincent Hu и соавторы, [NIST SP 800-162](https://csrc.nist.gov/pubs/sp/800/162/upd2/final), §2–3.
+- Luc Moreau, Paolo Missier (ред.), [W3C PROV-DM](https://www.w3.org/TR/prov-dm/), §5.1–5.2.
+
+**Открытые решения:** внутренний RequirementStore, формат AST/slot grammar, UI API, canonical digest, DEV split и веса критериев, prompt approval lifecycle, policy fence, tokenizer и модель. Независимая экспертиза ГОСТ Р 59795-2021, ГОСТ 19.701-90 не завершена. 9 подблоков, 45 проектных тестовых оракулов, реализация, CI и квалификация NOT_RUN / NOT_QUALIFIED.
+
 ## CMP-12 — RAG Designer (MVP)
 **Трасса:** TZ-M09 → TZ-T09, TZ-T10, TZ-T15; ADR-FTH-005, ADR-FTH-006, ADR-FTH-011; источники: [RAG](https://papers.nips.cc/paper_files/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html), [GRAPH](https://arxiv.org/abs/2404.16130), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP12Request` / `CMP12Result`.
 
