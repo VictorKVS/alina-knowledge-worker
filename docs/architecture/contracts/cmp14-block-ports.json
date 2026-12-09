@@ -1,0 +1,80 @@
+{
+  "component": "CMP-14",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp14-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "14.01",
+      "method": "authorizePublication",
+      "input": "CMP14Request",
+      "output": "AuthorizedPublication",
+      "receiver": "14.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02 и tenant, мандат публикации, expected_active_version; разрешение не означает опубликованную версию."
+    },
+    {
+      "id": "14.02",
+      "method": "resolveCandidate",
+      "input": "AuthorizedPublication",
+      "output": "PinnedKBCandidate",
+      "receiver": "14.03",
+      "error": "DomainError",
+      "invariants": "Авторитетный immutable candidate, digest, source versions, graph/index revisions; проверить provenance и права на все зависимости."
+    },
+    {
+      "id": "14.03",
+      "method": "verifyReview",
+      "input": "PinnedKBCandidate",
+      "output": "ApprovedCandidate",
+      "receiver": "14.04",
+      "error": "DomainError",
+      "invariants": "Квитанция CMP-13 из ReviewStore, APPROVED, 0 critical, независимый эксперт; сравнить candidate digest, критерии, политику и актуальность."
+    },
+    {
+      "id": "14.04",
+      "method": "verifyAssembly",
+      "input": "ApprovedCandidate",
+      "output": "VerifiedKBAssembly",
+      "receiver": "14.05",
+      "error": "DomainError",
+      "invariants": "Граф и READY индекс из авторитетных stores; сверить tenant, revision, digest, состав источников и полный inventory; равенство счётчиков недостаточно."
+    },
+    {
+      "id": "14.05",
+      "method": "stageVersion",
+      "input": "VerifiedKBAssembly",
+      "output": "StagedKBVersion",
+      "receiver": "14.06",
+      "error": "DomainError",
+      "invariants": "Неизменяемый manifest и новая версия, статус APPROVED только внутри staging; digest и review/source refs; не выдавать как PUBLISHED."
+    },
+    {
+      "id": "14.06",
+      "method": "publishAtomically",
+      "input": "StagedKBVersion",
+      "output": "PublishedKBReceipt",
+      "receiver": "14.07",
+      "error": "DomainError",
+      "invariants": "CAS active version и authoritative epoch fence; атомарные registry/head/outbox, durable receipt, повтор по ключу; неизвестный commit → reconciliation."
+    },
+    {
+      "id": "14.07",
+      "method": "releaseVersion",
+      "input": "PublishedKBReceipt",
+      "output": "PublishedKBResult",
+      "receiver": "Authorized caller / CMP-08/10/15/16",
+      "error": "DomainError",
+      "invariants": "Повторная авторизация перед выдачей, уведомление только из committed outbox; отказ выдачи не означает откат публикации."
+    },
+    {
+      "id": "14.08",
+      "method": "applyLifecycle",
+      "input": "AuthorizedLifecycleCommand",
+      "output": "LifecycleReceipt",
+      "receiver": "Authorized caller / dependency registry",
+      "error": "DomainError",
+      "invariants": "Отдельный маршрут, не продолжение 14.07; проверить мандат, CAS manifest и допустимый переход; отзыв увеличивает epoch, блокирует зависимые операции до выдачи; хранение по retention policy."
+    }
+  ]
+}
