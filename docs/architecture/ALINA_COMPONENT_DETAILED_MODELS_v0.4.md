@@ -2,6 +2,24 @@
 
 Редакция 0.4 · 08.12.2026 · **DESIGN BASELINE / REVIEW_REQUIRED**. Связано с [LLD](ALINA_PROGRAM_BLOCKS_AND_BUILD_PLAN_v0.1.md), [ТЗ](../04_TECHNICAL_SPECIFICATION.md), [HLD](FATHER_ALINA_L3_SEQUENCE_DFD_ER_DEPLOYMENT_v0.1.md), [ADR](FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md), [информационной моделью](ALINA_KNOWLEDGE_BASE_SECURITY_ARCHITECTURE_v0.1.md), [машинным реестром](contracts/alina-component-models.json). Это детальное проектирование, не UML из реализованного кода. 18 MVP портов используют исходную схему; 4 FULL — отдельный кандидатный контракт, не изменение acceptance scope.
 
+## Навигация по компонентам
+
+Основная DFD каждого компонента видна сразу. Остальные схемы открываются по нажатию на заголовок — это сокращает вертикальные интервалы и сохраняет полный инженерный материал.
+
+| MVP: компоненты 01–11 | MVP/FULL: компоненты 12–22 |
+|---|---|
+| [CMP-01 — API Gateway (MVP)](#cmp-01--api-gateway-mvp) | [CMP-12 — RAG Designer (MVP)](#cmp-12--rag-designer-mvp) |
+| [CMP-02 — Identity Policy (MVP)](#cmp-02--identity-policy-mvp) | [CMP-13 — Quality Validator (MVP)](#cmp-13--quality-validator-mvp) |
+| [CMP-03 — Source Registry (MVP)](#cmp-03--source-registry-mvp) | [CMP-14 — KB Lifecycle (MVP)](#cmp-14--kb-lifecycle-mvp) |
+| [CMP-04 — Parser (MVP)](#cmp-04--parser-mvp) | [CMP-15 — Config Registry (MVP)](#cmp-15--config-registry-mvp) |
+| [CMP-05 — Evidence Extractor (MVP)](#cmp-05--evidence-extractor-mvp) | [CMP-16 — Knowledge API (MVP)](#cmp-16--knowledge-api-mvp) |
+| [CMP-06 — Graph Builder (MVP)](#cmp-06--graph-builder-mvp) | [CMP-17 — Audit Telemetry (MVP)](#cmp-17--audit-telemetry-mvp) |
+| [CMP-07 — Embedding Indexer (MVP)](#cmp-07--embedding-indexer-mvp) | [CMP-18 — Provenance (MVP)](#cmp-18--provenance-mvp) |
+| [CMP-08 — Retrieval Planner (MVP)](#cmp-08--retrieval-planner-mvp) | [CMP-19 — Profile Factory (FULL)](#cmp-19--profile-factory-full) |
+| [CMP-09 — Retriever (MVP)](#cmp-09--retriever-mvp) | [CMP-20 — Expert Lab (FULL)](#cmp-20--expert-lab-full) |
+| [CMP-10 — Agent Workflow (MVP)](#cmp-10--agent-workflow-mvp) | [CMP-21 — Backtesting (FULL)](#cmp-21--backtesting-full) |
+| [CMP-11 — Prompt Designer (MVP)](#cmp-11--prompt-designer-mvp) | [CMP-22 — Knowledge Export (FULL)](#cmp-22--knowledge-export-full) |
+
 ## Общие правила
 Все данные только в trusted tenant boundary, входные документы/LLM output недоверенные, пользовательский JSON не задаёт principal. DFD — логические потоки, не сеть; хранилища на рисунках — логические владельцы записей (могут быть одной СУБД). Классы — проектные интерфейсы, не существующие Python classes. PK/FK всегда tenant-scoped; результаты после проверки policy/epoch и обязательной квитанции. Методы используют typed result/error, source revision, trace. Все `NOT_RUN` runtime tests не объявляются пройденными. Источники прочитаны по указанным фрагментам 08.12.2026; не подразумевают нормативную применимость или сертификацию. Схемы Mermaid предназначены для GitHub; визуальное рендер-ревью отдельно.
 
@@ -31,6 +49,9 @@ flowchart TD
   C -->|"JobReceipt or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class APIGatewayService {
@@ -48,7 +69,12 @@ classDiagram
  APIGatewayService ..> CMP01Request
  APIGatewayService ..> CMP01Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as UserClient
@@ -73,6 +99,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + delivery_key`; основная идентичность: `job_id`. Логические PK/FK/кардинальности: Job: (tenant,id); UNIQUE(tenant,delivery_key); receipt FK job.
 - Алгоритм: validate request limits and trusted identity → authorize action → create once with digest and receipt.
@@ -82,6 +110,9 @@ sequenceDiagram
 
 ### Декомпозиция IDEF0/ICOM — A1.1 (CMP-01)
 Статус: проектное уточнение 09.12.2026; не runtime. Граница родительского CMP-01: вход — UserRequest, выход — JobReceipt/DomainError; управление — TZ-M01/M08, policy, лимиты и версия контракта; механизм — Gateway, IAM, JobStore, Audit. Никаких прямых обращений клиентского браузера к хранилищам.
+
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
 
 ```mermaid
 flowchart TD
@@ -98,6 +129,8 @@ flowchart TD
  A & B & C & D & E -->|отказ| F
 ```
 
+</details>
+
 | ID | Вход | Управление | Механизм | Выход |
 |---|---|---|---|---|
 | 01.01 | HTTP запрос | лимиты тела, времени, типа | ingress | ограниченный запрос либо отказ |
@@ -108,6 +141,9 @@ flowchart TD
 | 01.06 | результат/ошибка | обязательная квитанция, минимизация данных | CMP-17, response adapter | CMP01Result |
 
 ### Схема данных и состояния допуска
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  TENANT ||--o{ JOB : owns
@@ -127,7 +163,12 @@ erDiagram
  string audit_ref
  }
 ```
+
+</details>
 Уникальность (tenant_id,idempotency_key); FK квитанции (tenant_id,job_id). Логическая модель, не миграция БД. Идентификатор ресурса проверяется в tenant scope; ключ не является секретом или полномочием.
+
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
 
 ```mermaid
 stateDiagram-v2
@@ -144,6 +185,8 @@ stateDiagram-v2
  Rejected --> [*]
  Responded --> [*]
 ```
+
+</details>
 
 ### Описание алгоритма допуска
 01.01 ограничивает размер до разбора; прекращает чтение при превышении лимита, не создаёт job. 01.02 получает principal и tenant только из проверенного серверного контекста. 01.03 отклоняет неизвестные поля и недопустимые значения; SHA-256 вычисляется сервером от канонического представления семантических полей запроса, не доверяется клиентскому хешу. Точный профиль канонизации и включения полей требует ADR до кода. 01.04 выполняет проверку действия INGEST/QUERY и ресурса через CMP-02 перед поиском прежней записи. 01.05 в транзакции сопоставляет ключ и digest; совпадение возвращает прежнюю квитанцию после проверки текущих полномочий; несовпадение — CONFLICT, без новой записи. При гонке используется уникальное ограничение и повторное чтение в новой транзакции. Отзыв полномочий блокирует выдачу; механизм согласования epoch и commit требует отдельного доказательства, простая повторная проверка не гарантирует атомарности. 01.06 не раскрывает внутренние исключения, содержимое документа, credentials или чужие идентификаторы.
@@ -201,6 +244,9 @@ stateDiagram-v2
 #### 5. Алгоритм решения
 Схема программы: терминатор (ГОСТ 19.701-90 п.3.4.2), данные (3.1.1.1), процесс (3.2.1.1), решение (3.2.2.4), управляющие линии (3.3). Mermaid — представление этих типов символов для GitHub; проверка графического соответствия ЕСПД отдельна.
 
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> I[/Метаданные и поток HTTP/]
@@ -227,6 +273,8 @@ flowchart TD
  O --> T([Конец])
  X --> T
 ```
+
+</details>
 
 Псевдокод (не реализация):
 ```text
@@ -257,6 +305,9 @@ finally:
 
 ### CMP-01.01 — уточнение моделей и интерфейса
 Связь с ALINA-CMP01-ALG01: эталонное ядро admission.py и 10 локальных тестов, commit bccc99de56f6af67c81687b1dca64dcc62c6a01c. Не production.
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  C[HTTP client] -->|message| A[Transport adapter]
@@ -264,6 +315,11 @@ flowchart TD
  B -->|envelope and lease| I[01.02]
  B -->|transport reject| R[01.06]
 ```
+
+</details>
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class Admission {
@@ -278,6 +334,11 @@ classDiagram
  Admission ..> Metadata
  Admission ..> Envelope
 ```
+
+</details>
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Transport adapter
@@ -294,6 +355,11 @@ sequenceDiagram
  B-->>A: safe error and release
  end
 ```
+
+</details>
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> MetadataChecked
@@ -307,6 +373,8 @@ stateDiagram-v2
  Cancelled --> [*]
  Transferred --> [*]
 ```
+
+</details>
 ERD неприменима: нет персистентных записей; in-memory DTO Metadata/Limits/Envelope, lease привязана к одному принятому запросу. Формальное графическое ревью OPEN.
 
 ### CMP-01 — межблочный контракт и сквозная проверка
@@ -338,7 +406,6 @@ ERD неприменима: нет персистентных записей; in
 | 25 тестовые сценарии | P | P | P | P | P | P |
 P = проектный материал присутствует, полная графическая проверка и независимое принятие OPEN. N/A обосновано отсутствием собственных persistent entities; требует принятия. 01.01 reference unit 10 PASS, остальные runtime NOT_RUN. Не заявляется 150/150 accepted или квалификация. Общая матрица 550 не пересчитана, поскольку её знаменатель — верхнеуровневые позиции, а эта детализация — иной уровень.
 
-
 ### CMP-01 — детальные спецификации 01.02–01.06 (09.12.2026)
 Проектная редакция REVIEW_REQUIRED. Все схемы — проектные; UML не извлечён из кода. ГОСТ Р 59795-2021 §10.1.2 задаёт структуру описания алгоритмов; ГОСТ 19.701-90 §§3–4 — условные обозначения. Mermaid — представление для GitHub, графическая формальная приёмка OPEN. Трасса всех блоков TZ-M01/M08 → TZ-T01/T08; код и критерии — FATHER Software Engineering Standard v1.0 §§4–7,9–13.
 
@@ -347,6 +414,9 @@ P = проектный материал присутствует, полная �
 **1. Назначение и характеристики.** Установить личность и разрешённый tenant до обработки команды. Не решает вопрос доступа к конкретному ресурсу. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
 
 **IDEF0 / ICOM:**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  I["I: вход"] --> A["01.02 Идентификация и доверенный контекст"]
@@ -354,6 +424,8 @@ flowchart TD
  M["M: механизмы"] --> A
  A --> O["O: выход или отказ"]
 ```
+
+</details>
 
 | I | C | O | M |
 |---|---|---|---|
@@ -375,6 +447,9 @@ flowchart TD
 **3. Результаты решения.** ServerContext в 01.03; отказ в 01.06; минимизированное событие в CMP-17.
 
 DFD (логические потоки, не сетевые порты):
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  U["Предыдущий блок"] -->|TransportEnvelope| A["IdentityGate"]
@@ -384,7 +459,12 @@ flowchart TD
  A -->|redacted error| E["01.06 или клиент"]
 ```
 
+</details>
+
 UML Class (проектные интерфейсы):
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class IdentityGate {
@@ -400,7 +480,12 @@ classDiagram
  IdentityGate ..> ServerContext
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Previous
@@ -417,7 +502,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -431,12 +521,17 @@ stateDiagram-v2
 
 ```
 
+</details>
+
 Информационная модель / ERD: Персистентные сущности принадлежат CMP-02: Principal, Tenant, Membership (составной PK tenant/principal), PolicySnapshot. 01.02 не хранит credential; временный ServerContext не является SQL entity.
 
 **4. Математическое описание.** Valid = verified ∧ active ∧ member(principal,tenant) ∧ purpose_allowed ∧ fresh. При отсутствии хотя бы одного факта результат DENIED/BLOCKED, не anonymous fallback.
 Сложность и ресурсы: O(s) для разбора credential длиной s плюс стоимость криптографии и запросов IAM; сетевой deadline обязателен, измерения отсутствуют.
 
 **5. Алгоритм решения.**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A[Проверить credential]
@@ -451,6 +546,8 @@ flowchart TD
  F -->|Да| O[/ServerContext/]
  O & X & Y --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: verify credential через утверждённый адаптер; если недействителен — DENIED; resolve principal и membership; если unknown/expired — DENIED; получить policy snapshot; при недоступности — BLOCKED; вернуть immutable ServerContext.
 
@@ -468,12 +565,14 @@ flowchart TD
 | GW-02-T05 | IAM недоступен → BLOCKED |
 | GW-02-T06 | Действительный credential и membership → ServerContext только из IAM |
 
-
 #### CMP-01.03 — Валидация и канонизация команды (ALINA-CMP01-ALG03)
 
 **1. Назначение и характеристики.** Преобразовать ограниченный запрос и ServerContext в CMP01Request, исключить неизвестные поля, неоднозначную сериализацию и подмену контекста. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
 
 **IDEF0 / ICOM:**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  I["I: вход"] --> A["01.03 Валидация и канонизация команды"]
@@ -481,6 +580,8 @@ flowchart TD
  M["M: механизмы"] --> A
  A --> O["O: выход или отказ"]
 ```
+
+</details>
 
 | I | C | O | M |
 |---|---|---|---|
@@ -502,6 +603,9 @@ flowchart TD
 **3. Результаты решения.** CMP01Request в 01.04; INVALID в 01.06; raw bytes не передаются в аудит.
 
 DFD (логические потоки, не сетевые порты):
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  U["Предыдущий блок"] -->|EnvelopeAndContext| A["CommandValidator"]
@@ -511,7 +615,12 @@ flowchart TD
  A -->|redacted error| E["01.06 или клиент"]
 ```
 
+</details>
+
 UML Class (проектные интерфейсы):
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class CommandValidator {
@@ -527,7 +636,12 @@ classDiagram
  CommandValidator ..> CMP01Request
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Previous
@@ -544,7 +658,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -558,12 +677,17 @@ stateDiagram-v2
 
 ```
 
+</details>
+
 Информационная модель / ERD: ERD новых таблиц неприменима: преобразование in-memory. Связи DTO: один envelope и один ServerContext → максимум один CMP01Request. Persist только в 01.05.
 
 **4. Математическое описание.** d = SHA256(JCS(S)); S включает версию профиля, action, resource_id и immutable версию целевого содержимого, если предусмотрена контрактом. Точный состав S и привязка resource_id к версии требуют ADR; до этого реализация digest не квалифицируется.
 Сложность и ресурсы: O(n) разбор/хеширование плюс сортировка ключей O(k log k) сравнений на объект; память O(n), ограниченная ingress.
 
 **5. Алгоритм решения.**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A[/Raw bytes и ctx/]
@@ -579,6 +703,8 @@ flowchart TD
  G -->|Да| O[/CMP01Request/]
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: parse strict; reject duplicate keys/NaN/unknown fields; validate public schema; bind trusted ctx; canonicalize semantic command using approved profile; compute digest; validate internal CMP01Request; return.
 
@@ -596,12 +722,14 @@ flowchart TD
 | GW-03-T05 | Пустой key → INVALID |
 | GW-03-T06 | Порядок ключей различается, семантика та же → одинаковый digest после утверждения профиля |
 
-
 #### CMP-01.04 — Авторизация действия и ресурса (ALINA-CMP01-ALG04)
 
 **1. Назначение и характеристики.** Проверить право субъекта на действие в tenant scope перед обращением к JobStore; не реализовывать собственный PDP. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
 
 **IDEF0 / ICOM:**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  I["I: вход"] --> A["01.04 Авторизация действия и ресурса"]
@@ -609,6 +737,8 @@ flowchart TD
  M["M: механизмы"] --> A
  A --> O["O: выход или отказ"]
 ```
+
+</details>
 
 | I | C | O | M |
 |---|---|---|---|
@@ -629,6 +759,9 @@ flowchart TD
 **3. Результаты решения.** AuthorizedAdmission (внутренний DTO, request + decision binding) в 01.05; DENIED/BLOCKED в 01.06.
 
 DFD (логические потоки, не сетевые порты):
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  U["Предыдущий блок"] -->|CMP01Request| A["AuthorizationGate"]
@@ -638,7 +771,12 @@ flowchart TD
  A -->|redacted error| E["01.06 или клиент"]
 ```
 
+</details>
+
 UML Class (проектные интерфейсы):
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class AuthorizationGate {
@@ -654,7 +792,12 @@ classDiagram
  AuthorizationGate ..> AuthorizedAdmission
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Previous
@@ -671,7 +814,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -685,12 +833,17 @@ stateDiagram-v2
 
 ```
 
+</details>
+
 Информационная модель / ERD: PolicyDecision и PolicySnapshot принадлежат CMP-02; FK/версионность определяются его ERD. Gateway передаёт временную привязку к scope, не создаёт копию ACL.
 
 **4. Математическое описание.** Allow = explicit_allow ∧ scope_equal ∧ revision_equal ∧ epoch_equal ∧ not_expired. Unknown, error или inconsistent => fail closed.
 Сложность и ресурсы: O(1) сверка фиксированного набора атрибутов плюс сложность PDP; число правил и I/O измеряются отдельно.
 
 **5. Алгоритм решения.**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A[Вызвать CMP-02]
@@ -703,6 +856,8 @@ flowchart TD
  D -->|Да| O[/AuthorizedAdmission/]
  O & X & Y --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: evaluate(ctx,resource,action); при ошибке BLOCKED; при deny DENIED; bind decision to request digest/scope; verify revision/epoch; return only bounded authorization. 01.05 повторно проверяет полномочия в согласованной транзакционной границе.
 
@@ -720,12 +875,14 @@ flowchart TD
 | GW-04-T05 | Сбой PDP → BLOCKED |
 | GW-04-T06 | Allow с актуальным scope → admission; JobStore ещё не вызван |
 
-
 #### CMP-01.05 — Транзакционная запись и идемпотентность (ALINA-CMP01-ALG05)
 
 **1. Назначение и характеристики.** Создать максимум одно задание на tenant/key; обеспечить обязательную durable receipt, безопасный повтор и отсутствие побочного эффекта при конфликте. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
 
 **IDEF0 / ICOM:**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  I["I: вход"] --> A["01.05 Транзакционная запись и идемпотентность"]
@@ -733,6 +890,8 @@ flowchart TD
  M["M: механизмы"] --> A
  A --> O["O: выход или отказ"]
 ```
+
+</details>
 
 | I | C | O | M |
 |---|---|---|---|
@@ -754,6 +913,9 @@ flowchart TD
 **3. Результаты решения.** JobReceipt в 01.06, либо CONFLICT/DENIED/BLOCKED; durable job доступен downstream только после commit.
 
 DFD (логические потоки, не сетевые порты):
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  U["Предыдущий блок"] -->|AuthorizedAdmission| A["AdmissionTransaction"]
@@ -763,7 +925,12 @@ flowchart TD
  A -->|redacted error| E["01.06 или клиент"]
 ```
 
+</details>
+
 UML Class (проектные интерфейсы):
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class AdmissionTransaction {
@@ -779,7 +946,12 @@ classDiagram
  AdmissionTransaction ..> JobReceipt
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Previous
@@ -796,7 +968,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -815,12 +992,17 @@ stateDiagram-v2
 
 ```
 
+</details>
+
 Информационная модель / ERD: ERD — родительская CMP-01: JOB (tenant_id,job_id PK; UNIQUE tenant_id,idempotency_key; digest), ADMISSION_RECEIPT (tenant_id,job_id PK/FK, audit_id). Отдельный outbox не утверждён. Retention ключей согласовать, удаление ключа разрешает повторное создание.
 
 **4. Математическое описание.** ∀tenant,key: count(Job)≤1; success ⇒ committed(job∧receipt)∧authorized_at_linearization. Same key and digest ⇒ same job ID, но только при текущих правах. Разный digest ⇒ CONFLICT без insert.
 Сложность и ресурсы: Индекс B-tree lookup ориентировочно O(log N); I/O, contention, retry и sync durability определяют фактическую задержку; ограниченная очередь обязательна.
 
 **5. Алгоритм решения.**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A[Транзакция и policy guard]
@@ -842,6 +1024,8 @@ flowchart TD
  O & X & Y & Z --> T([Конец])
 ```
 
+</details>
+
 Псевдокод: authorize/read within agreed guard; lookup key; if exists: require same digest and current rights to same job, return receipt; else insert job and receipt in one transaction; on uniqueness race rollback and retry scoped lookup, with bounded attempts. On uncertain commit do not claim failure implies no write; retry same key after fresh auth. Outbox candidate for downstream delivery, no exactly-once promise.
 
 Обоснование и альтернативы: DB uniqueness + transaction вместо check-then-insert in memory: конкурентные запросы и restart не ломают уникальность. PostgreSQL serializable либо explicit locking — варианты; атомарность внешнего audit и policy epoch должна быть решена ADR, иначе BLOCKED.
@@ -858,12 +1042,14 @@ flowchart TD
 | GW-05-T05 | Отзыв до commit → нет неразрешённого результата |
 | GW-05-T06 | Потеря commit response → повтор возвращает прежний job при актуальных правах |
 
-
 #### CMP-01.06 — Ответ, аудит и освобождение ресурсов (ALINA-CMP01-ALG06)
 
 **1. Назначение и характеристики.** Отобразить типизированный результат в безопасный ответ клиенту, сохранить трассируемость и освободить permit при всех исходах. Вызов один раз на попытку допуска; повтор запроса — новая попытка с новым trace. Владелец — CMP-01. Ошибка направляется в 01.06, дальнейшие шаги не исполняются.
 
 **IDEF0 / ICOM:**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  I["I: вход"] --> A["01.06 Ответ, аудит и освобождение ресурсов"]
@@ -871,6 +1057,8 @@ flowchart TD
  M["M: механизмы"] --> A
  A --> O["O: выход или отказ"]
 ```
+
+</details>
 
 | I | C | O | M |
 |---|---|---|---|
@@ -892,6 +1080,9 @@ flowchart TD
 **3. Результаты решения.** CMP01Result для внутреннего интерфейса, HTTP response клиенту, минимизированная метрика CMP-17, release permit.
 
 DFD (логические потоки, не сетевые порты):
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  U["Предыдущий блок"] -->|PipelineOutcome| A["ResponseGate"]
@@ -901,7 +1092,12 @@ flowchart TD
  A -->|redacted error| E["01.06 или клиент"]
 ```
 
+</details>
+
 UML Class (проектные интерфейсы):
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class ResponseGate {
@@ -917,7 +1113,12 @@ classDiagram
  ResponseGate ..> HttpResponse
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Previous
@@ -934,7 +1135,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -951,12 +1157,17 @@ stateDiagram-v2
 
 ```
 
+</details>
+
 Информационная модель / ERD: AuditEvent принадлежит CMP-17; связь по trace_id и audit_id с ADMISSION_RECEIPT. Никаких отдельных таблиц ответов в CMP-01.06. Логирование не является заменой durable receipt.
 
 **4. Математическое описание.** success_response ⇒ valid_receipt ∧ current_permission; releases(permit)=1 при завершении, включая cancel; audit payload ∩ secrets = ∅. Отказ доставки не отменяет уже совершённый commit.
 Сложность и ресурсы: O(r) сериализация bounded response размера r; освобождение permit O(1); storage/transport latency отдельно.
 
 **5. Алгоритм решения.**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A[Проверить результат]
@@ -969,6 +1180,8 @@ flowchart TD
  F --> G[Записать итог и finally release]
  G --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: if success require bound receipt and current policy; map result to status; emit bounded response without stack/token/body; record outcome; finally release owned permit exactly once. If send fails, preserve durable job and permit release; do not retry send blindly.
 
@@ -1000,6 +1213,9 @@ flowchart TD
   C -->|"PolicyDecision or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class IdentityPolicyService {
@@ -1017,7 +1233,12 @@ classDiagram
  IdentityPolicyService ..> CMP02Request
  IdentityPolicyService ..> CMP02Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Authenticated service
@@ -1042,6 +1263,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + principal_id + resource_id`; основная идентичность: `policy_revision`. Логические PK/FK/кардинальности: PolicyRevision:(tenant,revision); Decision:(tenant,audit_id) FK revision; scope membership FK principal.
 - Алгоритм: load current mandate and dependency labels → evaluate deny/default, scope and epoch → persist redacted decision receipt.
@@ -1052,6 +1275,9 @@ sequenceDiagram
 ### CMP-02 — внутреннее проектирование 02.01–02.08 (09.12.2026)
 
 Статус PROPOSED / REVIEW_REQUIRED. Трасса TZ-M01/M06/M12/M14 → TZ-T01/T06/T12/T14, ADR-FTH-004/009, [архитектурное решение CMP-02](FATHER_CMP02_IAM_POLICY_ARCHITECT_DECISION_v0.1.md). Нумерация и интерфейсы ниже — проектные, существующая схема CMP02Request/Result не изменяется. ГОСТ Р 59795-2021 §10.1.2 (пять подразделов), ГОСТ 19.701-90 §§3–4 (графические обозначения), ГОСТ 34.201-2020 (комплектность). Применимость и формальная графическая проверка OPEN. Никакого заявления о соответствии ГИС/КИИ.
+
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
 
 ```mermaid
 flowchart TD
@@ -1066,6 +1292,8 @@ flowchart TD
  I --> A
  B & C & D & E & F & G -->|reject| H
 ```
+
+</details>
 
 Повторная аутентификация на каждом внутреннем вызове означает проверку доверенного service context, не повторный ввод пароля. 01.02 использует 02.01/02.02 и не дублирует IAM. Внутренний PEP передаёт verified ServerContext. Недоверенный prompt и JSON не являются источником полномочий. CMP-02 не читает содержимое документов для решения, только авторитетные метаданные.
 
@@ -1092,6 +1320,9 @@ flowchart TD
 **3. Результаты решения.** VerifiedIdentity в 02.02, отказ в 02.08. Ошибки — типизированные и без raw secrets.
 
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["CredentialEnvelope"] --> B["IdentityVerifier"]
@@ -1101,7 +1332,12 @@ flowchart TD
  B -->|deny or indeterminate| E["02.08 Audit"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class IdentityVerifier {
@@ -1115,7 +1351,12 @@ classDiagram
  IdentityVerifier ..> VerifiedIdentity
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Caller
@@ -1134,7 +1375,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -1148,11 +1394,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: Principal и Session принадлежат IAM, tenant membership проверяется отдельно.
 
 **4. Математическое описание:** V=signature_or_session_valid ∧ issuer_valid ∧ audience_valid ∧ fresh ∧ active. JWT только если выбран ADR, opaque session альтернативна.
 
 **5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Проверить credential"]
@@ -1167,6 +1418,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
 
@@ -1206,6 +1459,9 @@ flowchart TD
 **3. Результаты решения.** SubjectScope в 02.03, отказ в 02.08. Ошибки — типизированные и без raw secrets.
 
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["VerifiedIdentity"] --> B["RoleResolver"]
@@ -1215,7 +1471,12 @@ flowchart TD
  B -->|deny or indeterminate| E["02.08 Audit"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class RoleResolver {
@@ -1229,7 +1490,12 @@ classDiagram
  RoleResolver ..> SubjectScope
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Caller
@@ -1248,7 +1514,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -1262,11 +1533,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: Membership PK(tenant,principal); RoleAssignment PK(tenant,principal,role); RoleHierarchy tenant-scoped.
 
 **4. Математическое описание:** R_eff=closure(R_assigned) ∩ R_tenant; deny если членство отсутствует или конфликт. Иерархия только утверждённая, циклы запрещены.
 
 **5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Найти членство"]
@@ -1281,6 +1557,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
 
@@ -1321,6 +1599,9 @@ flowchart TD
 **3. Результаты решения.** AttributeSnapshot в 02.04 и 02.05. Ошибки — типизированные и без raw secrets.
 
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["SubjectScopeAndResource"] --> B["AttributeResolver"]
@@ -1330,7 +1611,12 @@ flowchart TD
  B -->|deny or indeterminate| E["02.08 Audit"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class AttributeResolver {
@@ -1344,7 +1630,12 @@ classDiagram
  AttributeResolver ..> AttributeSnapshot
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Caller
@@ -1363,7 +1654,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -1377,11 +1673,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: ResourceLabel PK(tenant,resource,version), SourceACL и immutable lineage refs; атрибуты не копируются из prompt.
 
 **4. Математическое описание:** A=(S,O,a,e) из единого логического snapshot. unknown mandatory attribute ⇒ INDETERMINATE; tenant mismatch ⇒ DENY.
 
 **5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Получить атрибуты субъекта"]
@@ -1396,6 +1697,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
 
@@ -1435,6 +1738,9 @@ flowchart TD
 **3. Результаты решения.** RuleOutcome в 02.05. Ошибки — типизированные и без raw secrets.
 
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["AttributeSnapshot"] --> B["PolicyEvaluator"]
@@ -1444,7 +1750,12 @@ flowchart TD
  B -->|deny or indeterminate| E["02.08 Audit"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class PolicyEvaluator {
@@ -1458,7 +1769,12 @@ classDiagram
  PolicyEvaluator ..> RuleOutcome
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Caller
@@ -1477,7 +1793,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -1491,11 +1812,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: PolicySnapshot immutable revision; Rule FK tenant/revision; результаты вычисления не изменяют политику.
 
 **4. Математическое описание:** ALLOW iff explicit allow ∧ no applicable deny ∧ complete evaluation. Error/unknown ⇒ INDETERMINATE; PEP трактует его как запрет.
 
 **5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Загрузить snapshot"]
@@ -1510,6 +1836,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
 
@@ -1549,6 +1877,9 @@ flowchart TD
 **3. Результаты решения.** ScopedOutcome в 02.06; PEP до retrieval и до выдачи. Ошибки — типизированные и без raw secrets.
 
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["RuleOutcomeAndLineage"] --> B["LineageScopeGate"]
@@ -1558,7 +1889,12 @@ flowchart TD
  B -->|deny or indeterminate| E["02.08 Audit"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class LineageScopeGate {
@@ -1572,7 +1908,12 @@ classDiagram
  LineageScopeGate ..> ScopedOutcome
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Caller
@@ -1591,7 +1932,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -1605,11 +1951,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: DerivedACL, LineageEdge PK tenant/derived/source/version; tenant-scoped FK; первоисточники immutable.
 
 **4. Математическое описание:** Allow(derived)=Allow(derived label) ∧ ∀s∈Ancestors Allow(s). S_eff=intersection of comparable scopes; точная алгебра остаётся ADR-009. Цикл/неполнота ⇒ reject.
 
 **5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Обойти зависимости с visited"]
@@ -1624,6 +1975,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
 
@@ -1663,6 +2016,9 @@ flowchart TD
 **3. Результаты решения.** FreshOutcome в 02.07; revoke invalidation signal в PEP/CMP-07/09/14. Ошибки — типизированные и без raw secrets.
 
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["ScopedOutcome"] --> B["RevisionGuard"]
@@ -1672,7 +2028,12 @@ flowchart TD
  B -->|deny or indeterminate| E["02.08 Audit"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class RevisionGuard {
@@ -1686,7 +2047,12 @@ classDiagram
  RevisionGuard ..> FreshOutcome
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Caller
@@ -1705,7 +2071,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -1719,11 +2090,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: PolicyEpoch PK tenant, Revision PK tenant/revision, RevocationRecord FK tenant/resource/version. Revocation control path — отдельная операция с проверкой полномочий.
 
 **4. Математическое описание:** Fresh=(rev_req=rev_current) ∧ (epoch_req=epoch_current) ∧ not_revoked. Revocation increments epoch transactionally; async index cleanup не является security gate.
 
 **5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Прочитать authoritative revision"]
@@ -1738,6 +2114,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
 
@@ -1778,6 +2156,9 @@ flowchart TD
 **3. Результаты решения.** DecisionCandidate в 02.08, не непосредственно клиенту. Ошибки — типизированные и без raw secrets.
 
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["FreshOutcome"] --> B["DecisionAssembler"]
@@ -1787,7 +2168,12 @@ flowchart TD
  B -->|deny or indeterminate| E["02.08 Audit"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class DecisionAssembler {
@@ -1801,7 +2187,12 @@ classDiagram
  DecisionAssembler ..> DecisionCandidate
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Caller
@@ -1820,7 +2211,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -1834,11 +2230,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: DecisionCandidate временный DTO; окончательный PolicyDecision содержит audit_id, principal_id, resource_id и policy_revision.
 
 **4. Математическое описание:** ALLOW_candidate ⇒ current ∧ explicit_allow ∧ scope_bound; ошибки преобразуются в DENY/INDETERMINATE. Audit_id заполняется только 02.08.
 
 **5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Проверить привязку и scope"]
@@ -1853,6 +2254,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. Результат является промежуточным и не даёт разрешения на выполнение операции.
 
@@ -1893,6 +2296,9 @@ flowchart TD
 **3. Результаты решения.** CMP02Result в PEP CMP-01/03/07/09/10/14/16/22; AuditEvent в CMP-17. Ошибки — типизированные и без raw secrets.
 
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["DecisionCandidate"] --> B["DecisionAuditGate"]
@@ -1902,7 +2308,12 @@ flowchart TD
  B -->|deny or indeterminate| E["02.08 Audit"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class DecisionAuditGate {
@@ -1916,7 +2327,12 @@ classDiagram
  DecisionAuditGate ..> CMP02Result
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant P as Caller
@@ -1935,7 +2351,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -1949,11 +2370,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: AuditEvent принадлежит CMP-17; tenant-scoped decision↔audit_id; никакого хранения raw credential/prompt.
 
 **4. Математическое описание:** Final ALLOW ⇒ candidate ALLOW ∧ durable bound receipt ∧ fresh at release guard. Audit failure ⇒ BLOCKED, no data access. Ошибка не становится allow.
 
 **5. Алгоритм решения.** Проектное представление символов ГОСТ 19.701-90 в Mermaid, не формальная графическая приёмка.
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Сформировать redacted event"]
@@ -1968,6 +2394,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: выполнить проверки в порядке схемы, при неполных данных вернуть INDETERMINATE, при явном запрете DENY, не возвращать положительный результат до выполнения всех применимых проверок. При отказе записи обязательной квитанции вернуть DomainError BLOCKED, а не фиктивный audit_id.
 
@@ -1985,6 +2413,9 @@ flowchart TD
 | IAM-08-T6 | valid receipt and fresh scope → CMP02Result |
 
 ### Сквозные модели CMP-02
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  TENANT ||--o{ MEMBERSHIP : contains
@@ -2000,6 +2431,8 @@ erDiagram
  RESOURCE_VERSION ||--o{ REVOCATION : revoked
  TENANT ||--|| POLICY_EPOCH : tracks
 ```
+
+</details>
 Все связи tenant-scoped, FK включают tenant_id и version где требуется. Audit принадлежит CMP-17. Неперсистентные DTO не требуют физических таблиц. Не менять scope при кэшировании; key включает subject, tenant, resource version, action, purpose, policy revision, epoch и agent binding. TTL не заменяет recheck. При отзыве до выдачи PEP обязан блокировать результат; атомарность revoke/release требует ADR и race test.
 
 | Граница | Контракт | Правило |
@@ -2033,6 +2466,9 @@ flowchart TD
   C -->|"IntakeReceipt or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class SourceRegistryService {
@@ -2050,7 +2486,12 @@ classDiagram
  SourceRegistryService ..> CMP03Request
  SourceRegistryService ..> CMP03Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as API Gateway
@@ -2075,6 +2516,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + delivery_key`; основная идентичность: `source_id + edition_id`. Логические PK/FK/кардинальности: SourceVersion:(tenant,source,edition); Intake:(tenant,intake_id) FK version, UNIQUE(tenant,delivery_key).
 - Алгоритм: authorize handle, bounded read and hash stable bytes → compare digest and bytes, write immutable object → atomic source/intake/outbox commit.
@@ -2085,6 +2528,9 @@ sequenceDiagram
 ### CMP-03 — детальное проектирование 03.01–03.08 (09.12.2026)
 
 Редакция PROPOSED / REVIEW_REQUIRED. TZ-M01 → TZ-T01, ADR-FTH-009. Существующий CMP03Request содержит ServerContext и SourceHandle, результат IntakeReceipt или DomainError. Размер SourceHandle 1–10485760 bytes, media_type text/plain, text/markdown, application/pdf. Остальные форматы требуют развития контракта, не скрытого расширения. ГОСТ Р 59795-2021 §10.1.2, ГОСТ 19.701-90 §§3–4, ГОСТ 34.201-2020 — структура документа и нотации, формальная проверка OPEN.
+
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
 
 ```mermaid
 flowchart TD
@@ -2099,6 +2545,8 @@ flowchart TD
  I --> J[CMP-04]
  B & C & D & E & F & G & H -->|reject| I
 ```
+
+</details>
 
 #### CMP-03.01 — Допуск источника / ALINA-CMP03-ALG01
 
@@ -2120,6 +2568,9 @@ flowchart TD
 
 **3. Результаты решения:** AuthorizedHandle → 03.02; ошибка → CMP-03.08.
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["SourceHandle"] --> B["HandleGate"]
@@ -2129,7 +2580,12 @@ flowchart TD
  B -->|reject| E["03.08"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class HandleGate {
@@ -2143,7 +2599,12 @@ classDiagram
  HandleGate ..> AuthorizedHandle
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Caller
@@ -2162,7 +2623,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -2176,11 +2642,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: HandleRegistry принадлежит доверенному intake adapter.
 
 **4. Математическое описание:** allow iff trusted ctx ∧ tenant binding ∧ explicit allow ∧ fresh epoch. Handle не URL и не путь от клиента.
 
 **5. Алгоритм решения**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Проверить контекст"]
@@ -2195,6 +2666,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: 1. Проверить контекст, check(Контекст доверен?) else reject → 2. Разрешить handle локальным реестром, check(Handle принадлежит tenant?) else reject → 3. Сверить мандат и epoch, check(Мандат актуален?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
 
@@ -2231,6 +2704,9 @@ flowchart TD
 
 **3. Результаты решения:** StagedBytes → 03.03; ошибка → CMP-03.08.
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["AuthorizedHandle"] --> B["SourceReader"]
@@ -2240,7 +2716,12 @@ flowchart TD
  B -->|reject| E["03.08"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class SourceReader {
@@ -2254,7 +2735,12 @@ classDiagram
  SourceReader ..> StagedBytes
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Caller
@@ -2273,7 +2759,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -2287,11 +2778,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: Stage временный tenant-scoped объект; orphan cleanup только после проверки ownership.
 
 **4. Математическое описание:** n=sum |chunk| ≤ 10485760 и n=size_bytes. При изменении snapshot или сбое rollback staging.
 
 **5. Алгоритм решения**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Открыть разрешённый snapshot"]
@@ -2306,6 +2802,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: 1. Открыть разрешённый snapshot, check(Snapshot доступен?) else reject → 2. Читать порциями с проверкой остатка, check(Размер и время допустимы?) else reject → 3. Завершить staging и сверить длину, check(EOS и длина совпали?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
 
@@ -2341,6 +2839,9 @@ flowchart TD
 
 **3. Результаты решения:** VerifiedBlob → 03.04; ошибка → CMP-03.08.
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["StagedBytes"] --> B["DigestVerifier"]
@@ -2350,7 +2851,12 @@ flowchart TD
  B -->|reject| E["03.08"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class DigestVerifier {
@@ -2364,7 +2870,12 @@ classDiagram
  DigestVerifier ..> VerifiedBlob
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Caller
@@ -2383,7 +2894,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -2397,11 +2913,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: VerifiedBlob связывает stage_id, digest, size и snapshot revision.
 
 **4. Математическое описание:** d=SHA256(raw bytes), d=d_expected ∧ n=size_bytes. Hash не удостоверяет авторство и не является ACL.
 
 **5. Алгоритм решения**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Инициализировать hash"]
@@ -2416,6 +2937,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: 1. Инициализировать hash, check(Snapshot закреплён?) else reject → 2. Обновлять хеш по блокам, check(Чтение завершено?) else reject → 3. Сравнить digest и размер, check(Digest и размер совпали?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
 
@@ -2452,6 +2975,9 @@ flowchart TD
 
 **3. Результаты решения:** ClassifiedBlob → 03.05 или quarantine; ошибка → CMP-03.08.
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["VerifiedBlob"] --> B["SourceSafetyGate"]
@@ -2461,7 +2987,12 @@ flowchart TD
  B -->|reject| E["03.08"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class SourceSafetyGate {
@@ -2475,7 +3006,12 @@ classDiagram
  SourceSafetyGate ..> ClassifiedBlob
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Caller
@@ -2494,7 +3030,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -2508,11 +3049,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: Quarantine record tenant/stage/reason; не индексируется и не выдаётся агенту.
 
 **4. Математическое описание:** eligible=media_allowed ∧ metadata_authoritative ∧ scan_gate_pass. Unknown ⇒ REVIEW_REQUIRED/BLOCKED. Формат не доказывает безопасность.
 
 **5. Алгоритм решения**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Проверить сигнатуру и формат"]
@@ -2527,6 +3073,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: 1. Проверить сигнатуру и формат, check(Формат допустим?) else reject → 2. Получить доверенные метки и права, check(Метки и права подтверждены?) else reject → 3. Проверить статус карантина, check(Безопасность подтверждена для передачи?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
 
@@ -2564,6 +3112,9 @@ flowchart TD
 
 **3. Результаты решения:** SourcePassportCandidate → 03.06; ошибка → CMP-03.08.
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["ClassifiedBlob"] --> B["PassportBuilder"]
@@ -2573,7 +3124,12 @@ flowchart TD
  B -->|reject| E["03.08"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class PassportBuilder {
@@ -2587,7 +3143,12 @@ classDiagram
  PassportBuilder ..> SourcePassportCandidate
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Caller
@@ -2606,7 +3167,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -2620,11 +3186,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: SourceVersionRef существующей схемы; расширенный паспорт кандидат, не изменение схемы.
 
 **4. Математическое описание:** identity=(tenant,source_id,edition_id); immutable digest per identity. Одинаковый digest не доказывает одинаковое происхождение.
 
 **5. Алгоритм решения**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Получить identity и origin"]
@@ -2639,6 +3210,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: 1. Получить identity и origin, check(Источник определён?) else reject → 2. Связать версию с digest, check(Версия не конфликтует?) else reject → 3. Сформировать паспорт кандидата, check(Обязательные метки заполнены?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
 
@@ -2675,6 +3248,9 @@ flowchart TD
 
 **3. Результаты решения:** StoredObjectRef → 03.07; ошибка → CMP-03.08.
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["SourcePassportCandidate"] --> B["ImmutableWriter"]
@@ -2684,7 +3260,12 @@ flowchart TD
  B -->|reject| E["03.08"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class ImmutableWriter {
@@ -2698,7 +3279,12 @@ classDiagram
  ImmutableWriter ..> StoredObjectRef
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Caller
@@ -2717,7 +3303,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -2731,11 +3322,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: ObjectRef PK tenant/object_id, source editions reference object; object immutable.
 
 **4. Математическое описание:** same bytes may reuse physical object within tenant only; logical SourceVersion independent. Collision or mismatch ⇒ CONFLICT.
 
 **5. Алгоритм решения**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Найти tenant-scoped объект"]
@@ -2750,6 +3346,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: 1. Найти tenant-scoped объект, check(Lookup разрешён?) else reject → 2. Проверить совпадение или создать, check(Объект совпадает по байтам?) else reject → 3. Проверить durable write receipt, check(Durable write подтверждён?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
 
@@ -2787,6 +3385,9 @@ flowchart TD
 
 **3. Результаты решения:** IntakeReceipt → 03.08; ошибка → CMP-03.08.
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["StoredObjectRef"] --> B["RegistryTransaction"]
@@ -2796,7 +3397,12 @@ flowchart TD
  B -->|reject| E["03.08"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class RegistryTransaction {
@@ -2810,7 +3416,12 @@ classDiagram
  RegistryTransaction ..> IntakeReceipt
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Caller
@@ -2829,7 +3440,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -2843,11 +3459,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: Intake PK tenant/intake_id; UNIQUE tenant/delivery_key; FK version; outbox unique event_id.
 
 **4. Математическое описание:** count(tenant,key)≤1, success⇒committed source∧intake∧outbox∧receipt. Same key+same binding→same receipt, изменённый binding→CONFLICT.
 
 **5. Алгоритм решения**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Начать scoped transaction"]
@@ -2862,6 +3483,8 @@ flowchart TD
  E -->|Нет| X
  O & X --> T([Конец])
 ```
+
+</details>
 
 Псевдокод: 1. Начать scoped transaction, check(Policy guard актуален?) else reject → 2. Проверить key и fingerprint, check(Нет конфликта ключа?) else reject → 3. Зафиксировать source/intake/outbox, check(Commit и receipt подтверждены?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
 
@@ -2898,6 +3521,9 @@ flowchart TD
 
 **3. Результаты решения:** CMP03Result → CMP-01/CMP-04/CMP-17; ошибка → CMP-03.08.
 DFD:
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  A["IntakeReceipt"] --> B["IntakeReleaseGate"]
@@ -2907,7 +3533,12 @@ flowchart TD
  B -->|reject| E["03.08"]
 ```
 
+</details>
+
 UML Class:
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class IntakeReleaseGate {
@@ -2921,7 +3552,12 @@ classDiagram
  IntakeReleaseGate ..> CMP03Result
 ```
 
+</details>
+
 UML Sequence:
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Caller
@@ -2940,7 +3576,12 @@ sequenceDiagram
  end
 ```
 
+</details>
+
 UML State:
+<details>
+<summary><strong>UML State — состояния</strong> — раскрыть схему</summary>
+
 ```mermaid
 stateDiagram-v2
  [*] --> Received
@@ -2954,11 +3595,16 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
+</details>
+
 Информационная модель: CMP-17 audit; CMP-04 parse job references source version and event_id.
 
 **4. Математическое описание:** dispatch⇒committed event∧current permission; duplicate event no duplicate logical parse job. Revoke blocks processing and output.
 
 **5. Алгоритм решения**
+<details>
+<summary><strong>Функциональная схема / алгоритм</strong> — раскрыть схему</summary>
+
 ```mermaid
 flowchart TD
  S([Начало]) --> A["Проверить квитанцию"]
@@ -2974,6 +3620,8 @@ flowchart TD
  O & X --> T([Конец])
 ```
 
+</details>
+
 Псевдокод: 1. Проверить квитанцию, check(Receipt привязана к версии?) else reject → 2. Проверить текущий мандат, check(Epoch актуален?) else reject → 3. Передать результат и сигнал outbox, check(Событие committed и scoped?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
 
 Обоснование, альтернативы и сложность: Consumer dedup и periodic reconciliation вместо ненадёжного fire-and-forget; cleanup только orphan после сверки ссылок. O(1) checks + I/O.
@@ -2988,6 +3636,9 @@ flowchart TD
 | SRC-08-T5 | valid receipt→typed result |
 
 ### CMP-03 — ERD и сквозные интерфейсы
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  TENANT ||--o{ SOURCE : owns
@@ -2998,6 +3649,8 @@ erDiagram
  INTAKE ||--|| ADMISSION_RECEIPT : proves
  TENANT ||--o{ QUARANTINE : isolates
 ```
+
+</details>
 
 PK SourceVersion(tenant_id,source_id,edition_id), ObjectRef(tenant_id,object_id), Intake(tenant_id,intake_id), UNIQUE Intake(tenant_id,delivery_key). FK всех связей включает tenant; digest не глобальный ID. Объект durable до commit metadata, сирота после rollback возможна, reconciliation не удаляет объект с действующими ссылками. Quarantine отдельная зона, запрещён retrieval. Неизменяемость означает отсутствие overwrite, а не запрет законно согласованного retention/deletion.
 
@@ -3033,6 +3686,9 @@ flowchart TD
   C -->|"ParseResult / TextParseResult or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class ParserService {
@@ -3050,7 +3706,12 @@ classDiagram
  ParserService ..> CMP04Request
  ParserService ..> CMP04Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Source Registry
@@ -3075,6 +3736,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + source + edition`; основная идентичность: `source_id + edition_id + parser_revision`. Логические PK/FK/кардинальности: Representation:(tenant,source,edition,parser_revision); Block FK representation; page OR byte range not both.
 - Алгоритм: verify source hash and media; bounded worker → PDF enumerate page, text/scan OCR; TXT/MD normalize UTF-8 → write blocks and coverage; report defects.
@@ -3096,6 +3759,9 @@ flowchart TD
   C -->|"ClaimCandidate or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class EvidenceExtractorService {
@@ -3113,7 +3779,12 @@ classDiagram
  EvidenceExtractorService ..> CMP05Request
  EvidenceExtractorService ..> CMP05Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Parser
@@ -3138,6 +3809,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + claim_id`; основная идентичность: `claim_id`. Логические PK/FK/кардинальности: Claim:(tenant,claim); Evidence:(tenant,claim,source,edition,locator,fragmenthash) FK claim & source.
 - Алгоритм: validate fragment digest, scope, pinned schema → propose claims with locator and exact substring check → record candidate and distinct evidence links.
@@ -3159,6 +3832,9 @@ flowchart TD
   C -->|"GraphRevision or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class GraphBuilderService {
@@ -3176,7 +3852,12 @@ classDiagram
  GraphBuilderService ..> CMP06Request
  GraphBuilderService ..> CMP06Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Evidence Extractor
@@ -3201,6 +3882,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + revision`; основная идентичность: `revision`. Логические PK/FK/кардинальности: GraphRevision:(tenant,rev); Node:(tenant,rev,claim); Edge FK both nodes; Ground FK claim.
 - Алгоритм: check base revision and ground visibility → upsert stable claim keys and typed edges; retain contradiction → stage graph revision and count/digest.
@@ -3222,6 +3905,9 @@ flowchart TD
   C -->|"IndexManifest or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class EmbeddingIndexerService {
@@ -3239,7 +3925,12 @@ classDiagram
  EmbeddingIndexerService ..> CMP07Request
  EmbeddingIndexerService ..> CMP07Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Graph Builder
@@ -3264,6 +3955,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + revision + block_id`; основная идентичность: `revision`. Логические PK/FK/кардинальности: IndexRevision:(tenant,rev) FK graph rev; IndexItem:(tenant,rev,block) FK block; vector store projection.
 - Алгоритм: filter blocks first and pin embedding model → embed bounded batches and stage deterministic keys → verify expected/indexed count and digest.
@@ -3285,6 +3978,9 @@ flowchart TD
   C -->|"RetrievalPlan or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class RetrievalPlannerService {
@@ -3302,7 +3998,12 @@ classDiagram
  RetrievalPlannerService ..> CMP08Request
  RetrievalPlannerService ..> CMP08Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Agent Workflow / Knowledge API
@@ -3327,6 +4028,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + plan_id`; основная идентичность: `plan_id`. Логические PK/FK/кардинальности: Plan:(tenant,plan_id) FK KBVersion; bind policy rev, epoch and query digest.
 - Алгоритм: resolve published immutable KB and current policy → select lexical/dense/hybrid/graph under allowed mode/limits → bind query digest, scope, epoch and budget.
@@ -3348,6 +4051,9 @@ flowchart TD
   C -->|"EvidenceContext or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class RetrieverService {
@@ -3365,7 +4071,12 @@ classDiagram
  RetrieverService ..> CMP09Request
  RetrieverService ..> CMP09Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Retrieval Planner
@@ -3390,6 +4101,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + plan_id`; основная идентичность: `plan_id`. Логические PK/FK/кардинальности: Path:(tenant,plan_id,path_id) FK plan; PathStep FK graph revision nodes/edges; Evidence FK source locators.
 - Алгоритм: verify plan, prefilter permitted candidates → search only authorized subgraph; validate nodes/edges/grounds; stable ranking → postcheck epoch and emit evidence, paths and token count.
@@ -3411,6 +4124,9 @@ flowchart TD
   C -->|"DraftReport or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class AgentWorkflowService {
@@ -3428,7 +4144,12 @@ classDiagram
  AgentWorkflowService ..> CMP10Request
  AgentWorkflowService ..> CMP10Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as API Gateway
@@ -3453,6 +4174,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + run_id`; основная идентичность: `run_id`. Логические PK/FK/кардинальности: Run:(tenant,run_id) FK design manifest; Checkpoint unique(run,step); Session scoped principal/purpose.
 - Алгоритм: admit run and pin model/prompt/KB/policy → bounded local retrieval/inference with allowlist; checkpoint each side effect → schema validate, record draft and receipt; no authoritative release.
@@ -3474,6 +4197,9 @@ flowchart TD
   C -->|"PromptTemplateVersion or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class PromptDesignerService {
@@ -3491,7 +4217,12 @@ classDiagram
  PromptDesignerService ..> CMP11Request
  PromptDesignerService ..> CMP11Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Agent Requirement Owner
@@ -3516,6 +4247,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + prompt_id + version`; основная идентичность: `prompt_id + version`. Логические PK/FK/кардинальности: Prompt:(tenant,prompt_id,version); refs output schema and tool policy; digest fixed.
 - Алгоритм: separate approved instructions and untrusted context → validate placeholders, output schema and tool policy → digest immutable CANDIDATE; submit for independent evaluation.
@@ -3537,6 +4270,9 @@ flowchart TD
   C -->|"RAGProfileVersion or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class RAGDesignerService {
@@ -3554,7 +4290,12 @@ classDiagram
  RAGDesignerService ..> CMP12Request
  RAGDesignerService ..> CMP12Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Agent Requirement Owner
@@ -3579,6 +4320,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + profile_id + version`; основная идентичность: `profile_id + version`. Логические PK/FK/кардинальности: RAGProfile:(tenant,profile_id,version) FK KBVersion; ExperimentRun FK profile and split digest.
 - Алгоритм: freeze DEV splits, criteria and candidate options → compare lexical/dense/hybrid/graph under same budgets; record all runs → freeze candidate; hand off sealed TEST to CMP13.
@@ -3600,6 +4343,9 @@ flowchart TD
   C -->|"ReviewDecision or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class QualityValidatorService {
@@ -3617,7 +4363,12 @@ classDiagram
  QualityValidatorService ..> CMP13Request
  QualityValidatorService ..> CMP13Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Agent / RAG Designer
@@ -3642,6 +4393,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + receipt_id`; основная идентичность: `receipt_id`. Логические PK/FK/кардинальности: EvaluationReceipt:(tenant,receipt_id) references candidate digest, split and criterion digests; reviewer≠author.
 - Алгоритм: check reviewer mandate and separation from author → compare source bytes, locators, benchmark and critical defects → bind review receipt to exact candidate and policy.
@@ -3663,6 +4416,9 @@ flowchart TD
   C -->|"KBVersion or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class KBLifecycleService {
@@ -3680,7 +4436,12 @@ classDiagram
  KBLifecycleService ..> CMP14Request
  KBLifecycleService ..> CMP14Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Quality Validator
@@ -3705,6 +4466,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + kb_id + version`; основная идентичность: `kb_id + version`. Логические PK/FK/кардинальности: KBVersion:(tenant,kb,version); Member FK source; ActiveKB unique(tenant,kb); Review FK receipt; revoke monotonically.
 - Алгоритм: verify candidate, review and staged graph/index digests → CAS active pointer with policy epoch and receipt/outbox in one transaction → expose only published version; revoke marks dependent reads denied.
@@ -3726,6 +4489,9 @@ flowchart TD
   C -->|"AgentDesignManifest or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class ConfigRegistryService {
@@ -3743,7 +4509,12 @@ classDiagram
  ConfigRegistryService ..> CMP15Request
  ConfigRegistryService ..> CMP15Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Agent Designers
@@ -3768,6 +4539,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + agent_id + manifest_sha256`; основная идентичность: `agent_id + manifest_sha256`. Логические PK/FK/кардинальности: Manifest:(tenant,agent,digest) FK KB/prompt/RAG refs; Binding FK manifest + principal.
 - Алгоритм: validate tuple, immutable versions and matching eval digest → check compatibility; canonicalize and hash tuple → store approved binding only with approval; rollback rechecks current policy.
@@ -3789,6 +4562,9 @@ flowchart TD
   C -->|"ScopedRetrievalResponse or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class KnowledgeAPIService {
@@ -3806,7 +4582,12 @@ classDiagram
  KnowledgeAPIService ..> CMP16Request
  KnowledgeAPIService ..> CMP16Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Bound agent
@@ -3831,6 +4612,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + agent_id + principal_id`; основная идентичность: `agent_id + kb_id + kb_version`. Логические PK/FK/кардинальности: Binding:(tenant,agent,principal,kb,version) FK KB + principal; access receipt FK binding.
 - Алгоритм: derive service identity from trusted context; check expiry/scope → call CMP08/09 with bound KB and budgets → recheck current epoch and emit filtered response with receipt.
@@ -3852,6 +4635,9 @@ flowchart TD
   C -->|"AuditReceipt or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class AuditTelemetryService {
@@ -3869,7 +4655,12 @@ classDiagram
  AuditTelemetryService ..> CMP17Request
  AuditTelemetryService ..> CMP17Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as All protected components
@@ -3894,6 +4685,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + event_id`; основная идентичность: `event_id`. Логические PK/FK/кардинальности: AuditEvent:(tenant,event_id); AuditReceipt:(tenant,audit_id) FK event; trace index.
 - Алгоритм: validate metadata allowlist and omit content/secrets → dedup event_id+digest; persist durable append → return trace-correlated receipt only after durability.
@@ -3915,6 +4708,9 @@ flowchart TD
   C -->|"ProvenanceManifest or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class ProvenanceService {
@@ -3932,7 +4728,12 @@ classDiagram
  ProvenanceService ..> CMP18Request
  ProvenanceService ..> CMP18Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Build or Source Owner
@@ -3957,6 +4758,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + artifact_id + artifact_sha256`; основная идентичность: `artifact_id + artifact_sha256`. Логические PK/FK/кардинальности: Artifact:(tenant,artifact_id,digest); Provenance FK artifact plus build revision; signature verification record.
 - Алгоритм: validate authorized builder and immutable artifact input → hash artifact and dependencies; bind SBOM/model/license metadata → verify signature at release; record manifest and receipt.
@@ -3978,6 +4781,9 @@ flowchart TD
   C -->|"MethodPackage or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class ProfileFactoryService {
@@ -3995,7 +4801,12 @@ classDiagram
  ProfileFactoryService ..> CMP19Request
  ProfileFactoryService ..> CMP19Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Profile Owner
@@ -4020,6 +4831,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + profile_id + version`; основная идентичность: `profile_id + version`. Логические PK/FK/кардинальности: Profile:(tenant,profile_id,version); Method:(tenant,method_id,version) FK source; ProfileMethod M:N; Review FK digest.
 - Алгоритм: verify owner, source rights and competency criteria → assemble traceable methods, limits and independent review → issue CANDIDATE or REVIEW_REQUIRED; never claim competence from model text.
@@ -4041,6 +4854,9 @@ flowchart TD
   C -->|"ExpertLabResult or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class ExpertLabService {
@@ -4058,7 +4874,12 @@ classDiagram
  ExpertLabService ..> CMP20Request
  ExpertLabService ..> CMP20Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Research Owner
@@ -4083,6 +4904,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + experiment_id`; основная идентичность: `experiment_id`. Логические PK/FK/кардинальности: Experiment:(tenant,experiment_id); Opinion:(tenant,experiment_id,expert_id,hypothesis_id); Mandate FK reviewer; Evidence FK source.
 - Алгоритм: freeze hypotheses, context and authorized evidence; verify mandates → collect separate opinions before aggregation; preserve dissent → record opinion hashes, conflicts and separate review.
@@ -4104,6 +4927,9 @@ flowchart TD
   C -->|"BacktestResult or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class BacktestingService {
@@ -4121,7 +4947,12 @@ classDiagram
  BacktestingService ..> CMP21Request
  BacktestingService ..> CMP21Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Research Owner
@@ -4146,6 +4977,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + run_id`; основная идентичность: `run_id`. Логические PK/FK/кардинальности: DatasetVersion:(tenant,dataset_id,digest); Split FK dataset; Forecast FK run+origin; Observation FK dataset + timestamp; Metric FK run.
 - Алгоритм: freeze dataset, cutoff, horizon, algorithm and baseline → rolling-origin train only earlier known records; score later observed truth → record predictions, split, baseline metrics and uncertainty.
@@ -4167,6 +5000,9 @@ flowchart TD
   C -->|"ExportResult or DomainError"| A
 ```
 ### UML class (проектный интерфейс)
+<details>
+<summary><strong>UML Class — классы и интерфейсы</strong> — раскрыть схему</summary>
+
 ```mermaid
 classDiagram
  class KnowledgeExportService {
@@ -4184,7 +5020,12 @@ classDiagram
  KnowledgeExportService ..> CMP22Request
  KnowledgeExportService ..> CMP22Result
 ```
+
+</details>
 ### UML sequence
+<details>
+<summary><strong>UML Sequence — взаимодействия</strong> — раскрыть схему</summary>
+
 ```mermaid
 sequenceDiagram
  participant A as Authorized Package Owner
@@ -4209,6 +5050,8 @@ sequenceDiagram
   end
  end
 ```
+
+</details>
 ### Информационная модель, алгоритм и оракул
 - Раздел и локатор: `tenant_id + package_id`; основная идентичность: `package_id`. Логические PK/FK/кардинальности: Export:(tenant,package_id) FK manifest; ExportMember FK artifact+digest; DeliveryReceipt FK package; external copies not revocable by API.
 - Алгоритм: check separate export mandate and license for all dependencies → allowlist files; manifest digests; scope minimization; sign exact payload → recheck epoch; record delivery receipt, destination and expiry.
@@ -4216,10 +5059,12 @@ sequenceDiagram
 - Отрицательный oracle: revoked scope, disallowed license or digest mismatch → BLOCKED; no raw graph export.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `ExportResult`, привязанный к `package_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту FULL-T22; runtime NOT_RUN.
 
-
 ## Сводные ER-диаграммы (логическая кардинальность)
 Во всех связях ключ включает tenant_id; если указан version/revision, FK включает именно его. Никаких ссылок на «latest». Для объектов в graph/vector физические FK обеспечиваются проверкой перед записью и reconciler, не предположением о SQL-поддержке. Составные ключи и уникальность — в 22 индивидуальных карточках выше.
 ### ER-01: API/IAM/Intake/Parsing (CMP-01–04)
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  PRINCIPAL ||--o{ JOB : submits
@@ -4230,7 +5075,12 @@ erDiagram
  REPRESENTATION ||--o{ CONTENT_BLOCK : contains
  REPRESENTATION ||--o{ PAGE_COVERAGE : checks
 ```
+
+</details>
 ### ER-02: Evidence/Graph/Index (CMP-05–07)
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  SOURCE_VERSION ||--o{ EVIDENCE_LINK : grounds
@@ -4245,7 +5095,12 @@ erDiagram
  INDEX_REVISION ||--o{ INDEX_ITEM : contains
  CONTENT_BLOCK ||--o{ INDEX_ITEM : embeds
 ```
+
+</details>
 ### ER-03: Retrieval/Agent/Knowledge API (CMP-08–10,16)
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  KB_VERSION ||--o{ RETRIEVAL_PLAN : pinned
@@ -4261,7 +5116,12 @@ erDiagram
  PRINCIPAL ||--o{ AGENT_BINDING : authenticates
  AGENT_BINDING ||--o{ DELIVERY_RECEIPT : authorizes
 ```
+
+</details>
 ### ER-04: Designer/QA/KB/Config (CMP-11–15)
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  KB_VERSION ||--o{ KB_MEMBER : includes
@@ -4275,7 +5135,12 @@ erDiagram
  RAG_PROFILE ||--o{ DESIGN_MANIFEST : pins
  KB_VERSION ||--o{ REVOCATION : restricts
 ```
+
+</details>
 ### ER-05: Audit/Provenance (CMP-17–18)
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  AUDIT_EVENT ||--o| AUDIT_RECEIPT : persists
@@ -4283,7 +5148,12 @@ erDiagram
  BUILD_REVISION ||--o{ PROVENANCE : generates
  PROVENANCE ||--o{ SIGNATURE_CHECK : verifies
 ```
+
+</details>
 ### ER-06: Profiles/Experts/Forecast (CMP-19–21, FULL)
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  PROFESSIONAL_PROFILE ||--o{ PROFILE_METHOD : consists
@@ -4297,7 +5167,12 @@ erDiagram
  TEMPORAL_SPLIT ||--o{ FORECAST_RUN : uses
  FORECAST_RUN ||--|{ FORECAST_PAIR : compares
 ```
+
+</details>
 ### ER-07: Controlled export (CMP-22, FULL)
+<details>
+<summary><strong>ERD — модель данных</strong> — раскрыть схему</summary>
+
 ```mermaid
 erDiagram
  DESIGN_MANIFEST ||--o{ EXPORT_PACKAGE : derives
@@ -4305,6 +5180,8 @@ erDiagram
  ARTIFACT ||--o{ EXPORT_MEMBER : exact_digest
  EXPORT_PACKAGE ||--o{ DELIVERY_RECEIPT : delivered_with
 ```
+
+</details>
 
 ## FULL: отдельные проектные обязательства и ПМИ (не входят в MVP)
 Утверждение владельцем проектного направления не активирует FULL и не переносит его приёмку в TZ-T01–16. Контракты [alina-full-ports.json](contracts/alina-full-ports.json) используют те же ServerContext и DomainError, но не публичные endpoints. `BacktestRequest` предназначен только для изолированного evaluator; predictor получает train и origin, **никогда** test values, split labels или будущие атрибуты. Вызов провайдера LLM не может создавать reviewer identity. Для CMP-02/17 внутренний trust bootstrap — независимый доверенный policy evaluation и durable sink; не рекурсивный вызов самого порта. Общие картинки уточняются конкретными ADR и транзакциями при реализации.
