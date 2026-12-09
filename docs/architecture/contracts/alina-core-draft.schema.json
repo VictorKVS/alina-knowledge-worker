@@ -3901,6 +3901,51 @@
         }
       },
       "description": "Public command only. ServerContext and request_sha256 are derived by gateway. Runtime limits are pinned configuration."
+    },
+    "PolicyCheckCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "resource_id"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resource_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "Caller supplies a requested action and resource reference only. Identity, tenant, purpose and policy snapshot come from the trusted server context. Unknown actions are denied by CMP-02."
+    },
+    "PolicyCheckReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "trace_id",
+        "audit_id"
+      ],
+      "properties": {
+        "decision": {
+          "enum": [
+            "ALLOW",
+            "DENY"
+          ]
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "audit_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "Minimal public projection of a current, audited policy decision. Not an authorization token; every protected operation rechecks policy."
     }
   }
 }
