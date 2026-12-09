@@ -1,0 +1,29 @@
+test_actual_over_limit (test_cmp01_admission.AdmissionTests.test_actual_over_limit) ... ok
+test_adapter_no_progress (test_cmp01_admission.AdmissionTests.test_adapter_no_progress) ... ok
+test_bad_framing (test_cmp01_admission.AdmissionTests.test_bad_framing) ... ok
+test_cancel (test_cmp01_admission.AdmissionTests.test_cancel) ... ok
+test_declared_over_limit (test_cmp01_admission.AdmissionTests.test_declared_over_limit) ... ok
+test_exact_limit_and_release (test_cmp01_admission.AdmissionTests.test_exact_limit_and_release) ... ok
+test_incomplete (test_cmp01_admission.AdmissionTests.test_incomplete) ... ok
+test_media (test_cmp01_admission.AdmissionTests.test_media) ... ok
+test_overload (test_cmp01_admission.AdmissionTests.test_overload) ... ok
+test_timeout (test_cmp01_admission.AdmissionTests.test_timeout) ... ok
+test_bad_epoch (test_cmp01_identity.IdentityTests.test_bad_epoch) ... ok
+test_cancel (test_cmp01_identity.IdentityTests.test_cancel) ... ok
+test_expired (test_cmp01_identity.IdentityTests.test_expired) ... ok
+test_inactive (test_cmp01_identity.IdentityTests.test_inactive) ... ok
+test_missing (test_cmp01_identity.IdentityTests.test_missing) ... ok
+test_oversize (test_cmp01_identity.IdentityTests.test_oversize) ... ok
+test_purpose (test_cmp01_identity.IdentityTests.test_purpose) ... ok
+test_stale (test_cmp01_identity.IdentityTests.test_stale) ... ok
+test_tenant (test_cmp01_identity.IdentityTests.test_tenant) ... ok
+test_timeout (test_cmp01_identity.IdentityTests.test_timeout) ... ok
+test_unavailable (test_cmp01_identity.IdentityTests.test_unavailable) ... ok
+test_unverified (test_cmp01_identity.IdentityTests.test_unverified) ... ok
+test_valid (test_cmp01_identity.IdentityTests.test_valid) ... ok
+test_wrong_snapshot (test_cmp01_identity.IdentityTests.test_wrong_snapshot) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.088s
+
+OK
