@@ -609,7 +609,47 @@
         "kb_version": {
           "type": "string"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "FOUND"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "NO_EVIDENCE"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
     },
     "ReviewDecision": {
       "type": "object",
@@ -4092,6 +4132,111 @@
         },
         "status": {
           "const": "REVOKED"
+        }
+      }
+    },
+    "AgentQueryCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent_id",
+        "kb_id",
+        "kb_version",
+        "query"
+      ],
+      "properties": {
+        "agent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kb_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kb_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        }
+      }
+    },
+    "AgentDesignCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "kb_id",
+        "kb_version"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kb_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kb_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "AgentDesignCandidateReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "design_id",
+        "prompt",
+        "rag",
+        "status"
+      ],
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/PromptTemplateVersion"
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": "CANDIDATE"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          ]
+        },
+        "rag": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RAGProfileVersion"
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": "CANDIDATE"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          ]
+        },
+        "status": {
+          "const": "CANDIDATE"
         }
       }
     }
