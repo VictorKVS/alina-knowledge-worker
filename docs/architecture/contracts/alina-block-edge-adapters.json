@@ -1,0 +1,175 @@
+{
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "edges": [
+    {
+      "source": "01.01",
+      "target": "01.02",
+      "output": "EnvelopeRef",
+      "input": "IdentityInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "ADAPTER",
+      "mapping": "EnvelopeRef → envelope; credential_handle, tenant_hint, purpose_hint из доверенного transport adapter.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "01.02",
+      "target": "01.03",
+      "output": "ServerContext",
+      "input": "ValidationInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "ADAPTER",
+      "mapping": "ServerContext → ctx; envelope из admission state, trace equality.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "01.05",
+      "target": "01.06",
+      "output": "JobReceipt",
+      "input": "ResponseInput or ResponseTransportRejectInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "ADAPTER",
+      "mapping": "JobReceipt → CMP01Result success.value; trace_id и permit_handle из admission state. Ошибка отдельно.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "02.03",
+      "target": "02.05",
+      "output": "AttributeSnapshot",
+      "input": "RuleOutcome",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "BLOCKED_EDGE",
+      "mapping": "Прямой переход запрещён: RuleOutcome только из 02.04; snapshot не является policy decision.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "02.07",
+      "target": "02.08",
+      "output": "DecisionCandidate",
+      "input": "AuditDecisionInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "UNION",
+      "mapping": "DecisionCandidate — ветвь AuditDecisionInput; PolicyFailure отдельный маршрут.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "03.07",
+      "target": "03.08",
+      "output": "IntakeCommitOutcome",
+      "input": "IntakeReleaseInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "UNION",
+      "mapping": "IntakeCommitOutcome — ветвь IntakeReleaseInput; IntakeFailure отдельный маршрут.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "04.02",
+      "target": "04.03",
+      "output": "ParseSession",
+      "input": "PDFParseSession",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "GUARD",
+      "mapping": "ParseSession допускается только при media_type application/pdf.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "04.02",
+      "target": "04.07",
+      "output": "ParseSession",
+      "input": "TextParseSession",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "GUARD",
+      "mapping": "ParseSession допускается только при text/plain или text/markdown.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "04.04",
+      "target": "04.06",
+      "output": "NativeTextCandidates",
+      "input": "TextAndRegionCandidates",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "UNION",
+      "mapping": "NativeTextCandidates только если OCR не требуется; иначе 04.05.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "04.05",
+      "target": "04.06",
+      "output": "OCRCandidates",
+      "input": "TextAndRegionCandidates",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "UNION",
+      "mapping": "OCRCandidates — ветвь union, включает native.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "04.07",
+      "target": "04.09",
+      "output": "TextContentBlocks",
+      "input": "BlocksAndCoverage",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "UNION",
+      "mapping": "TextContentBlocks — ветвь BlocksAndCoverage.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "04.08",
+      "target": "04.09",
+      "output": "ContentBlocks",
+      "input": "BlocksAndCoverage",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "UNION",
+      "mapping": "ContentBlocks — ветвь BlocksAndCoverage.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "09.03",
+      "target": "09.05",
+      "output": "LexicalHits",
+      "input": "FusionInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "JOIN",
+      "mapping": "LexicalHits → lexical; scope из 09.02; vector из 09.04 или null только при отключённой ветви.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "09.04",
+      "target": "09.05",
+      "output": "VectorHits",
+      "input": "FusionInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "JOIN",
+      "mapping": "VectorHits → vector; scope из 09.02; lexical из 09.03 или null только при отключённой ветви.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "17.04",
+      "target": "17.08",
+      "output": "DurableAuditRecord",
+      "input": "AuditReleaseInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "ADAPTER",
+      "mapping": "DurableAuditRecord → record; authorization_handle из доверенного producer context.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "17.05",
+      "target": "17.07",
+      "output": "IntegrityCheckedRecord",
+      "input": "AuditRetentionRequest",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "ADAPTER",
+      "mapping": "IntegrityCheckedRecord → record; ctx, retention_policy_ref, authorization_handle из отдельного мандата аудитора.",
+      "implementation": "NOT_RUN"
+    },
+    {
+      "source": "21.05",
+      "target": "21.06",
+      "output": "SealedPredictions",
+      "input": "BacktestMatchInput",
+      "status": "ADAPTER_OR_BRANCH_REQUIRED",
+      "kind": "ADAPTER",
+      "mapping": "SealedPredictions → predictions; split_handle и evaluator_handle из trusted orchestrator; truth никогда не передавать predictor.",
+      "implementation": "NOT_RUN"
+    }
+  ]
+}
