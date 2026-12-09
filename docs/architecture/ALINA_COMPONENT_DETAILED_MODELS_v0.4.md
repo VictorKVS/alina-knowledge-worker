@@ -6462,6 +6462,1304 @@ sequenceDiagram
 - Отрицательный oracle: cross-tenant merge or orphan edge → reject; no partial publication.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `GraphRevision`, привязанный к `revision`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T03, TZ-T07; runtime NOT_RUN.
 
+### CMP-06 — детализация 06.01–06.08 (09.12.2026)
+
+**Статус:** DESIGN / REVIEW_REQUIRED. TZ-M03 → TZ-T03, TZ-T07, ADR-FTH-003/009. Важное ограничение: существующий внешний контракт — граф утверждений ClaimCandidate с отношениями GraphEdge, не полноценная онтология сущностей. Расширение Entity/EntityRelation требует согласованного изменения схемы и ТЗ. CMP-05 выдаёт ClaimCandidate[], а CMP-06 принимает GraphDelta: сборку дельты с expected revision выполняет доверенный оркестратор, не модель. Источник рёбер должен быть явно указан и проверен; отсутствие рёбер допустимо. Пустой результат CMP-05 не вызывает CMP-06.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Trusted orchestration"] --> B["06.01 DeltaGate"]
+ B --> C["06.02 GroundResolver"]
+ C --> D["06.03 NodeIdentity"]
+ D --> E["06.04 RelationValidator"]
+ E --> F["06.05 ConflictPreserver"]
+ F --> G["06.06 ScopeGate"]
+ G --> H["06.07 RevisionAssembler"]
+ H --> I["06.08 CommitGate"]
+ I --> J["CMP-07: GraphRevision"]
+ B & C & D & E & F & G & H & I --> K["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** внутренние DTO несут tenant, immutable base snapshot, delta, policy revision, revocation epoch, deadline и trace_id; не расширяют публичную схему. Все проходы по коллекциям ограничены размером и deadline. Политика по умолчанию запрещает доступ. Сбой любой обязательной проверки не меняет head и не публикует фрагменты дельты. Допустимые лимиты и SLO — OPEN до согласования. Никакого сетевого вызова модели, автоматического VERIFIED или утечки скрытых идентификаторов.
+
+#### CMP-06.01 — Допуск дельты и фиксация базовой ревизии / ALINA-CMP06-ALG01
+
+**1. Назначение:** Допуск дельты и фиксация базовой ревизии. Владелец CMP-06, трасса TZ-M03/TZ-T03/TZ-T07, ADR-FTH-003/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP06Request | Policy, immutable base, typed schema, deadline | AuthorizedDelta → 06.02 | CMP-02 Policy, GraphStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| ctx | ServerContext | серверный контекст |
+| delta | GraphDelta | входная дельта |
+| expected_revision | string | версия клиента |
+| base_revision | string | версия дельты |
+| head | string | текущая версия |
+
+**Источники:** контекст из CMP-02, дельта из доверенного оркестратора, кандидаты из CMP-05, версии из GraphStore, остальные значения вычисляются в DeltaGate. **Постоянные:** ALG01, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** AuthorizedDelta → 06.02. Ошибка → DomainError, без изменения head (кроме подтверждённого атомарного commit). Trace только технические метаданные.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP06Request"] --> B["DeltaGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, GraphStore"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedDelta"| D["06.02"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class DeltaGate {
+  +execute(CMP06Request input) TypedResult
+ }
+ class CMP06Request {
+  +validate() bool
+ }
+ class AuthorizedDelta {
+  +validate() bool
+ }
+ DeltaGate ..> CMP06Request
+ DeltaGate ..> AuthorizedDelta
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as DeltaGate
+ participant C as CMP-02 Policy, GraphStore
+ participant D as 06.02
+ A->>B: CMP06Request
+ B->>C: Проверить DTO и бюджет
+ C-->>B: scoped snapshot
+ B->>B: Проверить полномочия на запись
+ B->>B: Сверить expected, base и head
+ alt checks pass
+  B-->>D: AuthorizedDelta
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема корректна
+ Received --> Rejected: input failure
+ Checked --> Processed: Разрешение актуально
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Все ревизии равны
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow = valid ∧ authorized ∧ expected_revision = base_revision = head. O(V+E) structural checks.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и бюджет"]
+ A --> Q{"Схема корректна?"}
+ Q -->|Да| B["Проверить полномочия на запись"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Разрешение актуально?"}
+ W -->|Да| C["Сверить expected, base и head"]
+ W -->|Нет| X
+ C --> R{"Все ревизии равны?"}
+ R -->|Да| O["AuthorizedDelta"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Проверить DTO и бюджет
+require(Схема корректна)
+Проверить полномочия на запись
+require(Разрешение актуально)
+Сверить expected, base и head
+require(Все ревизии равны)
+return validate_output(AuthorizedDelta)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Оптимистическая проверка предотвращает потерю обновлений, повторить CAS при commit. Инициализация пустого графа требует заранее зарегистрированного genesis revision, не специальной строки клиента.
+
+**7. Источник:** Kung, Robinson 1981 §2–3. См. библиографию ниже. Ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| GRF-01-T1 | чужой tenant → DENIED | NOT_RUN |
+| GRF-01-T2 | base != expected → CONFLICT | NOT_RUN |
+| GRF-01-T3 | head изменён → CONFLICT | NOT_RUN |
+| GRF-01-T4 | claims пуст → INVALID | NOT_RUN |
+| GRF-01-T5 | валидная дельта → AuthorizedDelta | NOT_RUN |
+
+#### CMP-06.02 — Разрешение кандидатов и оснований / ALINA-CMP06-ALG02
+
+**1. Назначение:** Разрешение кандидатов и оснований. Владелец CMP-06, трасса TZ-M03/TZ-T03/TZ-T07, ADR-FTH-003/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedDelta | Policy, immutable base, typed schema, deadline | GroundedDelta → 06.03 | CMP-05 ClaimStore, CMP-04 RepresentationStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| claim_id | string | ключ кандидата |
+| evidence | EvidenceLink[] | основания |
+| digest | hex64 | целостность |
+| scope | string[] | область доступа |
+| snapshot | record | каноничная запись |
+
+**Источники:** контекст из CMP-02, дельта из доверенного оркестратора, кандидаты из CMP-05, версии из GraphStore, остальные значения вычисляются в ClaimGroundResolver. **Постоянные:** ALG02, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** GroundedDelta → 06.03. Ошибка → DomainError, без изменения head (кроме подтверждённого атомарного commit). Trace только технические метаданные.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedDelta"] --> B["ClaimGroundResolver"]
+ B -->|"Проверка"| C["CMP-05 ClaimStore, CMP-04 RepresentationStore"]
+ C -->|"Scoped result"| B
+ B -->|"GroundedDelta"| D["06.03"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ClaimGroundResolver {
+  +execute(AuthorizedDelta input) TypedResult
+ }
+ class AuthorizedDelta {
+  +validate() bool
+ }
+ class GroundedDelta {
+  +validate() bool
+ }
+ ClaimGroundResolver ..> AuthorizedDelta
+ ClaimGroundResolver ..> GroundedDelta
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ClaimGroundResolver
+ participant C as CMP-05 ClaimStore, CMP-04 RepresentationStore
+ participant D as 06.03
+ A->>B: AuthorizedDelta
+ B->>C: Получить каноничные claims по tenant и ID
+ C-->>B: scoped snapshot
+ B->>B: Сверить фактический payload и все evidence links
+ B->>B: Проверить доступ и актуальность источников
+ alt checks pass
+  B-->>D: GroundedDelta
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Каждый ID найден
+ Received --> Rejected: input failure
+ Checked --> Processed: Основания совпадают
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Всё разрешено
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** ∀c: canonical(c)=store(c) ∧ ∀e∈E(c): resolve(e)∧allow(e). O(V+G+B) с G ссылками и B байтами проверки.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Получить каноничные claims по tenant и ID"]
+ A --> Q{"Каждый ID найден?"}
+ Q -->|Да| B["Сверить фактический payload и все evidence links"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Основания совпадают?"}
+ W -->|Да| C["Проверить доступ и актуальность источников"]
+ W -->|Нет| X
+ C --> R{"Всё разрешено?"}
+ R -->|Да| O["GroundedDelta"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Получить каноничные claims по tenant и ID
+require(Каждый ID найден)
+Сверить фактический payload и все evidence links
+require(Основания совпадают)
+Проверить доступ и актуальность источников
+require(Всё разрешено)
+return validate_output(GroundedDelta)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Не принимать декларативный digest от вызывающего как доказательство. UNKNOWN без evidence допустим только в review и не может служить самостоятельным доказательством отношения.
+
+**7. Источник:** Moreau, Missier PROV-DM §5.2. См. библиографию ниже. Ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| GRF-02-T1 | подмена statement → CONFLICT | NOT_RUN |
+| GRF-02-T2 | чужая редакция → DENIED или BLOCKED | NOT_RUN |
+| GRF-02-T3 | неразрешённый locator → REVIEW_REQUIRED | NOT_RUN |
+| GRF-02-T4 | OBSERVATION без evidence → INVALID | NOT_RUN |
+| GRF-02-T5 | валидные основания → GroundedDelta | NOT_RUN |
+
+#### CMP-06.03 — Идентичность вершин и нормализация / ALINA-CMP06-ALG03
+
+**1. Назначение:** Идентичность вершин и нормализация. Владелец CMP-06, трасса TZ-M03/TZ-T03/TZ-T07, ADR-FTH-003/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| GroundedDelta | Policy, immutable base, typed schema, deadline | NodeProjection → 06.04 | ClaimStore, identity index |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| tenant_id | string | namespace |
+| claim_id | string | стабильный ключ CMP-05 |
+| statement | string | точное содержание |
+| canonical_payload | bytes | сравнение |
+| node_map | map | локальный индекс |
+
+**Источники:** контекст из CMP-02, дельта из доверенного оркестратора, кандидаты из CMP-05, версии из GraphStore, остальные значения вычисляются в ClaimIdentityResolver. **Постоянные:** ALG03, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** NodeProjection → 06.04. Ошибка → DomainError, без изменения head (кроме подтверждённого атомарного commit). Trace только технические метаданные.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["GroundedDelta"] --> B["ClaimIdentityResolver"]
+ B -->|"Проверка"| C["ClaimStore, identity index"]
+ C -->|"Scoped result"| B
+ B -->|"NodeProjection"| D["06.04"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ClaimIdentityResolver {
+  +execute(GroundedDelta input) TypedResult
+ }
+ class GroundedDelta {
+  +validate() bool
+ }
+ class NodeProjection {
+  +validate() bool
+ }
+ ClaimIdentityResolver ..> GroundedDelta
+ ClaimIdentityResolver ..> NodeProjection
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ClaimIdentityResolver
+ participant C as ClaimStore, identity index
+ participant D as 06.04
+ A->>B: GroundedDelta
+ B->>C: Построить индекс по tenant и claim_id
+ C-->>B: scoped snapshot
+ B->>B: Сопоставить существующие вершины с payload
+ B->>B: Сохранить отдельные утверждения и редакции
+ alt checks pass
+  B-->>D: NodeProjection
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Ключи уникальны
+ Received --> Rejected: input failure
+ Checked --> Processed: Совпадения не конфликтуют
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Не потеряны различия
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** key=(tenant_id,claim_id), equality=canonical payload match. O(V) expected hash lookup, O(V log V) при сортировке.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Построить индекс по tenant и claim_id"]
+ A --> Q{"Ключи уникальны?"}
+ Q -->|Да| B["Сопоставить существующие вершины с payload"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Совпадения не конфликтуют?"}
+ W -->|Да| C["Сохранить отдельные утверждения и редакции"]
+ W -->|Нет| X
+ C --> R{"Не потеряны различия?"}
+ R -->|Да| O["NodeProjection"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Построить индекс по tenant и claim_id
+require(Ключи уникальны)
+Сопоставить существующие вершины с payload
+require(Совпадения не конфликтуют)
+Сохранить отдельные утверждения и редакции
+require(Не потеряны различия)
+return validate_output(NodeProjection)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** MVP — граф утверждений, а не произвольный entity граф: нет Entity DTO. Имена и алиасы можно хранить только в закрытой аналитической проекции как кандидаты, автоматический merge запрещён. Fellegi–Sunter сравнивать в FULL после калибровки.
+
+**7. Источник:** Fellegi, Sunter 1969; Edge et al. 2024 §3. См. библиографию ниже. Ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| GRF-03-T1 | один ID разный payload → CONFLICT | NOT_RUN |
+| GRF-03-T2 | одинаковое имя разных людей → не merge | NOT_RUN |
+| GRF-03-T3 | отрицание и позитив → отдельные узлы | NOT_RUN |
+| GRF-03-T4 | повтор каноничной записи → reuse | NOT_RUN |
+| GRF-03-T5 | два tenants с одним ID → раздельные ключи | NOT_RUN |
+
+#### CMP-06.04 — Проверка типизированных рёбер / ALINA-CMP06-ALG04
+
+**1. Назначение:** Проверка типизированных рёбер. Владелец CMP-06, трасса TZ-M03/TZ-T03/TZ-T07, ADR-FTH-003/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| NodeProjection | Policy, immutable base, typed schema, deadline | ValidatedEdges → 06.05 | GraphProjection, semantic review adapter |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| edge_id | string | ключ ребра |
+| from_claim_id | string | начало |
+| to_claim_id | string | конец |
+| relation | enum | SUPPORTS REFUTES RELATED |
+| ground_claim_ids | string[] | основания |
+
+**Источники:** контекст из CMP-02, дельта из доверенного оркестратора, кандидаты из CMP-05, версии из GraphStore, остальные значения вычисляются в RelationValidator. **Постоянные:** ALG04, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ValidatedEdges → 06.05. Ошибка → DomainError, без изменения head (кроме подтверждённого атомарного commit). Trace только технические метаданные.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["NodeProjection"] --> B["RelationValidator"]
+ B -->|"Проверка"| C["GraphProjection, semantic review adapter"]
+ C -->|"Scoped result"| B
+ B -->|"ValidatedEdges"| D["06.05"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class RelationValidator {
+  +execute(NodeProjection input) TypedResult
+ }
+ class NodeProjection {
+  +validate() bool
+ }
+ class ValidatedEdges {
+  +validate() bool
+ }
+ RelationValidator ..> NodeProjection
+ RelationValidator ..> ValidatedEdges
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as RelationValidator
+ participant C as GraphProjection, semantic review adapter
+ participant D as 06.05
+ A->>B: NodeProjection
+ B->>C: Разрешить концы и основания в объединённом snapshot
+ C-->>B: scoped snapshot
+ B->>B: Проверить тип, направление и смысл отношения
+ B->>B: Сверить уникальность edge_id и payload
+ alt checks pass
+  B-->>D: ValidatedEdges
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Все ссылки существуют
+ Received --> Rejected: input failure
+ Checked --> Processed: Есть достаточные основания
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет конфликта ключа
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** ∀e: from,to ∈ V_base∪V_delta ∧ grounds⊆V ∧ |grounds|≥1. O(E+G) lookup; semantic cost измеряется отдельно.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить концы и основания в объединённом snapshot"]
+ A --> Q{"Все ссылки существуют?"}
+ Q -->|Да| B["Проверить тип, направление и смысл отношения"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Есть достаточные основания?"}
+ W -->|Да| C["Сверить уникальность edge_id и payload"]
+ W -->|Нет| X
+ C --> R{"Нет конфликта ключа?"}
+ R -->|Да| O["ValidatedEdges"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разрешить концы и основания в объединённом snapshot
+require(Все ссылки существуют)
+Проверить тип, направление и смысл отношения
+require(Есть достаточные основания)
+Сверить уникальность edge_id и payload
+require(Нет конфликта ключа)
+return validate_output(ValidatedEdges)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Рёбра объявлены во входной GraphDelta, компонент валидирует, не выдумывает их. RELATED не означает причинность, SUPPORTS направленное, REFUTES не устанавливает истинность. Неуверенный edge → REVIEW_REQUIRED, без публикации дельты.
+
+**7. Источник:** Edge et al. 2024 §3; PROV-DM §5.2. См. библиографию ниже. Ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| GRF-04-T1 | несуществующий конец → INVALID | NOT_RUN |
+| GRF-04-T2 | пустые grounds → INVALID | NOT_RUN |
+| GRF-04-T3 | неподкреплённое SUPPORTS → REVIEW_REQUIRED | NOT_RUN |
+| GRF-04-T4 | дубли ID с разным relation → CONFLICT | NOT_RUN |
+| GRF-04-T5 | валидное направленное ребро → ValidatedEdges | NOT_RUN |
+
+#### CMP-06.05 — Сохранение противоречий и ограничение выводов / ALINA-CMP06-ALG05
+
+**1. Назначение:** Сохранение противоречий и ограничение выводов. Владелец CMP-06, трасса TZ-M03/TZ-T03/TZ-T07, ADR-FTH-003/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ValidatedEdges | Policy, immutable base, typed schema, deadline | ConflictAwareProjection → 06.06 | GraphProjection, review ledger |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| relation | enum | тип ребра |
+| from_claim_id | string | утверждение A |
+| to_claim_id | string | утверждение B |
+| ground_ids | string[] | ссылки |
+| review_reason | string | причина |
+
+**Источники:** контекст из CMP-02, дельта из доверенного оркестратора, кандидаты из CMP-05, версии из GraphStore, остальные значения вычисляются в ConflictPreserver. **Постоянные:** ALG05, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ConflictAwareProjection → 06.06. Ошибка → DomainError, без изменения head (кроме подтверждённого атомарного commit). Trace только технические метаданные.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ValidatedEdges"] --> B["ConflictPreserver"]
+ B -->|"Проверка"| C["GraphProjection, review ledger"]
+ C -->|"Scoped result"| B
+ B -->|"ConflictAwareProjection"| D["06.06"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ConflictPreserver {
+  +execute(ValidatedEdges input) TypedResult
+ }
+ class ValidatedEdges {
+  +validate() bool
+ }
+ class ConflictAwareProjection {
+  +validate() bool
+ }
+ ConflictPreserver ..> ValidatedEdges
+ ConflictPreserver ..> ConflictAwareProjection
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ConflictPreserver
+ participant C as GraphProjection, review ledger
+ participant D as 06.06
+ A->>B: ValidatedEdges
+ B->>C: Сопоставить входящие REFUTES и SUPPORTS
+ C-->>B: scoped snapshot
+ B->>B: Разделить несовместимые утверждения по контексту
+ B->>B: Сохранить оба утверждения без выбора истины
+ alt checks pass
+  B-->>D: ConflictAwareProjection
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Утверждения и основания доступны
+ Received --> Rejected: input failure
+ Checked --> Processed: Не потеряны отрицание и время
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет автоматического VERIFIED
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** G' = G ∪ Δ без удаления противоположных claims. REFUTES(A,B) не имплицирует false(B). O(E+G) при индексах.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сопоставить входящие REFUTES и SUPPORTS"]
+ A --> Q{"Утверждения и основания доступны?"}
+ Q -->|Да| B["Разделить несовместимые утверждения по контексту"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Не потеряны отрицание и время?"}
+ W -->|Да| C["Сохранить оба утверждения без выбора истины"]
+ W -->|Нет| X
+ C --> R{"Нет автоматического VERIFIED?"}
+ R -->|Да| O["ConflictAwareProjection"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Сопоставить входящие REFUTES и SUPPORTS
+require(Утверждения и основания доступны)
+Разделить несовместимые утверждения по контексту
+require(Не потеряны отрицание и время)
+Сохранить оба утверждения без выбора истины
+require(Нет автоматического VERIFIED)
+return validate_output(ConflictAwareProjection)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Не применять правило последней записи или majority vote. Конфликт может быть обусловлен периодом, редакцией либо областью применимости. Экспертная проверка вне CMP-06.
+
+**7. Источник:** Edge et al. 2024 §3; PROV-DM §5.2. См. библиографию ниже. Ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| GRF-05-T1 | две версии нормы → обе сохранены | NOT_RUN |
+| GRF-05-T2 | REFUTES не удаляет target | NOT_RUN |
+| GRF-05-T3 | SUPPORTS и REFUTES сосуществуют | NOT_RUN |
+| GRF-05-T4 | различие времени → не сливать | NOT_RUN |
+| GRF-05-T5 | цикл отношений допустим без рекурсивного вывода | NOT_RUN |
+
+#### CMP-06.06 — Расчёт эффективных прав графа / ALINA-CMP06-ALG06
+
+**1. Назначение:** Расчёт эффективных прав графа. Владелец CMP-06, трасса TZ-M03/TZ-T03/TZ-T07, ADR-FTH-003/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ConflictAwareProjection | Policy, immutable base, typed schema, deadline | ScopedProjection → 06.07 | CMP-02 Policy, source/claim ACL |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| node_scope | string[] | права вершины |
+| edge_scope | string[] | права ребра |
+| grounds | string[] | кандидаты оснований |
+| epoch | uint | ревокация |
+| effective_scope | set | семантический допуск |
+
+**Источники:** контекст из CMP-02, дельта из доверенного оркестратора, кандидаты из CMP-05, версии из GraphStore, остальные значения вычисляются в GraphScopeGate. **Постоянные:** ALG06, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ScopedProjection → 06.07. Ошибка → DomainError, без изменения head (кроме подтверждённого атомарного commit). Trace только технические метаданные.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ConflictAwareProjection"] --> B["GraphScopeGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, source/claim ACL"]
+ C -->|"Scoped result"| B
+ B -->|"ScopedProjection"| D["06.07"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class GraphScopeGate {
+  +execute(ConflictAwareProjection input) TypedResult
+ }
+ class ConflictAwareProjection {
+  +validate() bool
+ }
+ class ScopedProjection {
+  +validate() bool
+ }
+ GraphScopeGate ..> ConflictAwareProjection
+ GraphScopeGate ..> ScopedProjection
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as GraphScopeGate
+ participant C as CMP-02 Policy, source/claim ACL
+ participant D as 06.07
+ A->>B: ConflictAwareProjection
+ B->>C: Разрешить оба конца ребра
+ C-->>B: scoped snapshot
+ B->>B: Пересечь полномочия с основаниями и заявленным scope
+ B->>B: Проверить текущий epoch и непустой допуск
+ alt checks pass
+  B-->>D: ScopedProjection
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Оба конца доступны
+ Received --> Rejected: input failure
+ Checked --> Processed: Область не расширена
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Политика актуальна
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** Auth(edge)⊆Auth(from)∩Auth(to)∩⋂Auth(ground)∩Auth(declared). O(E+G) policy evaluations, не пересекать строковые ACL без семантики.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить оба конца ребра"]
+ A --> Q{"Оба конца доступны?"}
+ Q -->|Да| B["Пересечь полномочия с основаниями и заявленным scope"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Область не расширена?"}
+ W -->|Да| C["Проверить текущий epoch и непустой допуск"]
+ W -->|Нет| X
+ C --> R{"Политика актуальна?"}
+ R -->|Да| O["ScopedProjection"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разрешить оба конца ребра
+require(Оба конца доступны)
+Пересечь полномочия с основаниями и заявленным scope
+require(Область не расширена)
+Проверить текущий epoch и непустой допуск
+require(Политика актуальна)
+return validate_output(ScopedProjection)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Нельзя раскрывать существование скрытого узла через степень, counts или ошибки. GraphRevision агрегаты доступны только полномочному владельцу ревизии, иначе DENIED. CMP-07 повторно проверяет политику при чтении.
+
+**7. Источник:** Проектный ADR-FTH-009; PROV-DM §5.2. См. библиографию ниже. Ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| GRF-06-T1 | скрытый конец → DENIED | NOT_RUN |
+| GRF-06-T2 | скрытый ground → DENIED | NOT_RUN |
+| GRF-06-T3 | заявленный scope шире → DENIED или сужение по политике | NOT_RUN |
+| GRF-06-T4 | отзыв epoch → DENIED | NOT_RUN |
+| GRF-06-T5 | все разрешены → ScopedProjection | NOT_RUN |
+
+#### CMP-06.07 — Формирование неизменяемой ревизии / ALINA-CMP06-ALG07
+
+**1. Назначение:** Формирование неизменяемой ревизии. Владелец CMP-06, трасса TZ-M03/TZ-T03/TZ-T07, ADR-FTH-003/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ScopedProjection | Policy, immutable base, typed schema, deadline | StagedRevision → 06.08 | Canonical serializer, GraphStore staging |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| base_revision | string | родитель |
+| claims | map | логические вершины |
+| edges | map | логические рёбра |
+| digest | hex64 | каноничный хеш |
+| claim_count, edge_count | uint | счётчики |
+
+**Источники:** контекст из CMP-02, дельта из доверенного оркестратора, кандидаты из CMP-05, версии из GraphStore, остальные значения вычисляются в RevisionAssembler. **Постоянные:** ALG07, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** StagedRevision → 06.08. Ошибка → DomainError, без изменения head (кроме подтверждённого атомарного commit). Trace только технические метаданные.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ScopedProjection"] --> B["RevisionAssembler"]
+ B -->|"Проверка"| C["Canonical serializer, GraphStore staging"]
+ C -->|"Scoped result"| B
+ B -->|"StagedRevision"| D["06.08"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class RevisionAssembler {
+  +execute(ScopedProjection input) TypedResult
+ }
+ class ScopedProjection {
+  +validate() bool
+ }
+ class StagedRevision {
+  +validate() bool
+ }
+ RevisionAssembler ..> ScopedProjection
+ RevisionAssembler ..> StagedRevision
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as RevisionAssembler
+ participant C as Canonical serializer, GraphStore staging
+ participant D as 06.08
+ A->>B: ScopedProjection
+ B->>C: Собрать логический snapshot из base и delta
+ C-->>B: scoped snapshot
+ B->>B: Сортировать каноничные записи по ключам
+ B->>B: Рассчитать digest и полные counts
+ alt checks pass
+  B-->>D: StagedRevision
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Нет orphan edges
+ Received --> Rejected: input failure
+ Checked --> Processed: Сериализация однозначна
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Метаданные согласованы
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** digest=SHA256(canonical(tenant,base,policy_revision,sorted claims,sorted edges)). O((V+E)log(V+E)+B) full snapshot. Counts — уникальные ключи всей ревизии, не дельты.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Собрать логический snapshot из base и delta"]
+ A --> Q{"Нет orphan edges?"}
+ Q -->|Да| B["Сортировать каноничные записи по ключам"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Сериализация однозначна?"}
+ W -->|Да| C["Рассчитать digest и полные counts"]
+ W -->|Нет| X
+ C --> R{"Метаданные согласованы?"}
+ R -->|Да| O["StagedRevision"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Собрать логический snapshot из base и delta
+require(Нет orphan edges)
+Сортировать каноничные записи по ключам
+require(Сериализация однозначна)
+Рассчитать digest и полные counts
+require(Метаданные согласованы)
+return validate_output(StagedRevision)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Полный каноничный snapshot выбран ради проверяемости MVP, copy-on-write и Merkle — варианты масштабирования. Канонизация и перенос между СУБД требуют ADR, не утверждать хеш из произвольного JSON.
+
+**7. Источник:** Moreau, Missier PROV-DM §5.1; проектный ADR-FTH-003. См. библиографию ниже. Ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| GRF-07-T1 | перестановка входа → тот же digest при одинаковой семантике | NOT_RUN |
+| GRF-07-T2 | изменение relation → другой digest | NOT_RUN |
+| GRF-07-T3 | orphan edge → INVALID | NOT_RUN |
+| GRF-07-T4 | повтор узла → count без дубля | NOT_RUN |
+| GRF-07-T5 | полный snapshot → StagedRevision | NOT_RUN |
+
+#### CMP-06.08 — Атомарная фиксация ревизии и передача индексу / ALINA-CMP06-ALG08
+
+**1. Назначение:** Атомарная фиксация ревизии и передача индексу. Владелец CMP-06, трасса TZ-M03/TZ-T03/TZ-T07, ADR-FTH-003/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| StagedRevision | Policy, immutable base, typed schema, deadline | CMP06Result → CMP-07 Index Builder | GraphStore, policy fence, outbox |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| expected_revision | string | CAS |
+| revision | string | новая ревизия |
+| digest | hex64 | проверяемый snapshot |
+| epoch | uint | policy fence |
+| receipt | record | квитанция commit |
+
+**Источники:** контекст из CMP-02, дельта из доверенного оркестратора, кандидаты из CMP-05, версии из GraphStore, остальные значения вычисляются в GraphCommitGate. **Постоянные:** ALG08, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** CMP06Result → CMP-07 Index Builder. Ошибка → DomainError, без изменения head (кроме подтверждённого атомарного commit). Trace только технические метаданные.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["StagedRevision"] --> B["GraphCommitGate"]
+ B -->|"Проверка"| C["GraphStore, policy fence, outbox"]
+ C -->|"Scoped result"| B
+ B -->|"CMP06Result"| D["CMP-07 Index Builder"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class GraphCommitGate {
+  +execute(StagedRevision input) TypedResult
+ }
+ class StagedRevision {
+  +validate() bool
+ }
+ class CMP06Result {
+  +validate() bool
+ }
+ GraphCommitGate ..> StagedRevision
+ GraphCommitGate ..> CMP06Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as GraphCommitGate
+ participant C as GraphStore, policy fence, outbox
+ participant D as CMP-07 Index Builder
+ A->>B: StagedRevision
+ B->>C: Валидировать результирующий DTO и ключ повтора
+ C-->>B: scoped snapshot
+ B->>B: Повторно проверить epoch и head в точке записи
+ B->>B: Атомарно записать revision и outbox, обновить head
+ alt checks pass
+  B-->>D: CMP06Result
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема и receipt key корректны
+ Received --> Rejected: input failure
+ Checked --> Processed: Fence и CAS действуют
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Commit подтверждён
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** CAS(head,expected,new_revision) ∧ epoch_current; атомарность revision+head+outbox. O(V+E) writes full snapshot, либо delta при измеряемой COW реализации.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Валидировать результирующий DTO и ключ повтора"]
+ A --> Q{"Схема и receipt key корректны?"}
+ Q -->|Да| B["Повторно проверить epoch и head в точке записи"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Fence и CAS действуют?"}
+ W -->|Да| C["Атомарно записать revision и outbox, обновить head"]
+ W -->|Нет| X
+ C --> R{"Commit подтверждён?"}
+ R -->|Да| O["CMP06Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Валидировать результирующий DTO и ключ повтора
+require(Схема и receipt key корректны)
+Повторно проверить epoch и head в точке записи
+require(Fence и CAS действуют)
+Атомарно записать revision и outbox, обновить head
+require(Commit подтверждён)
+return validate_output(CMP06Result)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Не публиковать частично записанный граф. Повтор по ключу запроса после commit возвращает прежнюю квитанцию только при актуальном доступе, не конфликтует с новым head. При неоднозначном исходе проверить receipt, не повторять запись вслепую.
+
+**7. Источник:** Kung, Robinson 1981 §2–3; PROV-DM §5.1. См. библиографию ниже. Ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| GRF-08-T1 | две конкурентные дельты → одна CAS победа | NOT_RUN |
+| GRF-08-T2 | отзыв перед commit → DENIED | NOT_RUN |
+| GRF-08-T3 | сбой outbox → rollback | NOT_RUN |
+| GRF-08-T4 | повтор после commit → прежняя ревизия без дублей | NOT_RUN |
+| GRF-08-T5 | валидная ревизия → ok true и downstream receipt | NOT_RUN |
+
+### CMP-06 — информационная модель и интерфейсы
+
+<details>
+<summary><strong>ERD — логическая ревизия</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ GRAPH_REVISION ||--o{ GRAPH_NODE : contains
+ GRAPH_REVISION ||--o{ GRAPH_EDGE : contains
+ GRAPH_NODE ||--o{ GRAPH_EDGE : originates
+ GRAPH_NODE ||--o{ GRAPH_EDGE : terminates
+ GRAPH_EDGE ||--|{ EDGE_GROUND : cites
+ GRAPH_NODE ||--o{ EDGE_GROUND : grounds
+ GRAPH_REVISION {
+ string tenant_id PK
+ string revision PK
+ string parent_revision
+ string digest
+ string policy_revision
+ }
+ GRAPH_NODE {
+ string tenant_id PK
+ string revision PK
+ string claim_id PK
+ }
+ GRAPH_EDGE {
+ string tenant_id PK
+ string revision PK
+ string edge_id PK
+ string from_claim_id FK
+ string to_claim_id FK
+ string relation
+ }
+ EDGE_GROUND {
+ string tenant_id PK
+ string revision PK
+ string edge_id PK
+ string ground_claim_id PK
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход | Правило |
+|---|---|---|---|
+| apply | CMP06Request | CMP06Result | ctx, delta, expected_revision обязательны |
+| GraphDelta | base_revision, claims, edges | staged projection | claims minItems 1, edges minItems 0 |
+| GraphEdge | edge_id, from_claim_id, to_claim_id, relation, ground_claim_ids, acl_scope | typed edge | relation SUPPORTS/REFUTES/RELATED, grounds и scope непусты |
+| GraphRevision | snapshot receipt | CMP-07 | revision, tenant_id, digest, claim_count, edge_count, policy_revision |
+| Ошибка | fail-closed gate | DomainError | trace_id, код схемы |
+
+**Индексы и ограничения:** все FK составные с tenant/revision, оба конца и основания ребра существуют в одном логическом snapshot. Глобальный head видим только полномочному субъекту, claim_count и edge_count нельзя выдавать неавторизованному читателю. Граф не является системой полномочий, CMP-02 остаётся источником решений. Источник каждой вершины — неизменяемая запись CMP-05 с evidence. Успешная запись должна иметь durable receipt и outbox для CMP-07, точное включение отзыва в транзакционный fence требует отдельного ADR.
+
+**Тестирование качества и производительности:** orphan_rate = orphan_edges / edges, при нуле N/A, обязательный инвариант orphan_edges=0. CrossTenantLeaks=0 для отрицательных тестов. Relation precision/recall/F1 по независимой разметке направленных отношений и оснований. Измерять latency p50/p95, CAS conflict rate, объём snapshot и outbox lag. Не утверждать целевые значения без профиля и корпуса. Проверить конкуренцию, повтор после commit и revocation race. Все 40 оракулов NOT_RUN.
+
+**Библиография:**
+- Darren Edge, Ha Trinh, Newman Cheng, Joshua Bradley, Alex Chao, Apurva Mody, Steven Truitt, Dasha Metropolitansky, Robert Osazuwa Ness, Jonathan Larson. *From Local to Global: A Graph RAG Approach to Query-Focused Summarization*, 2024, [arXiv:2404.16130](https://arxiv.org/abs/2404.16130), §3. Архитектурная мотивация графа и извлечения отношений, не доказательство корректности конкретного ACL.
+- Ivan P. Fellegi, Alan B. Sunter. *A Theory for Record Linkage*, JASA 64(328), 1969, pp. 1183–1210, [DOI](https://doi.org/10.1080/01621459.1969.10501049). Вероятностное сопоставление записей — рассмотренная альтернатива автоматическому merge, не выбранный MVP.
+- H. T. Kung, John T. Robinson. *On Optimistic Methods for Concurrency Control*, ACM TODS 6(2), 1981, pp. 213–226, [статья](https://www.cs.cmu.edu/afs/cs.cmu.edu/academic/class/15712-s05/www/readings/kung81.pdf), §2–3. Основание optimistic validation, не готовая реализация distributed policy fence.
+- Luc Moreau, Paolo Missier (ред.). *PROV-DM*, W3C Recommendation, 30.04.2013, [§5.1–5.2](https://www.w3.org/TR/prov-dm/). Происхождение версий и их связей.
+
+**Открытые решения:** канонизация digest, построитель GraphDelta и полномочия на отношения, генезис и retention, policy fence, транзакционная модель выбранной СУБД, лимиты и критерии качества. Формальная графическая экспертиза ГОСТ 19.701-90 и структурная экспертиза ГОСТ Р 59795-2021 остаются отдельными этапами. Реализация, CI, квалификация NOT_RUN / NOT_QUALIFIED.
+
 ## CMP-07 — Embedding Indexer (MVP)
 **Трасса:** TZ-M04, TZ-M15 → TZ-T04, TZ-T15; ADR-FTH-005, ADR-FTH-009; источники: [RAG](https://papers.nips.cc/paper_files/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html), [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation). Контракт: `CMP07Request` / `CMP07Result`.
 
