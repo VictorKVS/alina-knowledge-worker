@@ -113,17 +113,20 @@ flowchart TD
 
 **Вход:**
 
-Ссылка: [KBCandidate](#kbcandidate)
+Ссылка: [KBCreateCommand](#kbcreatecommand)
 
 **Выходы:**
 
 | HTTP | Контракт | Описание |
 |---|---|---|
-| 202 | [KBCandidate](#kbcandidate) | Candidate accepted for validation |
+| 202 | [KBCandidateReceipt](#kbcandidatereceipt) | Candidate accepted for validation |
 | 403 | Тело не задано | Authenticated caller lacks permission; no sensitive details |
 | 409 | Тело не задано | Invalid version, lifecycle transition, or configuration fingerprint |
+| 400 | [DomainError](#domainerror) | Redacted domain error, no raw command or credential |
+| 401 | Тело не задано | Authentication required |
+| 503 | Тело не задано | Policy cannot be evaluated; never allow unrestricted fallback |
 
-**Открыто:** транспортный binding к внутреннему порту, валидация серверных полей и lifecycle требуют согласования; не использовать DTO как доверенный контекст.
+**Граница:** публичная команда отделена от внутреннего ctx.
 
 ### POST /v1/kb/{kb_id}/versions/{version}/review
 
@@ -135,7 +138,7 @@ Path parameter: `version` — string; minLength=1; required=True
 
 **Вход:**
 
-Ссылка: [ReviewDecision](#reviewdecision)
+Ссылка: [KBReviewCommand](#kbreviewcommand)
 
 **Выходы:**
 
@@ -144,8 +147,11 @@ Path parameter: `version` — string; minLength=1; required=True
 | 200 | [ReviewDecision](#reviewdecision) | Human review receipt |
 | 403 | Тело не задано | Authenticated caller lacks permission; no sensitive details |
 | 409 | Тело не задано | Invalid version, lifecycle transition, or configuration fingerprint |
+| 400 | [DomainError](#domainerror) | Redacted domain error, no raw command or credential |
+| 401 | Тело не задано | Authentication required |
+| 503 | Тело не задано | Policy cannot be evaluated; never allow unrestricted fallback |
 
-**Открыто:** транспортный binding к внутреннему порту, валидация серверных полей и lifecycle требуют согласования; не использовать DTO как доверенный контекст.
+**Граница:** публичная команда отделена от внутреннего ctx.
 
 ### POST /v1/kb/{kb_id}/versions/{version}/publish
 
@@ -157,7 +163,7 @@ Path parameter: `version` — string; minLength=1; required=True
 
 **Вход:**
 
-Тело не описано.
+Ссылка: [KBPublishCommand](#kbpublishcommand)
 
 **Выходы:**
 
@@ -167,8 +173,10 @@ Path parameter: `version` — string; minLength=1; required=True
 | 403 | Тело не задано | Authenticated caller lacks permission; no sensitive details |
 | 409 | Тело не задано | Invalid version, lifecycle transition, or configuration fingerprint |
 | 503 | Тело не задано | Policy cannot be evaluated; never allow unrestricted fallback |
+| 400 | [DomainError](#domainerror) | Redacted domain error, no raw command or credential |
+| 401 | Тело не задано | Authentication required |
 
-**Открыто:** транспортный binding к внутреннему порту, валидация серверных полей и lifecycle требуют согласования; не использовать DTO как доверенный контекст.
+**Граница:** публичная команда отделена от внутреннего ctx.
 
 ### POST /v1/kb/{kb_id}/versions/{version}/revoke
 
@@ -180,17 +188,20 @@ Path parameter: `version` — string; minLength=1; required=True
 
 **Вход:**
 
-Ссылка: [RevocationRecord](#revocationrecord)
+Ссылка: [KBRevokeCommand](#kbrevokecommand)
 
 **Выходы:**
 
 | HTTP | Контракт | Описание |
 |---|---|---|
-| 200 | [RevocationRecord](#revocationrecord) | Revocation receipt |
+| 200 | [KBRevocationReceipt](#kbrevocationreceipt) | Revocation receipt |
 | 403 | Тело не задано | Authenticated caller lacks permission; no sensitive details |
 | 409 | Тело не задано | Invalid version, lifecycle transition, or configuration fingerprint |
+| 400 | [DomainError](#domainerror) | Redacted domain error, no raw command or credential |
+| 401 | Тело не задано | Authentication required |
+| 503 | Тело не задано | Policy cannot be evaluated; never allow unrestricted fallback |
 
-**Открыто:** транспортный binding к внутреннему порту, валидация серверных полей и lifecycle требуют согласования; не использовать DTO как доверенный контекст.
+**Граница:** публичная команда отделена от внутреннего ctx.
 
 ### POST /v1/agents/knowledge/query
 
@@ -235,10 +246,10 @@ Path parameter: `version` — string; minLength=1; required=True
 |---|---|---|---|
 | admitJob | CMP-01 admit | action/resource_id/idempotency_key → CMP01Request, ctx и digest серверные | IAM, canonicalization, replay, audit |
 | evaluatePolicy | CMP-02 decide | action/resource_id → CMP02Request; ctx из IAM; PolicyDecision → PolicyCheckReceipt | self-check, current epoch, audit; binding DESIGN |
-| createKBCandidate | CMP-14 lifecycle | candidate DTO → проверяемая запись кандидата; отдельного внутреннего порта create нет | серверная сборка digest и tenant; binding OPEN |
-| reviewKBVersion | CMP-14 lifecycle | path kb/version + review DTO → проверяемая квитанция | reviewer из IAM, independent mandate; binding OPEN |
-| publishKBVersion | CMP-14 publish | path → exact candidate/review/expected_active_version + ctx | CAS, review and audit; binding OPEN |
-| revokeKBVersion | CMP-14 lifecycle | path + revoke DTO → server-side revocation record | actor/epoch/time server-owned; binding OPEN |
+| createKBCandidate | CMP-14 lifecycle | KBCreateCommand → server candidate + assigned version | серверная сборка digest и tenant; binding DESIGN |
+| reviewKBVersion | CMP-14 lifecycle | path + KBReviewCommand → ReviewDecision | reviewer из IAM, independent mandate; binding DESIGN |
+| publishKBVersion | CMP-14 publish | path + KBPublishCommand → CMP14Request | CAS, review and audit; binding DESIGN |
+| revokeKBVersion | CMP-14 lifecycle | path + KBRevokeCommand → RevocationRecord → KBRevocationReceipt | actor/epoch/time server-owned; binding DESIGN |
 | scopedAgentKnowledgeQuery | CMP-08 plan / CMP-09 retrieve | query + exact KB → plan and evidence; ctx from IAM, budgets server config | scoped retrieval, recheck, no direct DB; binding OPEN |
 | proposeAgentDesign | CMP-11/12 + CMP-15 | requirement and exact KB → prompt/RAG candidates → reviewed binding | existing manifest DTO is not the internal request; binding OPEN |
  
@@ -285,6 +296,31 @@ sequenceDiagram
 INDETERMINATE, отсутствие epoch, несовпадение scope/identity/resource, недоступность policy или аудита: 503 BLOCKED; нет успешного ответа. Нет мандата на проверку: 403 DENIED; неверный DTO: 400 INVALID; нет аутентификации: 401. Не раскрывать effective_scope, reason_code, наличие запрещённого объекта или идентичность другого субъекта. DENY для недоступного и несуществующего ресурса неразличим на внешней границе. ALLOW не заменяет авторизацию последующей операции. Точные лимиты и реальный адаптер остаются OPEN. Изменение draft API несовместимо с прежним телом, но не меняет внутренний CMP02Request; старые поля отклоняются, legacy fallback запрещён.
 
 Обоснование: NIST SP 800-162 (Vincent Hu, David Ferraiolo, Richard Kuhn и соавторы), https://csrc.nist.gov/pubs/sp/800/162/upd2/final — ABAC; минимальная проекция вместо выдачи внутренних policy деталей. ADR-FTH-004/009. Структурные тесты проверяют DTO и binding shape, runtime PDP и audit NOT_RUN.
+
+## 2.3. CMP-14 — контракты жизненного цикла
+
+```mermaid
+flowchart TD
+ A["KBCreateCommand"] --> B["Immutable candidate"]
+ B --> C["Independent review"]
+ C --> D{"Approved and current?"}
+ D -->|No| E["Review required"]
+ D -->|Yes| F["Publish with CAS"]
+ F --> G["Published version"]
+ G --> H["Revoke with epoch increment"]
+ H --> I["Deny at read"]
+```
+
+| Операция | Вход и преобразование | Серверные поля и ограничения | Выход |
+|---|---|---|---|
+| Create | kb_id, sources, graph_revision, index_revision → KBCandidate | ctx.tenant_id, policy_revision, verified evidence_links, candidate_sha256, status=CANDIDATE; version назначается сервером; точные ссылки на зависимости | KBCandidateReceipt |
+| Review | path kb_id/version + candidate_sha256, evaluation_receipt_id, decision | reviewer_id из IAM, policy_revision из текущей политики; receipt принадлежит кандидату, независимому рецензенту и точному критерию; APPROVED только при нуле критических дефектов | ReviewDecision |
+| Publish | path kb_id/version + candidate_sha256, review_receipt_id, expected_active_version | CMP14Request.ctx из IAM; candidate по exact path/digest; review как EvaluationReceipt из доверенного реестра, подтверждённая ReviewDecision для этого digest; expected_active_version из команды для CAS | KBVersion PUBLISHED |
+| Revoke | path kb_id/version + expected_manifest_sha256, reason | actor_id из IAM, revoked_at серверное время, revocation_epoch атомарно увеличивается; ID и version из path; deny-at-read до успешного ответа | KBRevocationReceipt |
+
+Первичная публикация: зарезервированный expected_active_version=NONE, запрещённый как фактическая версия; CAS сравнивает с отсутствием активной версии. Повтор exact command разрешён только при действующем мандате, неизменном digest и подтверждённой квитанции. Смена тела при той же идентичности — CONFLICT. Создание версии использует уникальный серверный ID; повтор создания без delivery key не гарантирует идемпотентность, gateway transport binding требует отдельного решения. Review и revoke — операции lifecycle, а не несуществующие публичные внутренние порты. Только publish имеет CMP14Request/CMP14Result; остальные локальные операции CMP-14 требуют собственных внутренних интерфейсов при детализации блоков.
+
+Ошибки: 400 invalid DTO; 401 authentication; 403 denied; 409 stale version/digest or invalid lifecycle transition; 503 policy/audit unavailable. Не выдавать данные чужого tenant. Отзыв не означает удаление исторических данных: сначала атомарный запрет чтения, затем инвалидация кэша и индекса, повторная авторизация при выдаче. Контракты структурно проверяются, фактические транзакции и независимая экспертиза NOT_RUN. ADR-FTH-004/009; источники ABAC NIST SP 800-162 и PROV-DM W3C.
 
 ## 3. Реестр всех 22 внутренних API
 
@@ -2279,4 +2315,60 @@ Caller supplies a requested action and resource reference only. Identity, tenant
 | `audit_id` | string; minLength=1 | Да |
 
 Minimal public projection of a current, audited policy decision. Not an authorization token; every protected operation rechecks policy.
+
+
+### KBCreateCommand
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `kb_id` | string; minLength=1 | Да |
+| `sources` | array of [SourceVersionRef](#sourceversionref); minItems=1 | Да |
+| `graph_revision` | string; minLength=1 | Да |
+| `index_revision` | string; minLength=1 | Да |
+
+
+### KBCandidateReceipt
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `kb_id` | string; minLength=1 | Да |
+| `version` | string; minLength=1 | Да |
+| `candidate_sha256` | [Sha256](#sha256) | Да |
+| `status` | any; const: CANDIDATE | Да |
+
+
+### KBReviewCommand
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `candidate_sha256` | [Sha256](#sha256) | Да |
+| `evaluation_receipt_id` | string; minLength=1 | Да |
+| `decision` | any; enum: APPROVED, REJECTED, REVIEW_REQUIRED | Да |
+
+
+### KBPublishCommand
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `candidate_sha256` | [Sha256](#sha256) | Да |
+| `review_receipt_id` | string; minLength=1 | Да |
+| `expected_active_version` | string; minLength=1 | Да |
+
+
+### KBRevokeCommand
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `expected_manifest_sha256` | [Sha256](#sha256) | Да |
+| `reason` | string; minLength=1 | Да |
+
+
+### KBRevocationReceipt
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `kb_id` | string; minLength=1 | Да |
+| `version` | string; minLength=1 | Да |
+| `revocation_epoch` | integer; minimum=1 | Да |
+| `status` | any; const: REVOKED | Да |
 
