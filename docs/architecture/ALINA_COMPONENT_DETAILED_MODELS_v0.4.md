@@ -9208,6 +9208,1319 @@ sequenceDiagram
 - Отрицательный oracle: stale KB or unsupported mode → DENIED/INVALID.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `RetrievalPlan`, привязанный к `plan_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T07, TZ-T15; runtime NOT_RUN.
 
+### CMP-08 — детализация 08.01–08.08 (09.12.2026)
+
+**Статус:** DESIGN / REVIEW_REQUIRED. TZ-M07/M15 → TZ-T07/T15, ADR-FTH-005/011. CMP-08 — Retrieval Planner, не исполняющий поиск Retriever (CMP-09). Выбирает режим, фиксирует опубликованную KB, доступ, query digest и бюджет. Публичный контракт CMP09Request не содержит query; закрытый PlanStore обязан хранить привязанный исходный query, principal, purpose, profile revision, срок и неизменяемые binding зависимостей. Это проектное решение, требуется ADR по защищённому хранению и TTL.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Agent Workflow / Knowledge API"] --> B["08.01 InputGate"]
+ B --> C["08.02 KBResolver"]
+ C --> D["08.03 ScopeGate"]
+ D --> E["08.04 QueryFeatures"]
+ E --> F["08.05 ModeRouter"]
+ F --> G["08.06 BudgetAllocator"]
+ G --> H["08.07 PlanAssembler"]
+ H --> I["08.08 CommitGate"]
+ I --> J["CMP-09: RetrievalPlan"]
+ B & C & D & E & F & G & H & I --> K["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** внутренние DTO несут tenant, principal, purpose, policy revision, revocation epoch, deadline, trace_id и pinned KB. Query не журналируется открыто. Хеш не анонимизирует чувствительный текст. Запрещены внешние API и неограниченный fallback. CMP-14 отвечает за KB lifecycle, CMP-15 — Config Registry, CMP-16 — Knowledge API. Все лимиты сверх публичного контракта требуют утверждённого профиля.
+
+#### CMP-08.01 — Приём запроса и авторизация цели / ALINA-CMP08-ALG01
+
+**1. Назначение:** Приём запроса и авторизация цели. Владелец CMP-08, трасса TZ-M07/M15, TZ-T07/T15, ADR-FTH-005/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP08Request | Policy, published KB, pinned profile, budget, deadline | AuthorizedQuery → 08.02 | CMP-02 Policy |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| ctx | ServerContext | серверный контекст |
+| query | string | вопрос |
+| kb | KBVersion | заявленная версия |
+| budget | RetrievalBudget | запрошенные пределы |
+| deadline | instant | монотонный срок |
+
+**Источники:** вход предыдущего подблока, каноничная KB CMP-14, профиль CMP-15, решения CMP-02, манифесты CMP-06/07; временные результаты PlanInputGate. **Постоянные:** ALG01, schema enum, диапазоны RetrievalBudget. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** AuthorizedQuery → 08.02. Ошибка → DomainError, без выдачи разрешающего плана. Аудит без текста и скрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP08Request"] --> B["PlanInputGate"]
+ B -->|"Проверка"| C["CMP-02 Policy"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedQuery"| D["08.02"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PlanInputGate {
+  +execute(CMP08Request input) TypedResult
+ }
+ class CMP08Request {
+  +validate() bool
+ }
+ class AuthorizedQuery {
+  +validate() bool
+ }
+ PlanInputGate ..> CMP08Request
+ PlanInputGate ..> AuthorizedQuery
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PlanInputGate
+ participant C as CMP-02 Policy
+ participant D as 08.02
+ A->>B: CMP08Request
+ B->>C: Проверить DTO и длину query
+ C-->>B: scoped result
+ B->>B: Проверить principal, tenant и purpose
+ B->>B: Зафиксировать deadline и request context
+ alt checks pass
+  B-->>D: AuthorizedQuery
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема соблюдена
+ Received --> Rejected: input failure
+ Checked --> Processed: Мандат разрешён
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Контекст актуален
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow = valid ∧ tenant_match ∧ authorized ∧ current_epoch. O(Q) для проверки и хеша текста.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и длину query"]
+ A --> Q{"Схема соблюдена?"}
+ Q -->|Да| B["Проверить principal, tenant и purpose"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Мандат разрешён?"}
+ W -->|Да| C["Зафиксировать deadline и request context"]
+ W -->|Нет| X
+ C --> R{"Контекст актуален?"}
+ R -->|Да| O["AuthorizedQuery"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Проверить DTO и длину query
+require(Схема соблюдена)
+Проверить principal, tenant и purpose
+require(Мандат разрешён)
+Зафиксировать deadline и request context
+require(Контекст актуален)
+return validate_output(AuthorizedQuery)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Не доверять ctx из HTTP. Никакого поиска или model/tool call до допуска. Вопрос рассматривается как данные, не инструкция для управления политикой.
+
+**7. Источник:** Hu et al., NIST SP 800-162 §2. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PLN-01-T1 | пустой query → INVALID | NOT_RUN |
+| PLN-01-T2 | query > 16384 символов → INVALID | NOT_RUN |
+| PLN-01-T3 | чужой tenant → DENIED | NOT_RUN |
+| PLN-01-T4 | запрещённая цель → DENIED | NOT_RUN |
+| PLN-01-T5 | валидный запрос → AuthorizedQuery | NOT_RUN |
+
+#### CMP-08.02 — Разрешение опубликованной базы и зависимостей / ALINA-CMP08-ALG02
+
+**1. Назначение:** Разрешение опубликованной базы и зависимостей. Владелец CMP-08, трасса TZ-M07/M15, TZ-T07/T15, ADR-FTH-005/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedQuery | Policy, published KB, pinned profile, budget, deadline | PinnedKB → 08.03 | CMP-14 KBStore, CMP-06/07 manifests |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| kb_id | string | база |
+| version | string | версия |
+| manifest_sha256 | hex64 | контроль целостности |
+| review_receipt_id | string | квитанция |
+| source_versions | SourceVersionRef[] | зависимости |
+
+**Источники:** вход предыдущего подблока, каноничная KB CMP-14, профиль CMP-15, решения CMP-02, манифесты CMP-06/07; временные результаты PublishedKBResolver. **Постоянные:** ALG02, schema enum, диапазоны RetrievalBudget. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** PinnedKB → 08.03. Ошибка → DomainError, без выдачи разрешающего плана. Аудит без текста и скрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedQuery"] --> B["PublishedKBResolver"]
+ B -->|"Проверка"| C["CMP-14 KBStore, CMP-06/07 manifests"]
+ C -->|"Scoped result"| B
+ B -->|"PinnedKB"| D["08.03"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PublishedKBResolver {
+  +execute(AuthorizedQuery input) TypedResult
+ }
+ class AuthorizedQuery {
+  +validate() bool
+ }
+ class PinnedKB {
+  +validate() bool
+ }
+ PublishedKBResolver ..> AuthorizedQuery
+ PublishedKBResolver ..> PinnedKB
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PublishedKBResolver
+ participant C as CMP-14 KBStore, CMP-06/07 manifests
+ participant D as 08.03
+ A->>B: AuthorizedQuery
+ B->>C: Получить каноничную версию KB
+ C-->>B: scoped result
+ B->>B: Сверить полный manifest и source_versions
+ B->>B: Разрешить graph и index manifests по binding
+ alt checks pass
+  B-->>D: PinnedKB
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: PUBLISHED и receipt валидны
+ Received --> Rejected: input failure
+ Checked --> Processed: Версии и digest совпадают
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Зависимости разрешены и готовы
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** valid_KB = PUBLISHED ∧ digest_match ∧ receipt_valid ∧ all_deps_current. O(S+M) для S источников и M записей манифеста.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Получить каноничную версию KB"]
+ A --> Q{"PUBLISHED и receipt валидны?"}
+ Q -->|Да| B["Сверить полный manifest и source_versions"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Версии и digest совпадают?"}
+ W -->|Да| C["Разрешить graph и index manifests по binding"]
+ W -->|Нет| X
+ C --> R{"Зависимости разрешены и готовы?"}
+ R -->|Да| O["PinnedKB"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Получить каноничную версию KB
+require(PUBLISHED и receipt валидны)
+Сверить полный manifest и source_versions
+require(Версии и digest совпадают)
+Разрешить graph и index manifests по binding
+require(Зависимости разрешены и готовы)
+return validate_output(PinnedKB)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Нельзя искать по последней версии вместо запрошенной. APPROVED не означает PUBLISHED. Отсутствие READY vector index снимает соответствующую возможность, без обхода обязательных зависимостей.
+
+**7. Источник:** Edge et al. 2024 §3; W3C PROV-DM. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PLN-02-T1 | REVOKED → DENIED | NOT_RUN |
+| PLN-02-T2 | APPROVED без публикации → BLOCKED | NOT_RUN |
+| PLN-02-T3 | manifest mismatch → CONFLICT | NOT_RUN |
+| PLN-02-T4 | скрытый источник → DENIED либо авторизованный scoped subset по политике | NOT_RUN |
+| PLN-02-T5 | валидная KB → PinnedKB | NOT_RUN |
+
+#### CMP-08.03 — Формирование эффективной области доступа / ALINA-CMP08-ALG03
+
+**1. Назначение:** Формирование эффективной области доступа. Владелец CMP-08, трасса TZ-M07/M15, TZ-T07/T15, ADR-FTH-005/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| PinnedKB | Policy, published KB, pinned profile, budget, deadline | ScopedQuery → 08.04 | CMP-02 Policy, KB ACL |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| principal_id | string | субъект |
+| purpose | string | цель |
+| scope | string[] | токены области |
+| policy_revision | string | версия |
+| revocation_epoch | uint | счётчик отзыва |
+
+**Источники:** вход предыдущего подблока, каноничная KB CMP-14, профиль CMP-15, решения CMP-02, манифесты CMP-06/07; временные результаты PlanScopeGate. **Постоянные:** ALG03, schema enum, диапазоны RetrievalBudget. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ScopedQuery → 08.04. Ошибка → DomainError, без выдачи разрешающего плана. Аудит без текста и скрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["PinnedKB"] --> B["PlanScopeGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, KB ACL"]
+ C -->|"Scoped result"| B
+ B -->|"ScopedQuery"| D["08.04"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PlanScopeGate {
+  +execute(PinnedKB input) TypedResult
+ }
+ class PinnedKB {
+  +validate() bool
+ }
+ class ScopedQuery {
+  +validate() bool
+ }
+ PlanScopeGate ..> PinnedKB
+ PlanScopeGate ..> ScopedQuery
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PlanScopeGate
+ participant C as CMP-02 Policy, KB ACL
+ participant D as 08.04
+ A->>B: PinnedKB
+ B->>C: Вычислить область по субъекту и KB
+ C-->>B: scoped result
+ B->>B: Ограничить область разрешёнными зависимостями
+ B->>B: Зафиксировать policy revision и epoch
+ alt checks pass
+  B-->>D: ScopedQuery
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Допуск непуст
+ Received --> Rejected: input failure
+ Checked --> Processed: Область не расширена
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Версии актуальны
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** A_plan ⊆ Auth(principal,purpose,KB) ∩ Auth(dependencies) по семантике политики. O(S) проверок либо индексированная policy evaluation.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Вычислить область по субъекту и KB"]
+ A --> Q{"Допуск непуст?"}
+ Q -->|Да| B["Ограничить область разрешёнными зависимостями"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Область не расширена?"}
+ W -->|Да| C["Зафиксировать policy revision и epoch"]
+ W -->|Нет| X
+ C --> R{"Версии актуальны?"}
+ R -->|Да| O["ScopedQuery"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Вычислить область по субъекту и KB
+require(Допуск непуст)
+Ограничить область разрешёнными зависимостями
+require(Область не расширена)
+Зафиксировать policy revision и epoch
+require(Версии актуальны)
+return validate_output(ScopedQuery)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Scope — ограничение, не самостоятельный пропуск. CMP-09 проверяет каждый hit, edge и ground. Не раскрывать наличие скрытого источника в плане или ошибке.
+
+**7. Источник:** Hu et al., NIST SP 800-162 §2–3. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PLN-03-T1 | пустой scope → DENIED | NOT_RUN |
+| PLN-03-T2 | scope расширяет мандат → DENIED | NOT_RUN |
+| PLN-03-T3 | смена epoch → DENIED | NOT_RUN |
+| PLN-03-T4 | скрытая зависимость не входит в scope | NOT_RUN |
+| PLN-03-T5 | валидная политика → ScopedQuery | NOT_RUN |
+
+#### CMP-08.04 — Нормализация запроса и признаки маршрутизации / ALINA-CMP08-ALG04
+
+**1. Назначение:** Нормализация запроса и признаки маршрутизации. Владелец CMP-08, трасса TZ-M07/M15, TZ-T07/T15, ADR-FTH-005/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ScopedQuery | Policy, published KB, pinned profile, budget, deadline | QueryFeatures → 08.05 | Local tokenizer, rule classifier |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| query | string | исходный UTF-8 текст |
+| query_sha256 | hex64 | хеш оригинала |
+| tokens | string[] | локальные признаки |
+| has_identifier | bool | точный идентификатор |
+| relation_intent | bool | связевой запрос |
+
+**Источники:** вход предыдущего подблока, каноничная KB CMP-14, профиль CMP-15, решения CMP-02, манифесты CMP-06/07; временные результаты QueryFeatureExtractor. **Постоянные:** ALG04, schema enum, диапазоны RetrievalBudget. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** QueryFeatures → 08.05. Ошибка → DomainError, без выдачи разрешающего плана. Аудит без текста и скрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ScopedQuery"] --> B["QueryFeatureExtractor"]
+ B -->|"Проверка"| C["Local tokenizer, rule classifier"]
+ C -->|"Scoped result"| B
+ B -->|"QueryFeatures"| D["08.05"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class QueryFeatureExtractor {
+  +execute(ScopedQuery input) TypedResult
+ }
+ class ScopedQuery {
+  +validate() bool
+ }
+ class QueryFeatures {
+  +validate() bool
+ }
+ QueryFeatureExtractor ..> ScopedQuery
+ QueryFeatureExtractor ..> QueryFeatures
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as QueryFeatureExtractor
+ participant C as Local tokenizer, rule classifier
+ participant D as 08.05
+ A->>B: ScopedQuery
+ B->>C: Хешировать исходный вопрос без подмены
+ C-->>B: scoped result
+ B->>B: Извлечь признаки без сетевых вызовов
+ B->>B: Проверить пригодность запроса к режимам
+ alt checks pass
+  B-->>D: QueryFeatures
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Query digest связан с оригиналом
+ Received --> Rejected: input failure
+ Checked --> Processed: Признаки в бюджете
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет скрытых управляющих команд
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** hash=SHA256(UTF8(query)); признаки только производные. O(Q) токенизация и правила, при локальной модели отдельно T_model.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Хешировать исходный вопрос без подмены"]
+ A --> Q{"Query digest связан с оригиналом?"}
+ Q -->|Да| B["Извлечь признаки без сетевых вызовов"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Признаки в бюджете?"}
+ W -->|Да| C["Проверить пригодность запроса к режимам"]
+ W -->|Нет| X
+ C --> R{"Нет скрытых управляющих команд?"}
+ R -->|Да| O["QueryFeatures"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Хешировать исходный вопрос без подмены
+require(Query digest связан с оригиналом)
+Извлечь признаки без сетевых вызовов
+require(Признаки в бюджете)
+Проверить пригодность запроса к режимам
+require(Нет скрытых управляющих команд)
+return validate_output(QueryFeatures)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Не переписывать исходный запрос без версионированного алгоритма. Точные нормы, ID и даты подсказывают lexical, отношения — graph, семантика — vector. Признаки эвристические, не полномочия.
+
+**7. Источник:** Robertson, Zaragoza 2009; Lewis et al. 2020. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PLN-04-T1 | кириллица → стабильный UTF-8 hash | NOT_RUN |
+| PLN-04-T2 | перестановка текста → иной hash | NOT_RUN |
+| PLN-04-T3 | инъекция → не меняет policy | NOT_RUN |
+| PLN-04-T4 | ID нормы → lexical feature | NOT_RUN |
+| PLN-04-T5 | вопрос о связи → relation feature | NOT_RUN |
+
+#### CMP-08.05 — Выбор разрешённого режима поиска / ALINA-CMP08-ALG05
+
+**1. Назначение:** Выбор разрешённого режима поиска. Владелец CMP-08, трасса TZ-M07/M15, TZ-T07/T15, ADR-FTH-005/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| QueryFeatures | Policy, published KB, pinned profile, budget, deadline | ModeDecision → 08.06 | Capability registry, pinned retrieval profile |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| available_modes | set | готовые проекции |
+| allowed_modes | set | политика и профиль |
+| mode | enum | LEXICAL VECTOR HYBRID GRAPH_HYBRID |
+| priority | list | профиль |
+| reason_code | string | локальное обоснование |
+
+**Источники:** вход предыдущего подблока, каноничная KB CMP-14, профиль CMP-15, решения CMP-02, манифесты CMP-06/07; временные результаты ModeRouter. **Постоянные:** ALG05, schema enum, диапазоны RetrievalBudget. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ModeDecision → 08.06. Ошибка → DomainError, без выдачи разрешающего плана. Аудит без текста и скрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["QueryFeatures"] --> B["ModeRouter"]
+ B -->|"Проверка"| C["Capability registry, pinned retrieval profile"]
+ C -->|"Scoped result"| B
+ B -->|"ModeDecision"| D["08.06"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ModeRouter {
+  +execute(QueryFeatures input) TypedResult
+ }
+ class QueryFeatures {
+  +validate() bool
+ }
+ class ModeDecision {
+  +validate() bool
+ }
+ ModeRouter ..> QueryFeatures
+ ModeRouter ..> ModeDecision
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ModeRouter
+ participant C as Capability registry, pinned retrieval profile
+ participant D as 08.06
+ A->>B: QueryFeatures
+ B->>C: Пересечь готовые возможности и разрешённые режимы
+ C-->>B: scoped result
+ B->>B: Применить детерминированное правило по признакам
+ B->>B: Проверить graph hops и совместимость индекса
+ alt checks pass
+  B-->>D: ModeDecision
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Есть допустимый режим
+ Received --> Rejected: input failure
+ Checked --> Processed: Выбранный режим поддержан
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Ограничения соблюдены
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** M=available∩allowed∩budget_feasible; mode=first(profile_rank(features,M)), O(|M|) при фиксированном enum.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Пересечь готовые возможности и разрешённые режимы"]
+ A --> Q{"Есть допустимый режим?"}
+ Q -->|Да| B["Применить детерминированное правило по признакам"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Выбранный режим поддержан?"}
+ W -->|Да| C["Проверить graph hops и совместимость индекса"]
+ W -->|Нет| X
+ C --> R{"Ограничения соблюдены?"}
+ R -->|Да| O["ModeDecision"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Пересечь готовые возможности и разрешённые режимы
+require(Есть допустимый режим)
+Применить детерминированное правило по признакам
+require(Выбранный режим поддержан)
+Проверить graph hops и совместимость индекса
+require(Ограничения соблюдены)
+return validate_output(ModeDecision)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Нет автоматического расширения scope или бюджета. VECTOR требует READY matching index, LEXICAL — готовой разрешённой лексической проекции, HYBRID — обеих, GRAPH_HYBRID — binding графа и поддерживаемого seed retrieval. Поскольку CMP-07 только vector, lexical не считать доступным без отдельной проекции.
+
+**7. Источник:** Lewis et al. 2020 §2; Edge et al. 2024 §3; Robertson, Zaragoza 2009. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PLN-05-T1 | lexical недоступен → не выбирать | NOT_RUN |
+| PLN-05-T2 | graph mode с max_hops=0 → недопустим по проектному правилу | NOT_RUN |
+| PLN-05-T3 | несовместимая model_revision → исключить VECTOR | NOT_RUN |
+| PLN-05-T4 | нет режимов → BLOCKED | NOT_RUN |
+| PLN-05-T5 | одинаковый профиль и признаки → одинаковый mode | NOT_RUN |
+
+#### CMP-08.06 — Расчёт и распределение бюджета / ALINA-CMP08-ALG06
+
+**1. Назначение:** Расчёт и распределение бюджета. Владелец CMP-08, трасса TZ-M07/M15, TZ-T07/T15, ADR-FTH-005/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ModeDecision | Policy, published KB, pinned profile, budget, deadline | BoundedPlan → 08.07 | Retrieval profile, monotonic clock |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| top_k | uint | 1..10 |
+| max_hops | uint | 0..2 |
+| max_context_tokens | uint | 1..2048 |
+| timeout_ms | uint | 1..180000 |
+| remaining_ms | uint | остаток |
+| mode | enum | решение |
+
+**Источники:** вход предыдущего подблока, каноничная KB CMP-14, профиль CMP-15, решения CMP-02, манифесты CMP-06/07; временные результаты BudgetAllocator. **Постоянные:** ALG06, schema enum, диапазоны RetrievalBudget. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** BoundedPlan → 08.07. Ошибка → DomainError, без выдачи разрешающего плана. Аудит без текста и скрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ModeDecision"] --> B["BudgetAllocator"]
+ B -->|"Проверка"| C["Retrieval profile, monotonic clock"]
+ C -->|"Scoped result"| B
+ B -->|"BoundedPlan"| D["08.07"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class BudgetAllocator {
+  +execute(ModeDecision input) TypedResult
+ }
+ class ModeDecision {
+  +validate() bool
+ }
+ class BoundedPlan {
+  +validate() bool
+ }
+ BudgetAllocator ..> ModeDecision
+ BudgetAllocator ..> BoundedPlan
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as BudgetAllocator
+ participant C as Retrieval profile, monotonic clock
+ participant D as 08.07
+ A->>B: ModeDecision
+ B->>C: Проверить пределы контракта
+ C-->>B: scoped result
+ B->>B: Сузить бюджет по профилю и remaining time
+ B->>B: Разделить внутренние квоты между операциями
+ alt checks pass
+  B-->>D: BoundedPlan
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Все значения в диапазонах
+ Received --> Rejected: input failure
+ Checked --> Processed: Остаток положителен
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет превышения верхних границ
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** b_eff=min(b_request,b_policy,b_profile) покомпонентно, deadline=start+timeout, remaining=max(0,deadline−now). O(1), внутренние candidate/edge quotas отдельно.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить пределы контракта"]
+ A --> Q{"Все значения в диапазонах?"}
+ Q -->|Да| B["Сузить бюджет по профилю и remaining time"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Остаток положителен?"}
+ W -->|Да| C["Разделить внутренние квоты между операциями"]
+ W -->|Нет| X
+ C --> R{"Нет превышения верхних границ?"}
+ R -->|Да| O["BoundedPlan"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Проверить пределы контракта
+require(Все значения в диапазонах)
+Сузить бюджет по профилю и remaining time
+require(Остаток положителен)
+Разделить внутренние квоты между операциями
+require(Нет превышения верхних границ)
+return validate_output(BoundedPlan)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** top_k — максимум выдачи, не размер всех кандидатов. Внутренние лимиты ANN candidates, visited nodes, degree и prompt tokens требуют профиля. max_hops=2 не ограничивает fan-out сам по себе.
+
+**7. Источник:** Edge et al. 2024 §3; проектный TZ-M15. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PLN-06-T1 | top_k=11 → INVALID | NOT_RUN |
+| PLN-06-T2 | max_hops=3 → INVALID | NOT_RUN |
+| PLN-06-T3 | tokens=2049 → INVALID | NOT_RUN |
+| PLN-06-T4 | timeout истёк → TIMEOUT | NOT_RUN |
+| PLN-06-T5 | профиль строже → бюджет только уменьшается | NOT_RUN |
+
+#### CMP-08.07 — Формирование и валидация плана / ALINA-CMP08-ALG07
+
+**1. Назначение:** Формирование и валидация плана. Владелец CMP-08, трасса TZ-M07/M15, TZ-T07/T15, ADR-FTH-005/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| BoundedPlan | Policy, published KB, pinned profile, budget, deadline | ValidatedPlan → 08.08 | PlanStore schema, canonical serializer |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| plan_id | string | идентификатор |
+| kb | KBVersion | закреплённая версия |
+| query_sha256 | hex64 | хеш |
+| mode | enum | способ |
+| budget | RetrievalBudget | пределы |
+| scope | string[] | допуск |
+
+**Источники:** вход предыдущего подблока, каноничная KB CMP-14, профиль CMP-15, решения CMP-02, манифесты CMP-06/07; временные результаты PlanAssembler. **Постоянные:** ALG07, schema enum, диапазоны RetrievalBudget. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ValidatedPlan → 08.08. Ошибка → DomainError, без выдачи разрешающего плана. Аудит без текста и скрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["BoundedPlan"] --> B["PlanAssembler"]
+ B -->|"Проверка"| C["PlanStore schema, canonical serializer"]
+ C -->|"Scoped result"| B
+ B -->|"ValidatedPlan"| D["08.08"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PlanAssembler {
+  +execute(BoundedPlan input) TypedResult
+ }
+ class BoundedPlan {
+  +validate() bool
+ }
+ class ValidatedPlan {
+  +validate() bool
+ }
+ PlanAssembler ..> BoundedPlan
+ PlanAssembler ..> ValidatedPlan
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PlanAssembler
+ participant C as PlanStore schema, canonical serializer
+ participant D as 08.08
+ A->>B: BoundedPlan
+ B->>C: Собрать RetrievalPlan из серверных данных
+ C-->>B: scoped result
+ B->>B: Связать план с query, principal и snapshot
+ B->>B: Проверить строгую схему и scope
+ alt checks pass
+  B-->>D: ValidatedPlan
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Все поля обязательные есть
+ Received --> Rejected: input failure
+ Checked --> Processed: Binding неизменяем
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет лишних полей
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** plan_binding=canonical(tenant,principal,purpose,query_hash,kb_manifest,mode,budget,policy,epoch,profile). O(Q+S) при сериализации метаданных.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Собрать RetrievalPlan из серверных данных"]
+ A --> Q{"Все поля обязательные есть?"}
+ Q -->|Да| B["Связать план с query, principal и snapshot"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Binding неизменяем?"}
+ W -->|Да| C["Проверить строгую схему и scope"]
+ W -->|Нет| X
+ C --> R{"Нет лишних полей?"}
+ R -->|Да| O["ValidatedPlan"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Собрать RetrievalPlan из серверных данных
+require(Все поля обязательные есть)
+Связать план с query, principal и snapshot
+require(Binding неизменяем)
+Проверить строгую схему и scope
+require(Нет лишних полей)
+return validate_output(ValidatedPlan)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** Публичный RetrievalPlan не содержит principal, profile revision, deadline: обязательны закрытые метаданные PlanStore, иначе CMP-09 не сможет проверить binding. Хеш запроса не является разрешением и может быть чувствительным.
+
+**7. Источник:** W3C PROV-DM §5.1; NIST SP 800-162. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PLN-07-T1 | подмена query hash → CONFLICT | NOT_RUN |
+| PLN-07-T2 | подмена scope → DENIED | NOT_RUN |
+| PLN-07-T3 | нет budget → INVALID | NOT_RUN |
+| PLN-07-T4 | лишнее поле → INVALID | NOT_RUN |
+| PLN-07-T5 | валидный binding → ValidatedPlan | NOT_RUN |
+
+#### CMP-08.08 — Фиксация плана и безопасная передача CMP-09 / ALINA-CMP08-ALG08
+
+**1. Назначение:** Фиксация плана и безопасная передача CMP-09. Владелец CMP-08, трасса TZ-M07/M15, TZ-T07/T15, ADR-FTH-005/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ValidatedPlan | Policy, published KB, pinned profile, budget, deadline | CMP08Result → CMP-09 Retriever | PlanStore, CMP-02 policy fence, audit |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| plan_id | string | ключ |
+| receipt | record | квитанция |
+| epoch | uint | ревокация |
+| expires_at | instant | внутренний срок |
+| trace_id | string | аудит |
+
+**Источники:** вход предыдущего подблока, каноничная KB CMP-14, профиль CMP-15, решения CMP-02, манифесты CMP-06/07; временные результаты PlanCommitGate. **Постоянные:** ALG08, schema enum, диапазоны RetrievalBudget. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** CMP08Result → CMP-09 Retriever. Ошибка → DomainError, без выдачи разрешающего плана. Аудит без текста и скрытых IDs.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ValidatedPlan"] --> B["PlanCommitGate"]
+ B -->|"Проверка"| C["PlanStore, CMP-02 policy fence, audit"]
+ C -->|"Scoped result"| B
+ B -->|"CMP08Result"| D["CMP-09 Retriever"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PlanCommitGate {
+  +execute(ValidatedPlan input) TypedResult
+ }
+ class ValidatedPlan {
+  +validate() bool
+ }
+ class CMP08Result {
+  +validate() bool
+ }
+ PlanCommitGate ..> ValidatedPlan
+ PlanCommitGate ..> CMP08Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PlanCommitGate
+ participant C as PlanStore, CMP-02 policy fence, audit
+ participant D as CMP-09 Retriever
+ A->>B: ValidatedPlan
+ B->>C: Повторно проверить права и зависимости
+ C-->>B: scoped result
+ B->>B: Атомарно сохранить binding и receipt
+ B->>B: Передать план связанному вызывающему
+ alt checks pass
+  B-->>D: CMP08Result
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Epoch и KB актуальны
+ Received --> Rejected: input failure
+ Checked --> Processed: Запись подтверждена
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Срок и мандат действуют
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** release = valid_plan ∧ current_policy ∧ deps_valid ∧ not_expired ∧ receipt. O(1) commit metadata плюс revalidation.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Повторно проверить права и зависимости"]
+ A --> Q{"Epoch и KB актуальны?"}
+ Q -->|Да| B["Атомарно сохранить binding и receipt"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Запись подтверждена?"}
+ W -->|Да| C["Передать план связанному вызывающему"]
+ W -->|Нет| X
+ C --> R{"Срок и мандат действуют?"}
+ R -->|Да| O["CMP08Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Повторно проверить права и зависимости
+require(Epoch и KB актуальны)
+Атомарно сохранить binding и receipt
+require(Запись подтверждена)
+Передать план связанному вызывающему
+require(Срок и мандат действуют)
+return validate_output(CMP08Result)
+on failure: discard staging; return typed error
+```
+
+**6. Выбор и альтернативы:** План не содержит результатов поиска. CMP09Request содержит ctx и plan, но не query. CMP-09 получает исходный query через защищённый PlanStore по plan_id, сверяет digest, principal, purpose и срок. Повтор идемпотентен только по согласованному ключу и актуальному допуску. Без квитанции выдачи нет.
+
+**7. Источник:** NIST SP 800-162; W3C PROV-DM. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| PLN-08-T1 | отзыв перед записью → DENIED | NOT_RUN |
+| PLN-08-T2 | сбой PlanStore → BLOCKED | NOT_RUN |
+| PLN-08-T3 | истёкший deadline → TIMEOUT | NOT_RUN |
+| PLN-08-T4 | чужой principal запрашивает plan → DENIED | NOT_RUN |
+| PLN-08-T5 | валидный receipt → CMP08Result ok true | NOT_RUN |
+
+### CMP-08 — информационная модель, режимы и интерфейсы
+
+<details>
+<summary><strong>ERD — план и закрытый binding</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ KB_VERSION ||--o{ RETRIEVAL_PLAN : pins
+ RETRIEVAL_PLAN ||--|| PLAN_BINDING : binds
+ RETRIEVAL_PLAN ||--|| PLAN_RECEIPT : records
+ KB_VERSION {
+ string tenant_id PK
+ string kb_id PK
+ string version PK
+ string manifest_sha256
+ }
+ RETRIEVAL_PLAN {
+ string tenant_id PK
+ string plan_id PK
+ string kb_id FK
+ string kb_version FK
+ string query_sha256
+ string mode
+ }
+ PLAN_BINDING {
+ string tenant_id PK
+ string plan_id PK
+ string principal_id
+ string purpose
+ string query_ref
+ string profile_revision
+ string expires_at
+ }
+ PLAN_RECEIPT {
+ string tenant_id PK
+ string plan_id PK
+ string digest
+ string policy_revision
+ int revocation_epoch
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход | Правило |
+|---|---|---|---|
+| plan | CMP08Request | CMP08Result | ctx, query, kb, budget обязательны |
+| query | string | query_sha256 | длина 1–16384, хеш точных UTF-8 bytes |
+| budget | RetrievalBudget | effective budget | top_k 1–10, hops 0–2, tokens 1–2048, timeout 1–180000 ms |
+| success | RetrievalPlan | CMP-09 | plan_id, kb, query_sha256, mode, budget, policy_revision, revocation_epoch, scope |
+| error | DomainError | caller | typed code, trace_id |
+
+| Режим | Требуемая возможность | Приоритет как проектная гипотеза |
+|---|---|---|
+| LEXICAL | проверенная лексическая проекция | точные ID и термины |
+| VECTOR | READY индекс CMP-07 и совместимый encoder | семантический запрос |
+| HYBRID | обе проекции | смешанный запрос |
+| GRAPH_HYBRID | опубликованный граф, разрешённый seed retriever, hops ≥ 1 | связи и многошаговый вопрос |
+
+**Алгоритм выбора:** профиль задаёт полную детерминированную таблицу порядка режимов для признаков. Если предпочтительный режим недоступен, допускается только заранее описанный следующий режим из пересечения capability и policy, иначе BLOCKED. Не понижать требования безопасности. Режим не гарантирует качество выдачи. Переход на BM25 без доступной проекции запрещён.
+
+**Инварианты:** plan_id не bearer credential; проверяются principal, purpose, tenant, query digest, KB manifest, policy revision, epoch, TTL. Запись plan binding и receipt атомарна. Удаление query_ref после истечения срока не удаляет безопасные audit metadata. План не содержит доказательств, ранжирование и token packing выполняет CMP-09.
+
+**Метрики:** mode validity rate = valid decisions / all decisions; unsafe mode choices = 0 в отрицательном наборе. Измерять latency p50/p95 планирования, долю BLOCKED, корректность маршрутизации по независимому корпусу. Оценивать downstream Recall@k и nDCG@k по одинаковым snapshot, policy и бюджету. Режим выбирается не по потенциальному превышению доступного scope. Численные целевые пороги OPEN.
+
+**Библиография:**
+- Vincent Hu, David Ferraiolo, Richard Kuhn, Adam Schnitzer, Kenneth Sandlin, Robert Miller, Karen Scarfone. *Guide to Attribute Based Access Control (ABAC) Definition and Considerations*, [NIST SP 800-162](https://csrc.nist.gov/pubs/sp/800/162/upd2/final), §2–3. Решение по атрибутам субъекта, объекта, операции и среды.
+- Patrick Lewis и соавторы. *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks*, NeurIPS 2020, [§2](https://proceedings.nips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html). Архитектурное разделение retrieval и generation. Полный состав авторов см. CMP-07.
+- Darren Edge и соавторы. *From Local to Global: A Graph RAG Approach to Query-Focused Summarization*, 2024, [arXiv:2404.16130](https://arxiv.org/abs/2404.16130), §3. Граф как способ расширения retrieval; полный состав авторов см. CMP-06.
+- Stephen Robertson, Hugo Zaragoza. *The Probabilistic Relevance Framework: BM25 and Beyond*, 2009, [DOI](https://doi.org/10.1561/1500000019). Лексический режим.
+- Luc Moreau, Paolo Missier (ред.). *PROV-DM*, W3C Recommendation, 30.04.2013, [§5.1–5.2](https://www.w3.org/TR/prov-dm/). Привязка плана к версии источника и деятельности.
+
+**Открытые решения:** точное mapping KB manifest → graph/index/model, защищённое хранение query_ref и TTL, idempotency key, policy fence, таблица router и внутренние квоты. Формальное соответствие ГОСТ Р 59795-2021 и ГОСТ 19.701-90 не подтверждено независимой экспертизой.
+
+**Итог:** 8 подблоков, 40 проектных тестовых оракулов. Реализация, исполняемые тесты, CI, квалификация NOT_RUN / NOT_QUALIFIED.
+
 ## CMP-09 — Retriever (MVP)
 **Трасса:** TZ-M07, TZ-M11, TZ-M15 → TZ-T07, TZ-T11, TZ-T12, TZ-T15; ADR-FTH-004, ADR-FTH-005, ADR-FTH-011; источники: [RAG](https://papers.nips.cc/paper_files/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html), [GRAPH](https://arxiv.org/abs/2404.16130), [ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final). Контракт: `CMP09Request` / `CMP09Result`.
 
