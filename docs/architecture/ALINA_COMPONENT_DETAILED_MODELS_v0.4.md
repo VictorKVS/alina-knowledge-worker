@@ -25397,6 +25397,837 @@ sequenceDiagram
 - Отрицательный oracle: missing mandate or common author masquerading as independent → BLOCKED.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `ExpertLabResult`, привязанный к `experiment_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту FULL-T20; runtime NOT_RUN.
 
+### CMP-20 — детализация 20.01–20.08 (09.12.2026)
+
+**FULL_PROPOSED / DESIGN / REVIEW_REQUIRED.** SYS-G09/G10/G11/G12/G16/G22 → FULL-T20; ADR-FTH-006/008. FULL не активируется в MVP. `ExpertLabRequest`: ctx, experiment_id, hypothesis_ids, context_sha256, evidence, mandates, author_id. `ExpertLabResult`: experiment_id, context_sha256, opinions, candidate_sha256, status. Внутренние записи аргументации, рецензирования и конфликтов не расширяют действующую JSON Schema. Результат только CANDIDATE или REVIEW_REQUIRED. Никакой автоматической истинности, квалификации или допуска к исполнению решения.
+
+<details>
+<summary><strong>Структурная схема экспертной лаборатории</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Research owner"] --> B["20.01 Admit"]
+ B --> C["20.02 Freeze"]
+ C --> D["20.03 Mandates"]
+ D --> E["20.04 Opinions"]
+ E --> F["20.05 Evidence"]
+ F --> G["20.06 Conflicts"]
+ G --> H["20.07 Review"]
+ H --> I["20.08 Commit"]
+ I --> J["ExpertLabResult"]
+```
+
+</details>
+
+#### CMP-20.01 — Приём эксперимента / ALINA-CMP20-ALG01
+
+| ICOM | Описание |
+|---|---|
+| Input | `ExpertLabRequest` от Research owner |
+| Control | policy_revision, epoch, max_hypotheses; FULL-T20; CMP-02 |
+| Output | `AuthorizedExperiment` в CMP-20.02; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер или ограниченная детерминированная функция |
+| Переменные | `ctx`, `experiment_id`, `author_id`, `hypothesis_ids` |
+| Константы / конфигурация | policy_revision, epoch, max_hypotheses; версия фиксируется CMP-15 |
+
+**Алгоритм:** Resolve trusted author → Validate experiment scope → Check unique hypotheses → Pin experiment identity.
+
+**Обоснование:** Доверенный субъект и отдельный мандат предотвращают подмену автора; идентификатор эксперимента уникален в tenant. Отказ — DENIED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 20.01</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Research owner"] -->|"ExpertLabRequest"| B["CMP-20.01"]
+ P["Pinned policy"] --> B
+ B -->|"AuthorizedExperiment"| C["CMP-20.02"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExpertStep01 {
+  +execute(input) StepResult
+ }
+ class ExpertLabRequest {
+  +scopedIdentity
+ }
+ class AuthorizedExperiment {
+  +versionedReference
+ }
+ ExpertStep01 ..> ExpertLabRequest : accepts
+ ExpertStep01 ..> AuthorizedExperiment : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-20.01
+ participant P as Trusted adapter
+ A->>B: ExpertLabRequest
+ B->>P: Resolve trusted author
+ P-->>B: Bounded result
+ B->>B: Validate experiment scope
+ alt Check unique hypotheses
+  B-->>A: AuthorizedExperiment
+ else failed
+  B-->>A: DENIED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve trusted author"]
+ B --> C["Validate experiment scope"]
+ C --> D{"Check unique hypotheses?"}
+ D -->|Yes| E["Pin experiment identity"]
+ D -->|No| F["DENIED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_01(input, trusted_context):
+  require trusted_ctx and author mandate
+  require unique nonempty hypothesis_ids within limits
+  return pinned experiment
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T20-01-1 | valid owner | Корректный выход с точными идентификаторами; NOT_RUN |
+| T20-01-2 | foreign tenant | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-01-3 | forged author | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-01-4 | duplicate hypothesis | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-01-5 | expired mandate | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-20.02 — Заморозка контекста и доказательств / ALINA-CMP20-ALG02
+
+| ICOM | Описание |
+|---|---|
+| Input | `AuthorizedExperiment` от CMP-20.01 |
+| Control | JCS, SHA256, scope policy; FULL-T20; CMP-02 |
+| Output | `FrozenContext` в CMP-20.03; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер или ограниченная детерминированная функция |
+| Переменные | `context_sha256`, `evidence`, `source_revision`, `locator` |
+| Константы / конфигурация | JCS, SHA256, scope policy; версия фиксируется CMP-15 |
+
+**Алгоритм:** Load exact hypothesis revisions → Resolve evidence and hash context → Check digest and rights → Freeze snapshot.
+
+**Обоснование:** PROV-DM и точная версия вместо изменяемых ссылок; одинаковый контекст исключает несопоставимость мнений. Отказ — BLOCKED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 20.02</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-20.01"] -->|"AuthorizedExperiment"| B["CMP-20.02"]
+ P["Pinned policy"] --> B
+ B -->|"FrozenContext"| C["CMP-20.03"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExpertStep02 {
+  +execute(input) StepResult
+ }
+ class AuthorizedExperiment {
+  +scopedIdentity
+ }
+ class FrozenContext {
+  +versionedReference
+ }
+ ExpertStep02 ..> AuthorizedExperiment : accepts
+ ExpertStep02 ..> FrozenContext : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-20.02
+ participant P as Trusted adapter
+ A->>B: AuthorizedExperiment
+ B->>P: Load exact hypothesis revisions
+ P-->>B: Bounded result
+ B->>B: Resolve evidence and hash context
+ alt Check digest and rights
+  B-->>A: FrozenContext
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Load exact hypothesis revisions"]
+ B --> C["Resolve evidence and hash context"]
+ C --> D{"Check digest and rights?"}
+ D -->|Yes| E["Freeze snapshot"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_02(input, trusted_context):
+  snapshot = resolve exact hypotheses and evidence
+  require every source locator and grant valid
+  require SHA256(JCS(snapshot)) equals context_sha256
+  return immutable snapshot
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T20-02-1 | matching snapshot | Корректный выход с точными идентификаторами; NOT_RUN |
+| T20-02-2 | changed digest | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-02-3 | missing source | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-02-4 | forbidden evidence | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-02-5 | stale policy | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-20.03 — Проверка независимости экспертов / ALINA-CMP20-ALG03
+
+| ICOM | Описание |
+|---|---|
+| Input | `FrozenContext` от CMP-20.02 |
+| Control | min_experts=2, mandate policy; FULL-T20; CMP-02 |
+| Output | `ExpertAssignments` в CMP-20.04; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер или ограниченная детерминированная функция |
+| Переменные | `expert_id`, `mandate_id`, `independence_group`, `expires_at`, `conflict_declared` |
+| Константы / конфигурация | min_experts=2, mandate policy; версия фиксируется CMP-15 |
+
+**Алгоритм:** Resolve mandates from registry → Compare author and groups → Check scope and expiry → Freeze assignments.
+
+**Обоснование:** Разные промпты одной модели не доказывают независимость; общие модели, данные и владельцы фиксируются как риск корреляции. Независимый мандат не создаётся LLM. Отказ — BLOCKED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 20.03</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-20.02"] -->|"FrozenContext"| B["CMP-20.03"]
+ P["Pinned policy"] --> B
+ B -->|"ExpertAssignments"| C["CMP-20.04"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExpertStep03 {
+  +execute(input) StepResult
+ }
+ class FrozenContext {
+  +scopedIdentity
+ }
+ class ExpertAssignments {
+  +versionedReference
+ }
+ ExpertStep03 ..> FrozenContext : accepts
+ ExpertStep03 ..> ExpertAssignments : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-20.03
+ participant P as Trusted adapter
+ A->>B: FrozenContext
+ B->>P: Resolve mandates from registry
+ P-->>B: Bounded result
+ B->>B: Compare author and groups
+ alt Check scope and expiry
+  B-->>A: ExpertAssignments
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve mandates from registry"]
+ B --> C["Compare author and groups"]
+ C --> D{"Check scope and expiry?"}
+ D -->|Yes| E["Freeze assignments"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_03(input, trusted_context):
+  for each mandate resolve trusted registry record
+  require current purpose and no declared conflict
+  require distinct expert IDs and groups, no author overlap
+  return assignments
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T20-03-1 | two independent groups | Корректный выход с точными идентификаторами; NOT_RUN |
+| T20-03-2 | same author | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-03-3 | same group | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-03-4 | expired mandate | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-03-5 | forged mandate | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-20.04 — Изолированное получение мнений / ALINA-CMP20-ALG04
+
+| ICOM | Описание |
+|---|---|
+| Input | `ExpertAssignments` от CMP-20.03 |
+| Control | allowed stances, deadline, model_revision; FULL-T20; CMP-02 |
+| Output | `SealedOpinions` в CMP-20.05; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер или ограниченная детерминированная функция |
+| Переменные | `expert_id`, `hypothesis_id`, `stance`, `evidence`, `limitations` |
+| Константы / конфигурация | allowed stances, deadline, model_revision; версия фиксируется CMP-15 |
+
+**Алгоритм:** Dispatch frozen context → Collect sealed opinions → Check complete assignment matrix → Seal before disclosure.
+
+**Обоснование:** Раздельный первый раунд уменьшает эффект якоря; изоляция от мнений коллег до фиксации. Общие источники остаются ограничением. Отказ — REVIEW_REQUIRED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 20.04</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-20.03"] -->|"ExpertAssignments"| B["CMP-20.04"]
+ P["Pinned policy"] --> B
+ B -->|"SealedOpinions"| C["CMP-20.05"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExpertStep04 {
+  +execute(input) StepResult
+ }
+ class ExpertAssignments {
+  +scopedIdentity
+ }
+ class SealedOpinions {
+  +versionedReference
+ }
+ ExpertStep04 ..> ExpertAssignments : accepts
+ ExpertStep04 ..> SealedOpinions : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-20.04
+ participant P as Trusted adapter
+ A->>B: ExpertAssignments
+ B->>P: Dispatch frozen context
+ P-->>B: Bounded result
+ B->>B: Collect sealed opinions
+ alt Check complete assignment matrix
+  B-->>A: SealedOpinions
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Dispatch frozen context"]
+ B --> C["Collect sealed opinions"]
+ C --> D{"Check complete assignment matrix?"}
+ D -->|Yes| E["Seal before disclosure"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_04(input, trusted_context):
+  for each expert and hypothesis dispatch isolated task
+  collect one sealed opinion per pair before revealing peers
+  reject duplicates and unauthorized tool calls
+  if missing pair mark incomplete
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T20-04-1 | complete matrix | Корректный выход с точными идентификаторами; NOT_RUN |
+| T20-04-2 | peer opinion leak | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-04-3 | duplicate response | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-04-4 | timeout | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-04-5 | unauthorized tool | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-20.05 — Проверка аргументации / ALINA-CMP20-ALG05
+
+| ICOM | Описание |
+|---|---|
+| Input | `SealedOpinions` от CMP-20.04 |
+| Control | SUPPORT REFUTE UNKNOWN, schema revision; FULL-T20; CMP-02 |
+| Output | `ValidatedOpinions` в CMP-20.06; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер или ограниченная детерминированная функция |
+| Переменные | `stance`, `evidence`, `limitations`, `opinion_sha256` |
+| Константы / конфигурация | SUPPORT REFUTE UNKNOWN, schema revision; версия фиксируется CMP-15 |
+
+**Алгоритм:** Validate opinion schema → Resolve cited frozen evidence → Check support and limitations → Bind opinion digest.
+
+**Обоснование:** Модель Тулмина: тезис, основания, правило вывода, ограничения и контраргумент. Ссылка сама по себе не доказывает тезис; содержательную оценку выполняет уполномоченный проверяющий. Отказ — REVIEW_REQUIRED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 20.05</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-20.04"] -->|"SealedOpinions"| B["CMP-20.05"]
+ P["Pinned policy"] --> B
+ B -->|"ValidatedOpinions"| C["CMP-20.06"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExpertStep05 {
+  +execute(input) StepResult
+ }
+ class SealedOpinions {
+  +scopedIdentity
+ }
+ class ValidatedOpinions {
+  +versionedReference
+ }
+ ExpertStep05 ..> SealedOpinions : accepts
+ ExpertStep05 ..> ValidatedOpinions : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-20.05
+ participant P as Trusted adapter
+ A->>B: SealedOpinions
+ B->>P: Validate opinion schema
+ P-->>B: Bounded result
+ B->>B: Resolve cited frozen evidence
+ alt Check support and limitations
+  B-->>A: ValidatedOpinions
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Validate opinion schema"]
+ B --> C["Resolve cited frozen evidence"]
+ C --> D{"Check support and limitations?"}
+ D -->|Yes| E["Bind opinion digest"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_05(input, trusted_context):
+  for each opinion validate shape and evidence subset
+  if unsupported SUPPORT or REFUTE record defect and require corrected UNKNOWN
+  freeze exact reviewed opinion and hash excluding own digest
+  never silently rewrite original
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T20-05-1 | supported claim | Корректный выход с точными идентификаторами; NOT_RUN |
+| T20-05-2 | fabricated source | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-05-3 | empty evidence support | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-05-4 | invalid stance | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-05-5 | changed opinion digest | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-20.06 — Разбор противоречий / ALINA-CMP20-ALG06
+
+| ICOM | Описание |
+|---|---|
+| Input | `ValidatedOpinions` от CMP-20.05 |
+| Control | aggregation policy, no truth by vote; FULL-T20; CMP-02 |
+| Output | `ConflictReport` в CMP-20.07; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер или ограниченная детерминированная функция |
+| Переменные | `hypothesis_id`, `support_count`, `refute_count`, `unknown_count`, `missing_count` |
+| Константы / конфигурация | aggregation policy, no truth by vote; версия фиксируется CMP-15 |
+
+**Алгоритм:** Group verified opinions → Count stances and missing pairs → Identify opposing evidence → Preserve dissent.
+
+**Обоснование:** Дескриптивное согласие не вероятность истинности. Не удалять меньшинство, UNKNOWN и ограничения; не смешивать гипотезы. Отказ — REVIEW_REQUIRED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 20.06</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-20.05"] -->|"ValidatedOpinions"| B["CMP-20.06"]
+ P["Pinned policy"] --> B
+ B -->|"ConflictReport"| C["CMP-20.07"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExpertStep06 {
+  +execute(input) StepResult
+ }
+ class ValidatedOpinions {
+  +scopedIdentity
+ }
+ class ConflictReport {
+  +versionedReference
+ }
+ ExpertStep06 ..> ValidatedOpinions : accepts
+ ExpertStep06 ..> ConflictReport : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-20.06
+ participant P as Trusted adapter
+ A->>B: ValidatedOpinions
+ B->>P: Group verified opinions
+ P-->>B: Bounded result
+ B->>B: Count stances and missing pairs
+ alt Identify opposing evidence
+  B-->>A: ConflictReport
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Group verified opinions"]
+ B --> C["Count stances and missing pairs"]
+ C --> D{"Identify opposing evidence?"}
+ D -->|Yes| E["Preserve dissent"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_06(input, trusted_context):
+  for each hypothesis count S R U and missing
+  if S>0 and R>0 record conflict
+  agreement = max(S,R)/(S+R) if S+R>0 else undefined
+  return all opinions and conflict report
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T20-06-1 | one support one refute | S=1, R=1, agreement=0.5, обе позиции сохранены; NOT_RUN |
+| T20-06-2 | all unknown | S=R=0, agreement undefined; UNKNOWN сохранён; NOT_RUN |
+| T20-06-3 | missing assignment | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-06-4 | duplicate expert | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-06-5 | majority with unresolved conflict | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-20.07 — Независимая экспертиза заключения / ALINA-CMP20-ALG07
+
+| ICOM | Описание |
+|---|---|
+| Input | `ConflictReport` от CMP-20.06 |
+| Control | JCS, SHA256, reviewer policy; FULL-T20; CMP-02 |
+| Output | `ReviewedCandidate` в CMP-20.08; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер или ограниченная детерминированная функция |
+| Переменные | `candidate_sha256`, `reviewer_id`, `decision`, `review_receipt` |
+| Константы / конфигурация | JCS, SHA256, reviewer policy; версия фиксируется CMP-15 |
+
+**Алгоритм:** Canonicalize exact opinions → Compute candidate digest → Verify separate reviewer mandate → Bind review receipt.
+
+**Обоснование:** Фиксированный digest и независимый проверяющий предотвращают подмену заключения и самосогласование; review не изменяет подписываемое содержание. Отказ — REVIEW_REQUIRED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 20.07</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-20.06"] -->|"ConflictReport"| B["CMP-20.07"]
+ P["Pinned policy"] --> B
+ B -->|"ReviewedCandidate"| C["CMP-20.08"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExpertStep07 {
+  +execute(input) StepResult
+ }
+ class ConflictReport {
+  +scopedIdentity
+ }
+ class ReviewedCandidate {
+  +versionedReference
+ }
+ ExpertStep07 ..> ConflictReport : accepts
+ ExpertStep07 ..> ReviewedCandidate : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-20.07
+ participant P as Trusted adapter
+ A->>B: ConflictReport
+ B->>P: Canonicalize exact opinions
+ P-->>B: Bounded result
+ B->>B: Compute candidate digest
+ alt Verify separate reviewer mandate
+  B-->>A: ReviewedCandidate
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Canonicalize exact opinions"]
+ B --> C["Compute candidate digest"]
+ C --> D{"Verify separate reviewer mandate?"}
+ D -->|Yes| E["Bind review receipt"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_07(input, trusted_context):
+  digest=hash canonical experiment context assignments opinions and conflict report
+  review=lookup independent review for digest
+  require reviewer separate from author and opinion producers
+  record review separately from digest
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T20-07-1 | independent review | Корректный выход с точными идентификаторами; NOT_RUN |
+| T20-07-2 | reviewer is author | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-07-3 | reviewer produced opinion | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-07-4 | wrong digest | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-07-5 | expired review | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-20.08 — Транзакционная выдача / ALINA-CMP20-ALG08
+
+| ICOM | Описание |
+|---|---|
+| Input | `ReviewedCandidate` от CMP-20.07 |
+| Control | unique experiment key, current epoch; FULL-T20; CMP-02 |
+| Output | `ExpertLabResult` в CMP-01 / Research owner; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер или ограниченная детерминированная функция |
+| Переменные | `experiment_id`, `context_sha256`, `opinions`, `candidate_sha256`, `status`, `audit_receipt` |
+| Константы / конфигурация | unique experiment key, current epoch; версия фиксируется CMP-15 |
+
+**Алгоритм:** Insert or match pending result → Obtain durable audit receipt → Recheck source and policy → Commit exact result.
+
+**Обоснование:** Идемпотентность и pending/committed вместо предположения о распределённой атомарности. Отдавать только CANDIDATE/REVIEW_REQUIRED, никогда истину или квалификацию. Отказ — BLOCKED; защищённые данные не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 20.08</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-20.07"] -->|"ReviewedCandidate"| B["CMP-20.08"]
+ P["Pinned policy"] --> B
+ B -->|"ExpertLabResult"| C["CMP-01 / Research owner"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExpertStep08 {
+  +execute(input) StepResult
+ }
+ class ReviewedCandidate {
+  +scopedIdentity
+ }
+ class ExpertLabResult {
+  +versionedReference
+ }
+ ExpertStep08 ..> ReviewedCandidate : accepts
+ ExpertStep08 ..> ExpertLabResult : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-20.08
+ participant P as Trusted adapter
+ A->>B: ReviewedCandidate
+ B->>P: Insert or match pending result
+ P-->>B: Bounded result
+ B->>B: Obtain durable audit receipt
+ alt Recheck source and policy
+  B-->>A: ExpertLabResult
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Insert or match pending result"]
+ B --> C["Obtain durable audit receipt"]
+ C --> D{"Recheck source and policy?"}
+ D -->|Yes| E["Commit exact result"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_08(input, trusted_context):
+  row=insert_or_match_exact experiment key and digest
+  receipt=audit_once row identity and digest
+  require durable receipt and current policy
+  commit CAS and return exact schema
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T20-08-1 | valid result | Корректный выход с точными идентификаторами; NOT_RUN |
+| T20-08-2 | same digest retry | Та же запись без дубля; NOT_RUN |
+| T20-08-3 | changed digest same ID | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-08-4 | audit failure | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T20-08-5 | revoked source | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+<details>
+<summary><strong>ERD — эксперимент, мандаты, мнения и доказательства</strong></summary>
+
+```mermaid
+erDiagram
+ EXPERIMENT ||--o{ HYPOTHESIS_REF : freezes
+ EXPERIMENT ||--o{ EXPERT_ASSIGNMENT : assigns
+ EXPERT_ASSIGNMENT ||--o{ OPINION : produces
+ HYPOTHESIS_REF ||--o{ OPINION : concerns
+ OPINION ||--o{ EVIDENCE_REF : cites
+ EXPERIMENT ||--o{ REVIEW_RECEIPT : assessed
+ EXPERIMENT ||--o{ CONFLICT_RECORD : contains
+```
+
+</details>
+
+**Модель данных.** PK Experiment=(tenant,experiment_id), HypothesisRef=(experiment key,hypothesis_id,revision), Assignment=(experiment key,expert_id), Opinion=(experiment key,expert_id,hypothesis_id), EvidenceRef=(opinion key,source version,locator). FK только внутри tenant. Mandate берётся из доверенного IAM, не из заявления модели. Opinion сохраняет исходный ответ и проверенную версию отдельно. Opinion digest = SHA256(JCS(expert_id,hypothesis_id,stance,evidence,limitations)); канонически сортировать ссылки по точной идентичности. Candidate digest фиксирует tenant, experiment, author, context, мандаты, версии гипотез, упорядоченные мнения и conflict report; исключает собственный digest, статус и review receipts. Review привязан к candidate digest и текущей policy. При отсутствии минимум двух валидных мнений либо неполной матрице не выдавать успешный пакет, не создавать фиктивное мнение; при достаточном наборе и открытых содержательных вопросах возможен REVIEW_REQUIRED при выполнении security gates.
+
+**Расчёты и ограничения.** H гипотез, E экспертов, максимум H×E назначений; расходы токенов оцениваются суммой фактических входов/выходов каждого вызова, не заявленным числом экспертов. S/R/U — количество валидных позиций SUPPORT/REFUTE/UNKNOWN по одной гипотезе, M — отсутствующие; coverage=(S+R+U)/(S+R+U+M), directional agreement=max(S,R)/(S+R) при S+R>0; иначе undefined. Это описательные показатели, не вероятность истинности и не независимая статистическая выборка. Порог допуска задаётся утверждённой рубрикой, не числом голосов. Обязательная фиксация общей модели, датасета и иных источников зависимости.
+
+**Веб-интерфейс Expert Lab.** Экран эксперимента с версиями контекста, матрица эксперты × гипотезы, карточки SUPPORT/REFUTE/UNKNOWN, вкладки доказательств, ограничений и особых мнений. До закрытия первого раунда эксперт видит только своё назначение. После — сравнение позиций уполномоченным рецензентом; отдельные метки полноты, конфликтов и статуса review. Фильтры и адаптивная таблица, текстовые статусы, клавиатурное управление. Никакой кнопки автоматического признания истины большинством.
+
+**Научная база:** Stephen Edelston Toulmin, The Uses of Argument (1958, revised 2003) — структура аргумента; [исследование модели аргументации](https://link.springer.com/article/10.1007/s10503-020-09512-4). Norman Dalkey, Olaf Helmer, [An Experimental Application of the DELPHI Method to the Use of Experts, 1963](https://doi.org/10.1287/mnsc.9.3.458) — контролируемое получение экспертных мнений; ALINA использует изолированный первый раунд, а не утверждает полноценную реализацию Delphi. Luc Moreau, Paolo Missier (ред.), [PROV-DM](https://www.w3.org/TR/prov-dm/) — происхождение доказательств. [NIST AI 600-1](https://doi.org/10.6028/NIST.AI.600-1) — оценка и надзор. ГОСТ 19.701-90 и ГОСТ Р 59795-2021 — ориентиры оформления, экспертная проверка не завершена.
+
+**Статус:** 8 блоков, 42 схемы, 40 проектных тестовых сценариев. FULL_PROPOSED, NOT_RUN, NOT_QUALIFIED; runtime isolation, reviewer identity, CI и визуальный рендер не подтверждены.
+
 ## CMP-21 — Backtesting (FULL)
 **Трасса:** SYS-G14, SYS-G20 → FULL-T21; ADR-FTH-006, ADR-FTH-011; источники: [TIME](https://otexts.com/fpp3/toolbox.html), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP21Request` / `CMP21Result`.
 
