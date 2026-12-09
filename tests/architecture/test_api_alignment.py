@@ -56,3 +56,31 @@ class Alignment(unittest.TestCase):
     def test_operation_ids(self):
         ids=[op["operationId"] for path in A["paths"].values() for verb,op in path.items() if verb in ("get","post","put","patch","delete")]
         self.assertEqual(len(ids),len(set(ids)))
+
+    def test_policy_public_command(self):
+        v=validator("PolicyCheckCommand")
+        cmd={"action":"QUERY","resource_id":"r1"}
+        self.assertTrue(v.is_valid(cmd))
+        for field in ("ctx","principal_id","tenant_id","purpose","policy_revision","revocation_epoch","kb_version","trace_id"):
+            self.assertFalse(v.is_valid(dict(cmd,**{field:"forged"})))
+        self.assertFalse(v.is_valid(dict(cmd,action="")))
+        self.assertFalse(v.is_valid(dict(cmd,resource_id="")))
+    def test_policy_projection(self):
+        v=validator("PolicyCheckReceipt")
+        receipt={"decision":"DENY","trace_id":"trace","audit_id":"audit"}
+        self.assertTrue(v.is_valid(receipt))
+        self.assertTrue(v.is_valid(dict(receipt,decision="ALLOW")))
+        self.assertFalse(v.is_valid(dict(receipt,decision="INDETERMINATE")))
+        for key in ("effective_scope","principal_id","resource_id","reason_code","policy_revision"):
+            self.assertFalse(v.is_valid(dict(receipt,**{key:"secret"})))
+        self.assertFalse(v.is_valid({"decision":"ALLOW","trace_id":"trace"}))
+    def test_policy_route(self):
+        op=A["paths"]["/v1/policy/decisions"]["post"]
+        self.assertEqual(op["requestBody"]["content"]["application/json"]["schema"]["$ref"],"#/components/schemas/PolicyCheckCommand")
+        self.assertEqual(op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],"#/components/schemas/PolicyCheckReceipt")
+        self.assertIn("503",op["responses"])
+        self.assertNotIn("security",op)
+    def test_policy_binding_shape(self):
+        ctx={"principal_id":"p","tenant_id":"t","purpose":"research","policy_revision":"rev","revocation_epoch":2,"trace_id":"trace"}
+        command={"action":"QUERY","resource_id":"r"}
+        self.assertTrue(validator("CMP02Request").is_valid(dict(command,ctx=ctx)))
