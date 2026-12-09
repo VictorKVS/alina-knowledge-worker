@@ -2082,6 +2082,943 @@ sequenceDiagram
 - Отрицательный oracle: hash mismatch or changed bytes → CONFLICT, remove staged object if orphaned.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `IntakeReceipt`, привязанный к `source_id + edition_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T01; runtime NOT_RUN.
 
+### CMP-03 — детальное проектирование 03.01–03.08 (09.12.2026)
+
+Редакция PROPOSED / REVIEW_REQUIRED. TZ-M01 → TZ-T01, ADR-FTH-009. Существующий CMP03Request содержит ServerContext и SourceHandle, результат IntakeReceipt или DomainError. Размер SourceHandle 1–10485760 bytes, media_type text/plain, text/markdown, application/pdf. Остальные форматы требуют развития контракта, не скрытого расширения. ГОСТ Р 59795-2021 §10.1.2, ГОСТ 19.701-90 §§3–4, ГОСТ 34.201-2020 — структура документа и нотации, формальная проверка OPEN.
+
+```mermaid
+flowchart TD
+ A[CMP-01] --> B[03.01 Handle gate]
+ B --> C[03.02 Staging]
+ C --> D[03.03 Integrity]
+ D --> E[03.04 Classification]
+ E --> F[03.05 Passport]
+ F --> G[03.06 Immutable store]
+ G --> H[03.07 Registry transaction]
+ H --> I[03.08 Receipt and dispatch]
+ I --> J[CMP-04]
+ B & C & D & E & F & G & H -->|reject| I
+```
+
+#### CMP-03.01 — Допуск источника / ALINA-CMP03-ALG01
+
+**1. Назначение и характеристики:** Проверка мандата и непрозрачного handle до чтения. Владелец CMP-03, трасса TZ-M01/TZ-T01. Вызов на попытку регистрации, при отказе следующий разрешающий шаг не выполняется.
+
+**IDEF0 / ICOM — спецификация границы**
+| I | C | O | M |
+|---|---|---|---|
+| SourceHandle от CMP-01 / job context | scope, epoch, handle TTL, allowed media | AuthorizedHandle в 03.02, отказ в 03.08 | HandleGate, PolicyPort |
+
+**2. Используемая информация**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| ctx | ServerContext | Вход SourceHandle либо локально вычисленный результат HandleGate, не доверять клиентскому контексту |
+| handle | SourceHandle | Вход SourceHandle либо локально вычисленный результат HandleGate, не доверять клиентскому контексту |
+| decision | PolicyDecision | Вход SourceHandle либо локально вычисленный результат HandleGate, не доверять клиентскому контексту |
+| expires_at | instant | Вход SourceHandle либо локально вычисленный результат HandleGate, не доверять клиентскому контексту |
+Постоянные: ALG01, типизированные DomainError и enum media из действующего контракта. Условно-постоянные параметры: scope, epoch, handle TTL, allowed media. Неутверждённые численные значения OPEN. Переменные локальны на попытку, персистентные данные tenant-scoped.
+
+**3. Результаты решения:** AuthorizedHandle → 03.02; ошибка → CMP-03.08.
+DFD:
+```mermaid
+flowchart TD
+ A["SourceHandle"] --> B["HandleGate"]
+ B -->|scoped operation| C["PolicyPort"]
+ C -->|typed result| B
+ B -->|AuthorizedHandle| D["03.02"]
+ B -->|reject| E["03.08"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class HandleGate {
+ +execute(SourceHandle input) TypedResult
+ }
+ class PolicyPort {
+ +invoke() TypedResult
+ }
+ HandleGate --> PolicyPort
+ HandleGate ..> SourceHandle
+ HandleGate ..> AuthorizedHandle
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as HandleGate
+ participant C as PolicyPort
+ participant D as Next gate
+ A->>B: SourceHandle
+ B->>C: Проверить контекст
+ C-->>B: bounded result
+ B->>B: Разрешить handle локальным реестром
+ B->>B: Сверить мандат и epoch
+ alt gates pass
+ B-->>D: AuthorizedHandle
+ else rejected
+ B-->>A: redacted typed error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: final gate valid
+ Received --> Rejected: failure
+ Checked --> Rejected: failure
+ Bound --> Rejected: failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: HandleRegistry принадлежит доверенному intake adapter.
+
+**4. Математическое описание:** allow iff trusted ctx ∧ tenant binding ∧ explicit allow ∧ fresh epoch. Handle не URL и не путь от клиента.
+
+**5. Алгоритм решения**
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить контекст"]
+ A --> Q{"Контекст доверен?"}
+ Q -->|Да| B["Разрешить handle локальным реестром"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Handle принадлежит tenant?"}
+ W -->|Да| C["Сверить мандат и epoch"]
+ W -->|Нет| X
+ C --> E{"Мандат актуален?"}
+ E -->|Да| O[/"AuthorizedHandle"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: 1. Проверить контекст, check(Контекст доверен?) else reject → 2. Разрешить handle локальным реестром, check(Handle принадлежит tenant?) else reject → 3. Сверить мандат и epoch, check(Мандат актуален?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
+
+Обоснование, альтернативы и сложность: Opaque handle вместо произвольного файлового пути/URL исключает обход выбранного хранилища. O(1) проверка плюс lookup.
+Источник: NIST SP 800-162, Abstract (Hu et al.) https://csrc.nist.gov/pubs/sp/800/162/upd2/final.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| SRC-01-T1 | foreign tenant→DENIED |
+| SRC-01-T2 | expired handle→DENIED |
+| SRC-01-T3 | unknown handle→DENIED |
+| SRC-01-T4 | policy unavailable→BLOCKED |
+| SRC-01-T5 | valid→bounded handle |
+
+#### CMP-03.02 — Приём неизменяемого потока / ALINA-CMP03-ALG02
+
+**1. Назначение и характеристики:** Считать один стабильный снимок в ограниченное карантинное хранилище. Владелец CMP-03, трасса TZ-M01/TZ-T01. Вызов на попытку регистрации, при отказе следующий разрешающий шаг не выполняется.
+
+**IDEF0 / ICOM — спецификация границы**
+| I | C | O | M |
+|---|---|---|---|
+| AuthorizedHandle от 03.01 | max 10485760 bytes, block size, deadline, quota, media allowlist | StagedBytes в 03.03, отказ в 03.08 | SourceReader, StagingStore |
+
+**2. Используемая информация**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| stream | bytes iterator | Вход AuthorizedHandle либо локально вычисленный результат SourceReader, не доверять клиентскому контексту |
+| n | uint bytes | Вход AuthorizedHandle либо локально вычисленный результат SourceReader, не доверять клиентскому контексту |
+| chunk | bytes | Вход AuthorizedHandle либо локально вычисленный результат SourceReader, не доверять клиентскому контексту |
+| stage_id | opaque ID | Вход AuthorizedHandle либо локально вычисленный результат SourceReader, не доверять клиентскому контексту |
+| deadline | instant | Вход AuthorizedHandle либо локально вычисленный результат SourceReader, не доверять клиентскому контексту |
+| source_revision | string | Вход AuthorizedHandle либо локально вычисленный результат SourceReader, не доверять клиентскому контексту |
+Постоянные: ALG02, типизированные DomainError и enum media из действующего контракта. Условно-постоянные параметры: max 10485760 bytes, block size, deadline, quota, media allowlist. Неутверждённые численные значения OPEN. Переменные локальны на попытку, персистентные данные tenant-scoped.
+
+**3. Результаты решения:** StagedBytes → 03.03; ошибка → CMP-03.08.
+DFD:
+```mermaid
+flowchart TD
+ A["AuthorizedHandle"] --> B["SourceReader"]
+ B -->|scoped operation| C["StagingStore"]
+ C -->|typed result| B
+ B -->|StagedBytes| D["03.03"]
+ B -->|reject| E["03.08"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class SourceReader {
+ +execute(AuthorizedHandle input) TypedResult
+ }
+ class StagingStore {
+ +invoke() TypedResult
+ }
+ SourceReader --> StagingStore
+ SourceReader ..> AuthorizedHandle
+ SourceReader ..> StagedBytes
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as SourceReader
+ participant C as StagingStore
+ participant D as Next gate
+ A->>B: AuthorizedHandle
+ B->>C: Открыть разрешённый snapshot
+ C-->>B: bounded result
+ B->>B: Читать порциями с проверкой остатка
+ B->>B: Завершить staging и сверить длину
+ alt gates pass
+ B-->>D: StagedBytes
+ else rejected
+ B-->>A: redacted typed error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: final gate valid
+ Received --> Rejected: failure
+ Checked --> Rejected: failure
+ Bound --> Rejected: failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: Stage временный tenant-scoped объект; orphan cleanup только после проверки ownership.
+
+**4. Математическое описание:** n=sum |chunk| ≤ 10485760 и n=size_bytes. При изменении snapshot или сбое rollback staging.
+
+**5. Алгоритм решения**
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Открыть разрешённый snapshot"]
+ A --> Q{"Snapshot доступен?"}
+ Q -->|Да| B["Читать порциями с проверкой остатка"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Размер и время допустимы?"}
+ W -->|Да| C["Завершить staging и сверить длину"]
+ W -->|Нет| X
+ C --> E{"EOS и длина совпали?"}
+ E -->|Да| O[/"StagedBytes"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: 1. Открыть разрешённый snapshot, check(Snapshot доступен?) else reject → 2. Читать порциями с проверкой остатка, check(Размер и время допустимы?) else reject → 3. Завершить staging и сверить длину, check(EOS и длина совпали?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
+
+Обоснование, альтернативы и сложность: Streaming вместо полного чтения в память: O(B) time, O(block_size) working memory; диск O(B). Не открывать symlink/произвольный путь.
+Источник: RFC 9112 §6.3 (только HTTP framing, не storage) https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| SRC-02-T1 | zero size→INVALID |
+| SRC-02-T2 | over 10 MiB→INVALID |
+| SRC-02-T3 | short read→CONFLICT |
+| SRC-02-T4 | changed snapshot→CONFLICT |
+| SRC-02-T5 | valid EOS→stage |
+
+#### CMP-03.03 — Контроль целостности / ALINA-CMP03-ALG03
+
+**1. Назначение и характеристики:** Проверить ожидаемый SHA-256 по фактическому неизменяемому снимку. Владелец CMP-03, трасса TZ-M01/TZ-T01. Вызов на попытку регистрации, при отказе следующий разрешающий шаг не выполняется.
+
+**IDEF0 / ICOM — спецификация границы**
+| I | C | O | M |
+|---|---|---|---|
+| StagedBytes от 03.02 | SHA-256 FIPS 180-4, exact byte equality, expected digest from handle | VerifiedBlob в 03.04, отказ в 03.08 | DigestVerifier, StagingStore |
+
+**2. Используемая информация**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| expected_sha256 | hex64 | Вход StagedBytes либо локально вычисленный результат DigestVerifier, не доверять клиентскому контексту |
+| actual_sha256 | hex64 | Вход StagedBytes либо локально вычисленный результат DigestVerifier, не доверять клиентскому контексту |
+| hash_state | opaque | Вход StagedBytes либо локально вычисленный результат DigestVerifier, не доверять клиентскому контексту |
+| n | uint | Вход StagedBytes либо локально вычисленный результат DigestVerifier, не доверять клиентскому контексту |
+| size_bytes | uint | Вход StagedBytes либо локально вычисленный результат DigestVerifier, не доверять клиентскому контексту |
+Постоянные: ALG03, типизированные DomainError и enum media из действующего контракта. Условно-постоянные параметры: SHA-256 FIPS 180-4, exact byte equality, expected digest from handle. Неутверждённые численные значения OPEN. Переменные локальны на попытку, персистентные данные tenant-scoped.
+
+**3. Результаты решения:** VerifiedBlob → 03.04; ошибка → CMP-03.08.
+DFD:
+```mermaid
+flowchart TD
+ A["StagedBytes"] --> B["DigestVerifier"]
+ B -->|scoped operation| C["StagingStore"]
+ C -->|typed result| B
+ B -->|VerifiedBlob| D["03.04"]
+ B -->|reject| E["03.08"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class DigestVerifier {
+ +execute(StagedBytes input) TypedResult
+ }
+ class StagingStore {
+ +invoke() TypedResult
+ }
+ DigestVerifier --> StagingStore
+ DigestVerifier ..> StagedBytes
+ DigestVerifier ..> VerifiedBlob
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as DigestVerifier
+ participant C as StagingStore
+ participant D as Next gate
+ A->>B: StagedBytes
+ B->>C: Инициализировать hash
+ C-->>B: bounded result
+ B->>B: Обновлять хеш по блокам
+ B->>B: Сравнить digest и размер
+ alt gates pass
+ B-->>D: VerifiedBlob
+ else rejected
+ B-->>A: redacted typed error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: final gate valid
+ Received --> Rejected: failure
+ Checked --> Rejected: failure
+ Bound --> Rejected: failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: VerifiedBlob связывает stage_id, digest, size и snapshot revision.
+
+**4. Математическое описание:** d=SHA256(raw bytes), d=d_expected ∧ n=size_bytes. Hash не удостоверяет авторство и не является ACL.
+
+**5. Алгоритм решения**
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Инициализировать hash"]
+ A --> Q{"Snapshot закреплён?"}
+ Q -->|Да| B["Обновлять хеш по блокам"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Чтение завершено?"}
+ W -->|Да| C["Сравнить digest и размер"]
+ W -->|Нет| X
+ C --> E{"Digest и размер совпали?"}
+ E -->|Да| O[/"VerifiedBlob"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: 1. Инициализировать hash, check(Snapshot закреплён?) else reject → 2. Обновлять хеш по блокам, check(Чтение завершено?) else reject → 3. Сравнить digest и размер, check(Digest и размер совпали?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
+
+Обоснование, альтернативы и сложность: SHA-256 стандартный библиотечный hash вместо собственного алгоритма или MD5; O(B) time, O(1) hash state.
+Источник: NIST FIPS 180-4, SHA-256 https://csrc.nist.gov/pubs/fips/180-4/upd1/final.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| SRC-03-T1 | changed byte→CONFLICT |
+| SRC-03-T2 | wrong digest→CONFLICT |
+| SRC-03-T3 | wrong size→CONFLICT |
+| SRC-03-T4 | read error→BLOCKED |
+| SRC-03-T5 | matching digest→verified |
+
+#### CMP-03.04 — Классификация и карантин / ALINA-CMP03-ALG04
+
+**1. Назначение и характеристики:** Проверить допустимый формат и метки доступа, не исполняя содержимое. Владелец CMP-03, трасса TZ-M01/TZ-T01. Вызов на попытку регистрации, при отказе следующий разрешающий шаг не выполняется.
+
+**IDEF0 / ICOM — спецификация границы**
+| I | C | O | M |
+|---|---|---|---|
+| VerifiedBlob от 03.03 + authoritative catalog | PDF/TXT/MD allowed, security scan profile, classification policy, quarantine isolation | ClassifiedBlob в 03.05 или quarantine, отказ в 03.08 | SourceSafetyGate, MediaInspector |
+
+**2. Используемая информация**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| media_declared | enum | Вход VerifiedBlob либо локально вычисленный результат SourceSafetyGate, не доверять клиентскому контексту |
+| media_observed | enum | Вход VerifiedBlob либо локально вычисленный результат SourceSafetyGate, не доверять клиентскому контексту |
+| classification | string | Вход VerifiedBlob либо локально вычисленный результат SourceSafetyGate, не доверять клиентскому контексту |
+| license_ref | string/unknown | Вход VerifiedBlob либо локально вычисленный результат SourceSafetyGate, не доверять клиентскому контексту |
+| scan_result | enum | Вход VerifiedBlob либо локально вычисленный результат SourceSafetyGate, не доверять клиентскому контексту |
+| stage_id | string | Вход VerifiedBlob либо локально вычисленный результат SourceSafetyGate, не доверять клиентскому контексту |
+Постоянные: ALG04, типизированные DomainError и enum media из действующего контракта. Условно-постоянные параметры: PDF/TXT/MD allowed, security scan profile, classification policy, quarantine isolation. Неутверждённые численные значения OPEN. Переменные локальны на попытку, персистентные данные tenant-scoped.
+
+**3. Результаты решения:** ClassifiedBlob → 03.05 или quarantine; ошибка → CMP-03.08.
+DFD:
+```mermaid
+flowchart TD
+ A["VerifiedBlob"] --> B["SourceSafetyGate"]
+ B -->|scoped operation| C["MediaInspector"]
+ C -->|typed result| B
+ B -->|ClassifiedBlob| D["03.05 или quarantine"]
+ B -->|reject| E["03.08"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class SourceSafetyGate {
+ +execute(VerifiedBlob input) TypedResult
+ }
+ class MediaInspector {
+ +invoke() TypedResult
+ }
+ SourceSafetyGate --> MediaInspector
+ SourceSafetyGate ..> VerifiedBlob
+ SourceSafetyGate ..> ClassifiedBlob
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as SourceSafetyGate
+ participant C as MediaInspector
+ participant D as Next gate
+ A->>B: VerifiedBlob
+ B->>C: Проверить сигнатуру и формат
+ C-->>B: bounded result
+ B->>B: Получить доверенные метки и права
+ B->>B: Проверить статус карантина
+ alt gates pass
+ B-->>D: ClassifiedBlob
+ else rejected
+ B-->>A: redacted typed error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: final gate valid
+ Received --> Rejected: failure
+ Checked --> Rejected: failure
+ Bound --> Rejected: failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: Quarantine record tenant/stage/reason; не индексируется и не выдаётся агенту.
+
+**4. Математическое описание:** eligible=media_allowed ∧ metadata_authoritative ∧ scan_gate_pass. Unknown ⇒ REVIEW_REQUIRED/BLOCKED. Формат не доказывает безопасность.
+
+**5. Алгоритм решения**
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить сигнатуру и формат"]
+ A --> Q{"Формат допустим?"}
+ Q -->|Да| B["Получить доверенные метки и права"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Метки и права подтверждены?"}
+ W -->|Да| C["Проверить статус карантина"]
+ W -->|Нет| X
+ C --> E{"Безопасность подтверждена для передачи?"}
+ E -->|Да| O[/"ClassifiedBlob"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: 1. Проверить сигнатуру и формат, check(Формат допустим?) else reject → 2. Получить доверенные метки и права, check(Метки и права подтверждены?) else reject → 3. Проверить статус карантина, check(Безопасность подтверждена для передачи?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
+
+Обоснование, альтернативы и сложность: Раздельная проверка формата и sandbox parser в CMP-04; не исполнять PDF scripts. O(B) bounded scan, сложность антивируса измеряется отдельно.
+Источник: NIST SP 800-162 Abstract https://csrc.nist.gov/pubs/sp/800/162/upd2/final ; security gate — проект ALINA.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| SRC-04-T1 | media mismatch→INVALID |
+| SRC-04-T2 | unknown classification→REVIEW_REQUIRED |
+| SRC-04-T3 | scan unavailable→BLOCKED |
+| SRC-04-T4 | unsafe content→quarantine |
+| SRC-04-T5 | valid labels and gate→classified |
+
+#### CMP-03.05 — Паспортизация и provenance / ALINA-CMP03-ALG05
+
+**1. Назначение и характеристики:** Связать идентичность источника, редакцию, digest, происхождение и метки. Владелец CMP-03, трасса TZ-M01/TZ-T01. Вызов на попытку регистрации, при отказе следующий разрешающий шаг не выполняется.
+
+**IDEF0 / ICOM — спецификация границы**
+| I | C | O | M |
+|---|---|---|---|
+| ClassifiedBlob от 03.04 + catalog | immutable version semantics, provenance, audit trace, no automatic trust | SourcePassportCandidate в 03.06, отказ в 03.08 | PassportBuilder, MetadataRepository |
+
+**2. Используемая информация**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| source_id | opaque ID | Вход ClassifiedBlob либо локально вычисленный результат PassportBuilder, не доверять клиентскому контексту |
+| edition_id | opaque ID | Вход ClassifiedBlob либо локально вычисленный результат PassportBuilder, не доверять клиентскому контексту |
+| sha256 | hex64 | Вход ClassifiedBlob либо локально вычисленный результат PassportBuilder, не доверять клиентскому контексту |
+| classification | string | Вход ClassifiedBlob либо локально вычисленный результат PassportBuilder, не доверять клиентскому контексту |
+| policy_revision | string | Вход ClassifiedBlob либо локально вычисленный результат PassportBuilder, не доверять клиентскому контексту |
+| origin_ref | string | Вход ClassifiedBlob либо локально вычисленный результат PassportBuilder, не доверять клиентскому контексту |
+| license_ref | string | Вход ClassifiedBlob либо локально вычисленный результат PassportBuilder, не доверять клиентскому контексту |
+Постоянные: ALG05, типизированные DomainError и enum media из действующего контракта. Условно-постоянные параметры: immutable version semantics, provenance, audit trace, no automatic trust. Неутверждённые численные значения OPEN. Переменные локальны на попытку, персистентные данные tenant-scoped.
+
+**3. Результаты решения:** SourcePassportCandidate → 03.06; ошибка → CMP-03.08.
+DFD:
+```mermaid
+flowchart TD
+ A["ClassifiedBlob"] --> B["PassportBuilder"]
+ B -->|scoped operation| C["MetadataRepository"]
+ C -->|typed result| B
+ B -->|SourcePassportCandidate| D["03.06"]
+ B -->|reject| E["03.08"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class PassportBuilder {
+ +execute(ClassifiedBlob input) TypedResult
+ }
+ class MetadataRepository {
+ +invoke() TypedResult
+ }
+ PassportBuilder --> MetadataRepository
+ PassportBuilder ..> ClassifiedBlob
+ PassportBuilder ..> SourcePassportCandidate
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as PassportBuilder
+ participant C as MetadataRepository
+ participant D as Next gate
+ A->>B: ClassifiedBlob
+ B->>C: Получить identity и origin
+ C-->>B: bounded result
+ B->>B: Связать версию с digest
+ B->>B: Сформировать паспорт кандидата
+ alt gates pass
+ B-->>D: SourcePassportCandidate
+ else rejected
+ B-->>A: redacted typed error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: final gate valid
+ Received --> Rejected: failure
+ Checked --> Rejected: failure
+ Bound --> Rejected: failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: SourceVersionRef существующей схемы; расширенный паспорт кандидат, не изменение схемы.
+
+**4. Математическое описание:** identity=(tenant,source_id,edition_id); immutable digest per identity. Одинаковый digest не доказывает одинаковое происхождение.
+
+**5. Алгоритм решения**
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Получить identity и origin"]
+ A --> Q{"Источник определён?"}
+ Q -->|Да| B["Связать версию с digest"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Версия не конфликтует?"}
+ W -->|Да| C["Сформировать паспорт кандидата"]
+ W -->|Нет| X
+ C --> E{"Обязательные метки заполнены?"}
+ E -->|Да| O[/"SourcePassportCandidate"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: 1. Получить identity и origin, check(Источник определён?) else reject → 2. Связать версию с digest, check(Версия не конфликтует?) else reject → 3. Сформировать паспорт кандидата, check(Обязательные метки заполнены?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
+
+Обоснование, альтернативы и сложность: Раздельные source/edition вместо hash как единственного ID: сохраняется история и лицензия. O(m) metadata validation.
+Источник: Luc Moreau, Paolo Missier (eds.), W3C PROV-DM §5.1 https://www.w3.org/TR/prov-dm/.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| SRC-05-T1 | same hash different source→distinct logical provenance |
+| SRC-05-T2 | same edition different hash→CONFLICT |
+| SRC-05-T3 | missing origin→REVIEW_REQUIRED |
+| SRC-05-T4 | foreign metadata→DENIED |
+| SRC-05-T5 | valid→passport candidate |
+
+#### CMP-03.06 — Неизменяемое хранение и дедупликация / ALINA-CMP03-ALG06
+
+**1. Назначение и характеристики:** Сохранить проверенный объект без перезаписи и без расширения ACL. Владелец CMP-03, трасса TZ-M01/TZ-T01. Вызов на попытку регистрации, при отказе следующий разрешающий шаг не выполняется.
+
+**IDEF0 / ICOM — спецификация границы**
+| I | C | O | M |
+|---|---|---|---|
+| SourcePassportCandidate от 03.05 + staged bytes | tenant isolation, create-if-absent, digest/byte verification, durability | StoredObjectRef в 03.07, отказ в 03.08 | ImmutableWriter, ObjectStore |
+
+**2. Используемая информация**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| object_id | string | Вход SourcePassportCandidate либо локально вычисленный результат ImmutableWriter, не доверять клиентскому контексту |
+| sha256 | hex64 | Вход SourcePassportCandidate либо локально вычисленный результат ImmutableWriter, не доверять клиентскому контексту |
+| size_bytes | uint | Вход SourcePassportCandidate либо локально вычисленный результат ImmutableWriter, не доверять клиентскому контексту |
+| existing_ref | string/none | Вход SourcePassportCandidate либо локально вычисленный результат ImmutableWriter, не доверять клиентскому контексту |
+| write_receipt | string | Вход SourcePassportCandidate либо локально вычисленный результат ImmutableWriter, не доверять клиентскому контексту |
+| tenant_id | string | Вход SourcePassportCandidate либо локально вычисленный результат ImmutableWriter, не доверять клиентскому контексту |
+Постоянные: ALG06, типизированные DomainError и enum media из действующего контракта. Условно-постоянные параметры: tenant isolation, create-if-absent, digest/byte verification, durability. Неутверждённые численные значения OPEN. Переменные локальны на попытку, персистентные данные tenant-scoped.
+
+**3. Результаты решения:** StoredObjectRef → 03.07; ошибка → CMP-03.08.
+DFD:
+```mermaid
+flowchart TD
+ A["SourcePassportCandidate"] --> B["ImmutableWriter"]
+ B -->|scoped operation| C["ObjectStore"]
+ C -->|typed result| B
+ B -->|StoredObjectRef| D["03.07"]
+ B -->|reject| E["03.08"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class ImmutableWriter {
+ +execute(SourcePassportCandidate input) TypedResult
+ }
+ class ObjectStore {
+ +invoke() TypedResult
+ }
+ ImmutableWriter --> ObjectStore
+ ImmutableWriter ..> SourcePassportCandidate
+ ImmutableWriter ..> StoredObjectRef
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as ImmutableWriter
+ participant C as ObjectStore
+ participant D as Next gate
+ A->>B: SourcePassportCandidate
+ B->>C: Найти tenant-scoped объект
+ C-->>B: bounded result
+ B->>B: Проверить совпадение или создать
+ B->>B: Проверить durable write receipt
+ alt gates pass
+ B-->>D: StoredObjectRef
+ else rejected
+ B-->>A: redacted typed error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: final gate valid
+ Received --> Rejected: failure
+ Checked --> Rejected: failure
+ Bound --> Rejected: failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: ObjectRef PK tenant/object_id, source editions reference object; object immutable.
+
+**4. Математическое описание:** same bytes may reuse physical object within tenant only; logical SourceVersion independent. Collision or mismatch ⇒ CONFLICT.
+
+**5. Алгоритм решения**
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Найти tenant-scoped объект"]
+ A --> Q{"Lookup разрешён?"}
+ Q -->|Да| B["Проверить совпадение или создать"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Объект совпадает по байтам?"}
+ W -->|Да| C["Проверить durable write receipt"]
+ W -->|Нет| X
+ C --> E{"Durable write подтверждён?"}
+ E -->|Да| O[/"StoredObjectRef"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: 1. Найти tenant-scoped объект, check(Lookup разрешён?) else reject → 2. Проверить совпадение или создать, check(Объект совпадает по байтам?) else reject → 3. Проверить durable write receipt, check(Durable write подтверждён?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
+
+Обоснование, альтернативы и сложность: Content-addressed storage с проверкой байтов вместо overwrite; межтенантная дедупликация запрещена до ADR. O(B) compare/write, lookup зависит от индекса.
+Источник: John Kunze, Justin Littman, Liz Madden, John Scancella, Chris Adams, RFC 8493 §2.1.3 https://www.rfc-editor.org/rfc/rfc8493.html#section-2.1.3.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| SRC-06-T1 | same bytes→reuse within tenant |
+| SRC-06-T2 | same digest different bytes→CONFLICT |
+| SRC-06-T3 | cross tenant→no reuse |
+| SRC-06-T4 | write failed→BLOCKED |
+| SRC-06-T5 | durable object→ref |
+
+#### CMP-03.07 — Транзакционная регистрация и outbox / ALINA-CMP03-ALG07
+
+**1. Назначение и характеристики:** Атомарно зарегистрировать версию, intake и событие дальнейшей обработки. Владелец CMP-03, трасса TZ-M01/TZ-T01. Вызов на попытку регистрации, при отказе следующий разрешающий шаг не выполняется.
+
+**IDEF0 / ICOM — спецификация границы**
+| I | C | O | M |
+|---|---|---|---|
+| StoredObjectRef от 03.06 + passport candidate | UNIQUE tenant/delivery_key, FK version, atomic source/intake/outbox, epoch guard | IntakeReceipt в 03.08, отказ в 03.08 | RegistryTransaction, SourceStore |
+
+**2. Используемая информация**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| delivery_key | string | Вход StoredObjectRef либо локально вычисленный результат RegistryTransaction, не доверять клиентскому контексту |
+| source_id | string | Вход StoredObjectRef либо локально вычисленный результат RegistryTransaction, не доверять клиентскому контексту |
+| edition_id | string | Вход StoredObjectRef либо локально вычисленный результат RegistryTransaction, не доверять клиентскому контексту |
+| intake_id | string | Вход StoredObjectRef либо локально вычисленный результат RegistryTransaction, не доверять клиентскому контексту |
+| object_ref | string | Вход StoredObjectRef либо локально вычисленный результат RegistryTransaction, не доверять клиентскому контексту |
+| audit_id | string | Вход StoredObjectRef либо локально вычисленный результат RegistryTransaction, не доверять клиентскому контексту |
+| attempt | uint | Вход StoredObjectRef либо локально вычисленный результат RegistryTransaction, не доверять клиентскому контексту |
+Постоянные: ALG07, типизированные DomainError и enum media из действующего контракта. Условно-постоянные параметры: UNIQUE tenant/delivery_key, FK version, atomic source/intake/outbox, epoch guard. Неутверждённые численные значения OPEN. Переменные локальны на попытку, персистентные данные tenant-scoped.
+
+**3. Результаты решения:** IntakeReceipt → 03.08; ошибка → CMP-03.08.
+DFD:
+```mermaid
+flowchart TD
+ A["StoredObjectRef"] --> B["RegistryTransaction"]
+ B -->|scoped operation| C["SourceStore"]
+ C -->|typed result| B
+ B -->|IntakeReceipt| D["03.08"]
+ B -->|reject| E["03.08"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class RegistryTransaction {
+ +execute(StoredObjectRef input) TypedResult
+ }
+ class SourceStore {
+ +invoke() TypedResult
+ }
+ RegistryTransaction --> SourceStore
+ RegistryTransaction ..> StoredObjectRef
+ RegistryTransaction ..> IntakeReceipt
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as RegistryTransaction
+ participant C as SourceStore
+ participant D as Next gate
+ A->>B: StoredObjectRef
+ B->>C: Начать scoped transaction
+ C-->>B: bounded result
+ B->>B: Проверить key и fingerprint
+ B->>B: Зафиксировать source/intake/outbox
+ alt gates pass
+ B-->>D: IntakeReceipt
+ else rejected
+ B-->>A: redacted typed error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: final gate valid
+ Received --> Rejected: failure
+ Checked --> Rejected: failure
+ Bound --> Rejected: failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: Intake PK tenant/intake_id; UNIQUE tenant/delivery_key; FK version; outbox unique event_id.
+
+**4. Математическое описание:** count(tenant,key)≤1, success⇒committed source∧intake∧outbox∧receipt. Same key+same binding→same receipt, изменённый binding→CONFLICT.
+
+**5. Алгоритм решения**
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Начать scoped transaction"]
+ A --> Q{"Policy guard актуален?"}
+ Q -->|Да| B["Проверить key и fingerprint"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Нет конфликта ключа?"}
+ W -->|Да| C["Зафиксировать source/intake/outbox"]
+ W -->|Нет| X
+ C --> E{"Commit и receipt подтверждены?"}
+ E -->|Да| O[/"IntakeReceipt"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: 1. Начать scoped transaction, check(Policy guard актуален?) else reject → 2. Проверить key и fingerprint, check(Нет конфликта ключа?) else reject → 3. Зафиксировать source/intake/outbox, check(Commit и receipt подтверждены?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
+
+Обоснование, альтернативы и сложность: Transactional outbox вместо dispatch до commit; доставка at-least-once и consumer dedup, не exactly once. O(log N) indexed lookup плюс I/O.
+Источник: Roy T. Fielding, Mark Nottingham, Julian Reschke, RFC 9110 §9.2.2 https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| SRC-07-T1 | parallel same key→one intake |
+| SRC-07-T2 | same key different binding→CONFLICT |
+| SRC-07-T3 | outbox failure→no false success |
+| SRC-07-T4 | uncertain commit→retry scoped |
+| SRC-07-T5 | revoke before commit→BLOCKED |
+
+#### CMP-03.08 — Квитанция, передача и аудит / ALINA-CMP03-ALG08
+
+**1. Назначение и характеристики:** Выдать зарегистрированный результат и разрешить запуск CMP-04 только по committed outbox. Владелец CMP-03, трасса TZ-M01/TZ-T01. Вызов на попытку регистрации, при отказе следующий разрешающий шаг не выполняется.
+
+**IDEF0 / ICOM — спецификация границы**
+| I | C | O | M |
+|---|---|---|---|
+| IntakeReceipt от 03.07 или отказ 03.01–07 | durable receipt, current policy, consumer dedup, safe cleanup | CMP03Result в CMP-01/CMP-04/CMP-17, отказ в 03.08 | IntakeReleaseGate, AuditPort |
+
+**2. Используемая информация**
+| Переменная | Тип | Источник/назначение |
+|---|---|---|
+| receipt | IntakeReceipt | Вход IntakeReceipt либо локально вычисленный результат IntakeReleaseGate, не доверять клиентскому контексту |
+| event_id | string | Вход IntakeReceipt либо локально вычисленный результат IntakeReleaseGate, не доверять клиентскому контексту |
+| trace_id | string | Вход IntakeReceipt либо локально вычисленный результат IntakeReleaseGate, не доверять клиентскому контексту |
+| epoch | uint | Вход IntakeReceipt либо локально вычисленный результат IntakeReleaseGate, не доверять клиентскому контексту |
+| dispatch_state | enum | Вход IntakeReceipt либо локально вычисленный результат IntakeReleaseGate, не доверять клиентскому контексту |
+| cleanup_ref | string/none | Вход IntakeReceipt либо локально вычисленный результат IntakeReleaseGate, не доверять клиентскому контексту |
+Постоянные: ALG08, типизированные DomainError и enum media из действующего контракта. Условно-постоянные параметры: durable receipt, current policy, consumer dedup, safe cleanup. Неутверждённые численные значения OPEN. Переменные локальны на попытку, персистентные данные tenant-scoped.
+
+**3. Результаты решения:** CMP03Result → CMP-01/CMP-04/CMP-17; ошибка → CMP-03.08.
+DFD:
+```mermaid
+flowchart TD
+ A["IntakeReceipt"] --> B["IntakeReleaseGate"]
+ B -->|scoped operation| C["AuditPort"]
+ C -->|typed result| B
+ B -->|CMP03Result| D["CMP-01/CMP-04/CMP-17"]
+ B -->|reject| E["03.08"]
+```
+
+UML Class:
+```mermaid
+classDiagram
+ class IntakeReleaseGate {
+ +execute(IntakeReceipt input) TypedResult
+ }
+ class AuditPort {
+ +invoke() TypedResult
+ }
+ IntakeReleaseGate --> AuditPort
+ IntakeReleaseGate ..> IntakeReceipt
+ IntakeReleaseGate ..> CMP03Result
+```
+
+UML Sequence:
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as IntakeReleaseGate
+ participant C as AuditPort
+ participant D as Next gate
+ A->>B: IntakeReceipt
+ B->>C: Проверить квитанцию
+ C-->>B: bounded result
+ B->>B: Проверить текущий мандат
+ B->>B: Передать результат и сигнал outbox
+ alt gates pass
+ B-->>D: CMP03Result
+ else rejected
+ B-->>A: redacted typed error
+ end
+```
+
+UML State:
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: first gate valid
+ Checked --> Bound: second gate valid
+ Bound --> Ready: final gate valid
+ Received --> Rejected: failure
+ Checked --> Rejected: failure
+ Bound --> Rejected: failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+Информационная модель: CMP-17 audit; CMP-04 parse job references source version and event_id.
+
+**4. Математическое описание:** dispatch⇒committed event∧current permission; duplicate event no duplicate logical parse job. Revoke blocks processing and output.
+
+**5. Алгоритм решения**
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить квитанцию"]
+ A --> Q{"Receipt привязана к версии?"}
+ Q -->|Да| B["Проверить текущий мандат"]
+ Q -->|Нет| X["Типизированный отказ"]
+ B --> W{"Epoch актуален?"}
+ W -->|Да| C["Передать результат и сигнал outbox"]
+ W -->|Нет| X
+ C --> E{"Событие committed и scoped?"}
+ E -->|Да| O[/"CMP03Result"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+Псевдокод: 1. Проверить квитанцию, check(Receipt привязана к версии?) else reject → 2. Проверить текущий мандат, check(Epoch актуален?) else reject → 3. Передать результат и сигнал outbox, check(Событие committed и scoped?) else reject. При отказе не выдавать успешную квитанцию, очистка только принадлежащих попытке временных ресурсов; сохранённые shared references не удалять.
+
+Обоснование, альтернативы и сложность: Consumer dedup и periodic reconciliation вместо ненадёжного fire-and-forget; cleanup только orphan после сверки ссылок. O(1) checks + I/O.
+Источник: W3C PROV-DM §5.1 https://www.w3.org/TR/prov-dm/ ; RFC 9110 §9.2.2 https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| SRC-08-T1 | missing receipt→BLOCKED |
+| SRC-08-T2 | revoked→DENIED |
+| SRC-08-T3 | duplicate event→same logical parse |
+| SRC-08-T4 | disconnect→durable intake remains |
+| SRC-08-T5 | valid receipt→typed result |
+
+### CMP-03 — ERD и сквозные интерфейсы
+```mermaid
+erDiagram
+ TENANT ||--o{ SOURCE : owns
+ SOURCE ||--o{ SOURCE_VERSION : editions
+ OBJECT_REF ||--o{ SOURCE_VERSION : stores
+ SOURCE_VERSION ||--o{ INTAKE : registered
+ INTAKE ||--|| OUTBOX_EVENT : produces
+ INTAKE ||--|| ADMISSION_RECEIPT : proves
+ TENANT ||--o{ QUARANTINE : isolates
+```
+
+PK SourceVersion(tenant_id,source_id,edition_id), ObjectRef(tenant_id,object_id), Intake(tenant_id,intake_id), UNIQUE Intake(tenant_id,delivery_key). FK всех связей включает tenant; digest не глобальный ID. Объект durable до commit metadata, сирота после rollback возможна, reconciliation не удаляет объект с действующими ссылками. Quarantine отдельная зона, запрещён retrieval. Неизменяемость означает отсутствие overwrite, а не запрет законно согласованного retention/deletion.
+
+| Граница | DTO | Ограничение |
+|---|---|---|
+| CMP-01 → 03.01 | CMP03Request | авторизованный handle, не путь |
+| 03.01 → 03.02 | AuthorizedHandle | tenant/snapshot/expiry |
+| 03.02 → 03.03 | StagedBytes | stable bounded bytes |
+| 03.03 → 03.04 | VerifiedBlob | hash и длина |
+| 03.04 → 03.05 | ClassifiedBlob | authoritative labels |
+| 03.05 → 03.06 | SourcePassportCandidate | immutable source version |
+| 03.06 → 03.07 | StoredObjectRef | durable proof |
+| 03.07 → 03.08 | IntakeReceipt | committed transaction |
+| 03.08 → CMP-04 | committed outbox | consumer reauthorization/dedup |
+| 03.08 → CMP-01 | CMP03Result | typed receipt/error |
+| 03.08 → CMP-17 | redacted event | no raw source |
+
+UI: реестр источников, карточка версии/происхождения, статус проверки/карантина, прогресс регистрации, идентификатор трассы; чужие источники не выдаются через список и счётчики. Загрузка создаёт opaque handle, не URL; конкретный публичный endpoint, upload protocol и large-file support требуют ADR. Контракт расширенного паспорта, mapping IntakeReceipt, atomic epoch guard, scan/quarantine, retention и object-store backend — OPEN.
+
+Матрица: 8/8 подблоков имеют проектные описания ICOM, DFD/UML, алгоритм, параметры, сложность, тесты и общую ERD. 40 оракулов NOT_RUN; не acceptance. Mermaid проверен статически на отсутствие semicolon в sequence messages; визуальная проверка и ГОСТ-листы OPEN. Программирование не начато.
+
 ## CMP-04 — Parser (MVP)
 **Трасса:** TZ-M02, TZ-M14 → TZ-T02, TZ-T14; ADR-FTH-004; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [OWASP](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). Контракт: `CMP04Request` / `CMP04Result`.
 
