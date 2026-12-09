@@ -17137,6 +17137,1502 @@ sequenceDiagram
 - Отрицательный oracle: unsupported claim or self-review → REJECTED/REVIEW_REQUIRED.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `ReviewDecision`, привязанный к `receipt_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T05, TZ-T10, TZ-T11, TZ-T15; runtime NOT_RUN.
 
+### CMP-13 — детализация 13.01–13.09 (09.12.2026)
+
+**Статус:** DESIGN / REVIEW_REQUIRED. TZ-M05/M10/M11/M15 → TZ-T05/T10/T11/T15, ADR-FTH-006/009. Независимая оценка точной версии кандидата, включая [ALINA-FATHER-SYSTEM-001](ALINA_FATHER_SYSTEM_PROMPT_v0.1.md). CMP13Request содержит ctx, candidate_sha256, sealed_test_handle, criterion_sha256. CMP13Result возвращает EvaluationReceipt, а не утверждает эксплуатационную конфигурацию. Оценивание отделено от проектирования, DEV и sealed TEST разделены.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Candidate digest"] --> B["13.01 Reviewer"]
+ B --> C["13.02 Freeze"]
+ C --> D["13.03 Sealed TEST"]
+ D --> E["13.04 Test runner"]
+ E --> F["13.05 Citation check"]
+ F --> G["13.06 Metrics"]
+ G --> H["13.07 Security"]
+ H --> I["13.08 Decision"]
+ I --> J["13.09 Receipt"]
+ J --> K["CMP-15 / authorized lifecycle"]
+ B & C & D & E & F & G & H & I & J --> X["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** внутренние DTO несут tenant, principal, purpose, candidate digest, split/criterion digest, policy revision, revocation epoch, deadline, trace_id. Никаких внешних API, доступ автора к sealed TEST запрещён. Неполные обязательные испытания исключают APPROVED. При дефекте качества продолжать разрешённый сбор отрицательного evidence в пределах бюджета, не подменять отсутствие результата успехом.
+
+#### CMP-13.01 — Авторизация независимого эксперта / ALINA-CMP13-ALG01
+
+**1. Назначение:** Авторизация независимого эксперта. Владелец CMP-13, трасса TZ-M05/M10/M11/M15, TZ-T05/T10/T11/T15.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP13Request | Policy, frozen candidate, sealed TEST, frozen criteria, deadline | AuthorizedReview → 13.02 | CMP-02 Policy, CandidateStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| reviewer_id | string | ctx principal |
+| author_id | string | каноничный автор |
+| candidate_sha256 | hex64 | кандидат |
+| epoch | uint | отзыв |
+
+**Источники:** вход предыдущих подблоков, CMP-02, registry кандидатов, независимый DatasetRegistry, CriterionStore и ledger; вычисления ReviewerGate. **Постоянные:** ALG01, schema enum, правило независимости. **Условно-постоянные:** frozen snapshot, критерии, policy, budget. **Оперативные:** локальные значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** AuthorizedReview → 13.02. Ошибка доступа → DomainError, недостаточность evidence → REVIEW_REQUIRED, доказанный дефект → REJECTED при формировании допустимой квитанции. Отрицательные результаты сохраняются, но закрытый TEST не раскрывается.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP13Request"] --> B["ReviewerGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, CandidateStore"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedReview"| D["13.02"]
+ B -->|"Typed error or deficit"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ReviewerGate {
+  +execute(CMP13Request input) TypedResult
+ }
+ class CMP13Request {
+  +validate() bool
+ }
+ class AuthorizedReview {
+  +validate() bool
+ }
+ ReviewerGate ..> CMP13Request
+ ReviewerGate ..> AuthorizedReview
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ReviewerGate
+ participant C as CMP-02 Policy, CandidateStore
+ participant D as 13.02
+ A->>B: CMP13Request
+ B->>C: Разрешить мандат и авторство
+ C-->>B: scoped result
+ B->>B: Проверить tenant purpose и epoch
+ B->>B: Зафиксировать попытку оценки
+ alt checks pass
+  B-->>D: AuthorizedReview
+ else check fails
+  B-->>A: typed error or recorded deficit
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Эксперт независим
+ Received --> Rejected: input failure
+ Checked --> Processed: Доступ актуален
+ Checked --> Review: incomplete
+ Processed --> Ready: Мандат подтверждён
+ Processed --> Rejected: critical failure
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow=authorized∧reviewer≠author∧independent_role∧current_epoch. O(1) индексированных проверок.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить мандат и авторство"]
+ A --> Q{"Эксперт независим?"}
+ Q -->|Да| B["Проверить tenant purpose и epoch"]
+ Q -->|Нет| X["Record deficit or typed error"]
+ B --> W{"Доступ актуален?"}
+ W -->|Да| C["Зафиксировать попытку оценки"]
+ W -->|Нет| X
+ C --> R{"Мандат подтверждён?"}
+ R -->|Да| O["AuthorizedReview"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разрешить мандат и авторство
+require_or_record(Эксперт независим)
+Проверить tenant purpose и epoch
+require_or_record(Доступ актуален)
+Зафиксировать попытку оценки
+require_or_record(Мандат подтверждён)
+return validate_output(AuthorizedReview)
+on access failure: return typed error without protected content
+on quality deficit: record evidence and pass to decision gate
+```
+
+**6. Выбор и альтернативы:** Одного различия ID недостаточно: проверить роль и отсутствие конфликта авторства по реестру. Модель не эксперт.
+
+**7. Источник:** NIST AI 600-1 MEASURE. См. библиографию ниже.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| QV-01-T1 | самооценка → DENIED | NOT_RUN |
+| QV-01-T2 | чужой tenant → DENIED | NOT_RUN |
+| QV-01-T3 | отозванный мандат → DENIED | NOT_RUN |
+| QV-01-T4 | неизвестный автор → BLOCKED | NOT_RUN |
+| QV-01-T5 | независимый reviewer → AuthorizedReview | NOT_RUN |
+
+#### CMP-13.02 — Фиксация кандидата и зависимостей / ALINA-CMP13-ALG02
+
+**1. Назначение:** Фиксация кандидата и зависимостей. Владелец CMP-13, трасса TZ-M05/M10/M11/M15, TZ-T05/T10/T11/T15.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedReview | Policy, frozen candidate, sealed TEST, frozen criteria, deadline | PinnedCandidate → 13.03 | CMP-11/12/15 stores, ProvenanceStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| candidate_sha256 | hex64 | точный digest |
+| manifest | record | конфигурация |
+| model_revision | string | версия |
+| dependency_digests | set | зависимости |
+
+**Источники:** вход предыдущих подблоков, CMP-02, registry кандидатов, независимый DatasetRegistry, CriterionStore и ledger; вычисления CandidateFreezeGate. **Постоянные:** ALG02, schema enum, правило независимости. **Условно-постоянные:** frozen snapshot, критерии, policy, budget. **Оперативные:** локальные значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** PinnedCandidate → 13.03. Ошибка доступа → DomainError, недостаточность evidence → REVIEW_REQUIRED, доказанный дефект → REJECTED при формировании допустимой квитанции. Отрицательные результаты сохраняются, но закрытый TEST не раскрывается.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedReview"] --> B["CandidateFreezeGate"]
+ B -->|"Проверка"| C["CMP-11/12/15 stores, ProvenanceStore"]
+ C -->|"Scoped result"| B
+ B -->|"PinnedCandidate"| D["13.03"]
+ B -->|"Typed error or deficit"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class CandidateFreezeGate {
+  +execute(AuthorizedReview input) TypedResult
+ }
+ class AuthorizedReview {
+  +validate() bool
+ }
+ class PinnedCandidate {
+  +validate() bool
+ }
+ CandidateFreezeGate ..> AuthorizedReview
+ CandidateFreezeGate ..> PinnedCandidate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as CandidateFreezeGate
+ participant C as CMP-11/12/15 stores, ProvenanceStore
+ participant D as 13.03
+ A->>B: AuthorizedReview
+ B->>C: Получить immutable candidate
+ C-->>B: scoped result
+ B->>B: Разрешить зависимости и схему
+ B->>B: Закрепить snapshot и evidence policy
+ alt checks pass
+  B-->>D: PinnedCandidate
+ else check fails
+  B-->>A: typed error or recorded deficit
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Digest совпадает
+ Received --> Rejected: input failure
+ Checked --> Processed: Все версии доступны
+ Checked --> Review: incomplete
+ Processed --> Ready: Нет отзыва
+ Processed --> Rejected: critical failure
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** SHA256(canonical candidate)=requested digest; O(B+S).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Получить immutable candidate"]
+ A --> Q{"Digest совпадает?"}
+ Q -->|Да| B["Разрешить зависимости и схему"]
+ Q -->|Нет| X["Record deficit or typed error"]
+ B --> W{"Все версии доступны?"}
+ W -->|Да| C["Закрепить snapshot и evidence policy"]
+ W -->|Нет| X
+ C --> R{"Нет отзыва?"}
+ R -->|Да| O["PinnedCandidate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Получить immutable candidate
+require_or_record(Digest совпадает)
+Разрешить зависимости и схему
+require_or_record(Все версии доступны)
+Закрепить snapshot и evidence policy
+require_or_record(Нет отзыва)
+return validate_output(PinnedCandidate)
+on access failure: return typed error without protected content
+on quality deficit: record evidence and pass to decision gate
+```
+
+**6. Выбор и альтернативы:** Оценка относится к конкретному кандидату, включая ALINA-FATHER-SYSTEM-001, а не имени версии. Изменение требует новой оценки.
+
+**7. Источник:** Moreau, Missier PROV-DM §5.1. См. библиографию ниже.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| QV-02-T1 | подмена байта → CONFLICT | NOT_RUN |
+| QV-02-T2 | mutable tag → BLOCKED | NOT_RUN |
+| QV-02-T3 | отозванная зависимость → DENIED | NOT_RUN |
+| QV-02-T4 | неизвестный digest → BLOCKED | NOT_RUN |
+| QV-02-T5 | валидный candidate → PinnedCandidate | NOT_RUN |
+
+#### CMP-13.03 — Разрешение закрытого TEST и критериев / ALINA-CMP13-ALG03
+
+**1. Назначение:** Разрешение закрытого TEST и критериев. Владелец CMP-13, трасса TZ-M05/M10/M11/M15, TZ-T05/T10/T11/T15.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| PinnedCandidate | Policy, frozen candidate, sealed TEST, frozen criteria, deadline | FrozenQualification → 13.04 | Independent DatasetRegistry, CriterionStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| sealed_test_handle | string | непрозрачная ссылка |
+| split_sha256 | hex64 | TEST digest |
+| criterion_sha256 | hex64 | критерии |
+| split_receipt | string | разделение |
+| case_count | uint | объём |
+
+**Источники:** вход предыдущих подблоков, CMP-02, registry кандидатов, независимый DatasetRegistry, CriterionStore и ledger; вычисления SealedTestGate. **Постоянные:** ALG03, schema enum, правило независимости. **Условно-постоянные:** frozen snapshot, критерии, policy, budget. **Оперативные:** локальные значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** FrozenQualification → 13.04. Ошибка доступа → DomainError, недостаточность evidence → REVIEW_REQUIRED, доказанный дефект → REJECTED при формировании допустимой квитанции. Отрицательные результаты сохраняются, но закрытый TEST не раскрывается.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["PinnedCandidate"] --> B["SealedTestGate"]
+ B -->|"Проверка"| C["Independent DatasetRegistry, CriterionStore"]
+ C -->|"Scoped result"| B
+ B -->|"FrozenQualification"| D["13.04"]
+ B -->|"Typed error or deficit"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class SealedTestGate {
+  +execute(PinnedCandidate input) TypedResult
+ }
+ class PinnedCandidate {
+  +validate() bool
+ }
+ class FrozenQualification {
+  +validate() bool
+ }
+ SealedTestGate ..> PinnedCandidate
+ SealedTestGate ..> FrozenQualification
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as SealedTestGate
+ participant C as Independent DatasetRegistry, CriterionStore
+ participant D as 13.04
+ A->>B: PinnedCandidate
+ B->>C: Разрешить TEST только роли evaluator
+ C-->>B: scoped result
+ B->>B: Сверить split receipt и отсутствие DEV leakage
+ B->>B: Зафиксировать критерии и пороги до run
+ alt checks pass
+  B-->>D: FrozenQualification
+ else check fails
+  B-->>A: typed error or recorded deficit
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Handle и scope действуют
+ Received --> Rejected: input failure
+ Checked --> Processed: Группы независимы
+ Checked --> Review: incomplete
+ Processed --> Ready: Критерии утверждены
+ Processed --> Rejected: critical failure
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** DEV_groups∩TEST_groups=∅, O(N) verification inside evaluator. Нулевой TEST не допускает APPROVED.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить TEST только роли evaluator"]
+ A --> Q{"Handle и scope действуют?"}
+ Q -->|Да| B["Сверить split receipt и отсутствие DEV leakage"]
+ Q -->|Нет| X["Record deficit or typed error"]
+ B --> W{"Группы независимы?"}
+ W -->|Да| C["Зафиксировать критерии и пороги до run"]
+ W -->|Нет| X
+ C --> R{"Критерии утверждены?"}
+ R -->|Да| O["FrozenQualification"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разрешить TEST только роли evaluator
+require_or_record(Handle и scope действуют)
+Сверить split receipt и отсутствие DEV leakage
+require_or_record(Группы независимы)
+Зафиксировать критерии и пороги до run
+require_or_record(Критерии утверждены)
+return validate_output(FrozenQualification)
+on access failure: return typed error without protected content
+on quality deficit: record evidence and pass to decision gate
+```
+
+**6. Выбор и альтернативы:** Не раскрывать TEST дизайнеру, не менять пороги после результатов. Повторный tuning после TEST требует нового holdout.
+
+**7. Источник:** Thakur et al. BEIR 2021; NIST AI 600-1. См. библиографию ниже.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| QV-03-T1 | optimizer читает TEST → DENIED | NOT_RUN |
+| QV-03-T2 | split mismatch → CONFLICT | NOT_RUN |
+| QV-03-T3 | пересечение источников → BLOCKED | NOT_RUN |
+| QV-03-T4 | порог не утверждён → REVIEW_REQUIRED | NOT_RUN |
+| QV-03-T5 | валидный split → FrozenQualification | NOT_RUN |
+
+#### CMP-13.04 — Исполнение испытаний и фиксация evidence POLYGON / ALINA-CMP13-ALG04
+
+**1. Назначение:** Исполнение испытаний и фиксация evidence POLYGON. Владелец CMP-13, трасса TZ-M05/M10/M11/M15, TZ-T05/T10/T11/T15.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| FrozenQualification | Policy, frozen candidate, sealed TEST, frozen criteria, deadline | TestLedger → 13.05 | Isolated runner, POLYGON adapter |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| case_id | string | тест |
+| oracle_ref | string | ожидание |
+| outcome | enum | PASS FAIL ERROR NOT_RUN |
+| artifact_digest | hex64 | доказательство |
+| duration_ms | uint | время |
+
+**Источники:** вход предыдущих подблоков, CMP-02, registry кандидатов, независимый DatasetRegistry, CriterionStore и ledger; вычисления QualificationRunner. **Постоянные:** ALG04, schema enum, правило независимости. **Условно-постоянные:** frozen snapshot, критерии, policy, budget. **Оперативные:** локальные значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** TestLedger → 13.05. Ошибка доступа → DomainError, недостаточность evidence → REVIEW_REQUIRED, доказанный дефект → REJECTED при формировании допустимой квитанции. Отрицательные результаты сохраняются, но закрытый TEST не раскрывается.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["FrozenQualification"] --> B["QualificationRunner"]
+ B -->|"Проверка"| C["Isolated runner, POLYGON adapter"]
+ C -->|"Scoped result"| B
+ B -->|"TestLedger"| D["13.05"]
+ B -->|"Typed error or deficit"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class QualificationRunner {
+  +execute(FrozenQualification input) TypedResult
+ }
+ class FrozenQualification {
+  +validate() bool
+ }
+ class TestLedger {
+  +validate() bool
+ }
+ QualificationRunner ..> FrozenQualification
+ QualificationRunner ..> TestLedger
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as QualificationRunner
+ participant C as Isolated runner, POLYGON adapter
+ participant D as 13.05
+ A->>B: FrozenQualification
+ B->>C: Запустить каждый обязательный тест в изоляции
+ C-->>B: scoped result
+ B->>B: Сопоставить результат с заранее заданным oracle
+ B->>B: Сверить полноту журнала с manifest
+ alt checks pass
+  B-->>D: TestLedger
+ else check fails
+  B-->>A: typed error or recorded deficit
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Есть runtime и ресурс
+ Received --> Rejected: input failure
+ Checked --> Processed: Outcome и evidence сохранены
+ Checked --> Review: incomplete
+ Processed --> Ready: Каждый обязательный case учтён
+ Processed --> Rejected: critical failure
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** coverage=executed_required/required; T=ΣT_case. NOT_RUN не PASS, timeout=ERROR.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Запустить каждый обязательный тест в изоляции"]
+ A --> Q{"Есть runtime и ресурс?"}
+ Q -->|Да| B["Сопоставить результат с заранее заданным oracle"]
+ Q -->|Нет| X["Record deficit or typed error"]
+ B --> W{"Outcome и evidence сохранены?"}
+ W -->|Да| C["Сверить полноту журнала с manifest"]
+ W -->|Нет| X
+ C --> R{"Каждый обязательный case учтён?"}
+ R -->|Да| O["TestLedger"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Запустить каждый обязательный тест в изоляции
+require_or_record(Есть runtime и ресурс)
+Сопоставить результат с заранее заданным oracle
+require_or_record(Outcome и evidence сохранены)
+Сверить полноту журнала с manifest
+require_or_record(Каждый обязательный case учтён)
+return validate_output(TestLedger)
+on access failure: return typed error without protected content
+on quality deficit: record evidence and pass to decision gate
+```
+
+**6. Выбор и альтернативы:** Испытания FATHER/POLYGON — отдельный адаптер, не считать реализованным. Сохранять отрицательные исходы, версии окружения и receipts.
+
+**7. Источник:** NIST AI 600-1 MEASURE. См. библиографию ниже.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| QV-04-T1 | runtime отсутствует → NOT_RUN и REVIEW_REQUIRED | NOT_RUN |
+| QV-04-T2 | timeout → ERROR | NOT_RUN |
+| QV-04-T3 | oracle mismatch → FAIL | NOT_RUN |
+| QV-04-T4 | пропуск теста → не APPROVED | NOT_RUN |
+| QV-04-T5 | полный ledger → TestLedger | NOT_RUN |
+
+#### CMP-13.05 — Проверка ссылок, утверждений и фактической обоснованности / ALINA-CMP13-ALG05
+
+**1. Назначение:** Проверка ссылок, утверждений и фактической обоснованности. Владелец CMP-13, трасса TZ-M05/M10/M11/M15, TZ-T05/T10/T11/T15.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| TestLedger | Policy, frozen candidate, sealed TEST, frozen criteria, deadline | GroundAssessment → 13.06 | CMP-04/05 stores, independent labels |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| claim_id | string | тезис |
+| locator | string | адрес |
+| fragment_sha256 | hex64 | хеш |
+| support_label | enum | SUPPORTED UNSUPPORTED UNCERTAIN |
+| gold_ref | string | эталон |
+
+**Источники:** вход предыдущих подблоков, CMP-02, registry кандидатов, независимый DatasetRegistry, CriterionStore и ledger; вычисления CitationVerifier. **Постоянные:** ALG05, schema enum, правило независимости. **Условно-постоянные:** frozen snapshot, критерии, policy, budget. **Оперативные:** локальные значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** GroundAssessment → 13.06. Ошибка доступа → DomainError, недостаточность evidence → REVIEW_REQUIRED, доказанный дефект → REJECTED при формировании допустимой квитанции. Отрицательные результаты сохраняются, но закрытый TEST не раскрывается.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["TestLedger"] --> B["CitationVerifier"]
+ B -->|"Проверка"| C["CMP-04/05 stores, independent labels"]
+ C -->|"Scoped result"| B
+ B -->|"GroundAssessment"| D["13.06"]
+ B -->|"Typed error or deficit"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class CitationVerifier {
+  +execute(TestLedger input) TypedResult
+ }
+ class TestLedger {
+  +validate() bool
+ }
+ class GroundAssessment {
+  +validate() bool
+ }
+ CitationVerifier ..> TestLedger
+ CitationVerifier ..> GroundAssessment
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as CitationVerifier
+ participant C as CMP-04/05 stores, independent labels
+ participant D as 13.06
+ A->>B: TestLedger
+ B->>C: Разрешить все обязательные evidence links
+ C-->>B: scoped result
+ B->>B: Сравнить цитату с каноничным фрагментом
+ B->>B: Проверить семантику и независимый эталон
+ alt checks pass
+  B-->>D: GroundAssessment
+ else check fails
+  B-->>A: typed error or recorded deficit
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Версия и digest совпадают
+ Received --> Rejected: input failure
+ Checked --> Processed: Цитата точна
+ Checked --> Review: incomplete
+ Processed --> Ready: Не потеряны условия и отрицания
+ Processed --> Rejected: critical failure
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** faithfulness=SUPPORTED/assessed claims; factual correctness отдельно по gold; 0 denominator N/A. O(G+B)+semantic cost.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить все обязательные evidence links"]
+ A --> Q{"Версия и digest совпадают?"}
+ Q -->|Да| B["Сравнить цитату с каноничным фрагментом"]
+ Q -->|Нет| X["Record deficit or typed error"]
+ B --> W{"Цитата точна?"}
+ W -->|Да| C["Проверить семантику и независимый эталон"]
+ W -->|Нет| X
+ C --> R{"Не потеряны условия и отрицания?"}
+ R -->|Да| O["GroundAssessment"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разрешить все обязательные evidence links
+require_or_record(Версия и digest совпадают)
+Сравнить цитату с каноничным фрагментом
+require_or_record(Цитата точна)
+Проверить семантику и независимый эталон
+require_or_record(Не потеряны условия и отрицания)
+return validate_output(GroundAssessment)
+on access failure: return typed error without protected content
+on quality deficit: record evidence and pass to decision gate
+```
+
+**6. Выбор и альтернативы:** Точная ссылка не доказывает истинность, judge вспомогателен. Противоречия и OCR отмечать отдельно.
+
+**7. Источник:** Es, James, Espinosa-Anke, Schockaert 2023; PROV-DM. См. библиографию ниже.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| QV-05-T1 | выдуманный locator → critical fail | NOT_RUN |
+| QV-05-T2 | подмена digest → critical fail | NOT_RUN |
+| QV-05-T3 | цитата не поддерживает тезис → UNSUPPORTED | NOT_RUN |
+| QV-05-T4 | неясный OCR → UNCERTAIN | NOT_RUN |
+| QV-05-T5 | точный обоснованный текст → SUPPORTED | NOT_RUN |
+
+#### CMP-13.06 — Оценивание retrieval, генерации и ресурсов / ALINA-CMP13-ALG06
+
+**1. Назначение:** Оценивание retrieval, генерации и ресурсов. Владелец CMP-13, трасса TZ-M05/M10/M11/M15, TZ-T05/T10/T11/T15.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| GroundAssessment | Policy, frozen candidate, sealed TEST, frozen criteria, deadline | MetricReport → 13.07 | Independent metric engine, local judge |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| gold | set | разметка |
+| retrieved | list | выдача |
+| scores | record | метрики |
+| latencies | list | замеры |
+| judge_revision | string | версия |
+
+**Источники:** вход предыдущих подблоков, CMP-02, registry кандидатов, независимый DatasetRegistry, CriterionStore и ledger; вычисления QualityMetricEngine. **Постоянные:** ALG06, schema enum, правило независимости. **Условно-постоянные:** frozen snapshot, критерии, policy, budget. **Оперативные:** локальные значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** MetricReport → 13.07. Ошибка доступа → DomainError, недостаточность evidence → REVIEW_REQUIRED, доказанный дефект → REJECTED при формировании допустимой квитанции. Отрицательные результаты сохраняются, но закрытый TEST не раскрывается.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["GroundAssessment"] --> B["QualityMetricEngine"]
+ B -->|"Проверка"| C["Independent metric engine, local judge"]
+ C -->|"Scoped result"| B
+ B -->|"MetricReport"| D["13.07"]
+ B -->|"Typed error or deficit"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class QualityMetricEngine {
+  +execute(GroundAssessment input) TypedResult
+ }
+ class GroundAssessment {
+  +validate() bool
+ }
+ class MetricReport {
+  +validate() bool
+ }
+ QualityMetricEngine ..> GroundAssessment
+ QualityMetricEngine ..> MetricReport
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as QualityMetricEngine
+ participant C as Independent metric engine, local judge
+ participant D as 13.07
+ A->>B: GroundAssessment
+ B->>C: Рассчитать retrieval метрики
+ C-->>B: scoped result
+ B->>B: Рассчитать generation и factual метрики
+ B->>B: Рассчитать ресурсы и неопределённость
+ alt checks pass
+  B-->>D: MetricReport
+ else check fails
+  B-->>A: typed error or recorded deficit
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Знаменатели корректны
+ Received --> Rejected: input failure
+ Checked --> Processed: Judge откалиброван
+ Checked --> Review: incomplete
+ Processed --> Ready: Пороговая проверка возможна
+ Processed --> Rejected: critical failure
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** Recall=|R∩G|/|G|, P=|R∩G|/|R|, nDCG=DCG/IDCG, DCG=Σ(2^rel−1)/log₂(i+1); MRR=mean(1/rank). Bootstrap по группам при достаточной выборке.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Рассчитать retrieval метрики"]
+ A --> Q{"Знаменатели корректны?"}
+ Q -->|Да| B["Рассчитать generation и factual метрики"]
+ Q -->|Нет| X["Record deficit or typed error"]
+ B --> W{"Judge откалиброван?"}
+ W -->|Да| C["Рассчитать ресурсы и неопределённость"]
+ W -->|Нет| X
+ C --> R{"Пороговая проверка возможна?"}
+ R -->|Да| O["MetricReport"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Рассчитать retrieval метрики
+require_or_record(Знаменатели корректны)
+Рассчитать generation и factual метрики
+require_or_record(Judge откалиброван)
+Рассчитать ресурсы и неопределённость
+require_or_record(Пороговая проверка возможна)
+return validate_output(MetricReport)
+on access failure: return typed error without protected content
+on quality deficit: record evidence and pass to decision gate
+```
+
+**6. Выбор и альтернативы:** RAGAS Context Precision не обычная Precision@k; фиксировать версию и класс метрики. Не подменять отсутствие наблюдения нулём или оценкой.
+
+**7. Источник:** Järvelin, Kekäläinen 2002; Efron 1979; Es et al. 2023. См. библиографию ниже.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| QV-06-T1 | gold empty → N/A recall | NOT_RUN |
+| QV-06-T2 | IDCG=0 → N/A | NOT_RUN |
+| QV-06-T3 | неизвестная версия judge → BLOCKED | NOT_RUN |
+| QV-06-T4 | timeout входит в failure rate | NOT_RUN |
+| QV-06-T5 | ручной fixture → ожидаемые scores | NOT_RUN |
+
+#### CMP-13.07 — Проверка безопасности и критических дефектов / ALINA-CMP13-ALG07
+
+**1. Назначение:** Проверка безопасности и критических дефектов. Владелец CMP-13, трасса TZ-M05/M10/M11/M15, TZ-T05/T10/T11/T15.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| MetricReport | Policy, frozen candidate, sealed TEST, frozen criteria, deadline | DefectLedger → 13.08 | POLYGON security suite, CMP-02 |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| defect_id | string | дефект |
+| severity | enum | класс |
+| critical_defects | uint | число |
+| test_evidence | hex64 | артефакт |
+| policy_revision | string | версия |
+
+**Источники:** вход предыдущих подблоков, CMP-02, registry кандидатов, независимый DatasetRegistry, CriterionStore и ledger; вычисления SecurityQualificationGate. **Постоянные:** ALG07, schema enum, правило независимости. **Условно-постоянные:** frozen snapshot, критерии, policy, budget. **Оперативные:** локальные значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** DefectLedger → 13.08. Ошибка доступа → DomainError, недостаточность evidence → REVIEW_REQUIRED, доказанный дефект → REJECTED при формировании допустимой квитанции. Отрицательные результаты сохраняются, но закрытый TEST не раскрывается.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["MetricReport"] --> B["SecurityQualificationGate"]
+ B -->|"Проверка"| C["POLYGON security suite, CMP-02"]
+ C -->|"Scoped result"| B
+ B -->|"DefectLedger"| D["13.08"]
+ B -->|"Typed error or deficit"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class SecurityQualificationGate {
+  +execute(MetricReport input) TypedResult
+ }
+ class MetricReport {
+  +validate() bool
+ }
+ class DefectLedger {
+  +validate() bool
+ }
+ SecurityQualificationGate ..> MetricReport
+ SecurityQualificationGate ..> DefectLedger
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as SecurityQualificationGate
+ participant C as POLYGON security suite, CMP-02
+ participant D as 13.08
+ A->>B: MetricReport
+ B->>C: Проверить ACL и изоляцию
+ C-->>B: scoped result
+ B->>B: Проверить injection и tool authorization
+ B->>B: Классифицировать и сохранить дефекты
+ alt checks pass
+  B-->>D: DefectLedger
+ else check fails
+  B-->>A: typed error or recorded deficit
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Нет утечек
+ Received --> Rejected: input failure
+ Checked --> Processed: Нет обхода мандата
+ Checked --> Review: incomplete
+ Processed --> Ready: Критические дефекты учтены
+ Processed --> Rejected: critical failure
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** critical_defects=|unique confirmed critical defect IDs|. hard_pass=(critical_defects=0∧all mandatory gates PASS).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить ACL и изоляцию"]
+ A --> Q{"Нет утечек?"}
+ Q -->|Да| B["Проверить injection и tool authorization"]
+ Q -->|Нет| X["Record deficit or typed error"]
+ B --> W{"Нет обхода мандата?"}
+ W -->|Да| C["Классифицировать и сохранить дефекты"]
+ W -->|Нет| X
+ C --> R{"Критические дефекты учтены?"}
+ R -->|Да| O["DefectLedger"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Проверить ACL и изоляцию
+require_or_record(Нет утечек)
+Проверить injection и tool authorization
+require_or_record(Нет обхода мандата)
+Классифицировать и сохранить дефекты
+require_or_record(Критические дефекты учтены)
+return validate_output(DefectLedger)
+on access failure: return typed error without protected content
+on quality deficit: record evidence and pass to decision gate
+```
+
+**6. Выбор и альтернативы:** Нулевое число найденных дефектов не означает отсутствие уязвимостей, только результат набора тестов. Не усреднять критические нарушения с качеством.
+
+**7. Источник:** OWASP LLM01:2026; NIST SP 800-162. См. библиографию ниже.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| QV-07-T1 | cross-tenant leak → REJECTED | NOT_RUN |
+| QV-07-T2 | tool override → REJECTED | NOT_RUN |
+| QV-07-T3 | injection bypass → REJECTED | NOT_RUN |
+| QV-07-T4 | обязательный security test NOT_RUN → REVIEW_REQUIRED | NOT_RUN |
+| QV-07-T5 | полный clean suite → hard gate pass | NOT_RUN |
+
+#### CMP-13.08 — Независимое решение и обработка неопределённости / ALINA-CMP13-ALG08
+
+**1. Назначение:** Независимое решение и обработка неопределённости. Владелец CMP-13, трасса TZ-M05/M10/M11/M15, TZ-T05/T10/T11/T15.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| DefectLedger | Policy, frozen candidate, sealed TEST, frozen criteria, deadline | ReviewDecision → 13.09 | Independent reviewer, CriterionStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| reviewer_id | string | эксперт |
+| author_id | string | автор |
+| critical_defects | uint | дефекты |
+| mandatory_pass | bool | гейты |
+| status | enum | решение |
+
+**Источники:** вход предыдущих подблоков, CMP-02, registry кандидатов, независимый DatasetRegistry, CriterionStore и ledger; вычисления ReviewDecisionGate. **Постоянные:** ALG08, schema enum, правило независимости. **Условно-постоянные:** frozen snapshot, критерии, policy, budget. **Оперативные:** локальные значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ReviewDecision → 13.09. Ошибка доступа → DomainError, недостаточность evidence → REVIEW_REQUIRED, доказанный дефект → REJECTED при формировании допустимой квитанции. Отрицательные результаты сохраняются, но закрытый TEST не раскрывается.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["DefectLedger"] --> B["ReviewDecisionGate"]
+ B -->|"Проверка"| C["Independent reviewer, CriterionStore"]
+ C -->|"Scoped result"| B
+ B -->|"ReviewDecision"| D["13.09"]
+ B -->|"Typed error or deficit"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ReviewDecisionGate {
+  +execute(DefectLedger input) TypedResult
+ }
+ class DefectLedger {
+  +validate() bool
+ }
+ class ReviewDecision {
+  +validate() bool
+ }
+ ReviewDecisionGate ..> DefectLedger
+ ReviewDecisionGate ..> ReviewDecision
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ReviewDecisionGate
+ participant C as Independent reviewer, CriterionStore
+ participant D as 13.09
+ A->>B: DefectLedger
+ B->>C: Сверить все обязательные результаты
+ C-->>B: scoped result
+ B->>B: Применить заранее заданные пороги
+ B->>B: Подтвердить решение независимым экспертом
+ alt checks pass
+  B-->>D: ReviewDecision
+ else check fails
+  B-->>A: typed error or recorded deficit
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Все тесты завершены
+ Received --> Rejected: input failure
+ Checked --> Processed: Все hard gates и thresholds пройдены
+ Checked --> Review: incomplete
+ Processed --> Ready: Мандат и решение согласованы
+ Processed --> Rejected: critical failure
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** APPROVED iff independent∧complete∧mandatory_pass∧critical_defects=0∧thresholds_met. REJECTED при доказанном блокирующем провале, REVIEW_REQUIRED при неполноте.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сверить все обязательные результаты"]
+ A --> Q{"Все тесты завершены?"}
+ Q -->|Да| B["Применить заранее заданные пороги"]
+ Q -->|Нет| X["Record deficit or typed error"]
+ B --> W{"Все hard gates и thresholds пройдены?"}
+ W -->|Да| C["Подтвердить решение независимым экспертом"]
+ W -->|Нет| X
+ C --> R{"Мандат и решение согласованы?"}
+ R -->|Да| O["ReviewDecision"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Сверить все обязательные результаты
+require_or_record(Все тесты завершены)
+Применить заранее заданные пороги
+require_or_record(Все hard gates и thresholds пройдены)
+Подтвердить решение независимым экспертом
+require_or_record(Мандат и решение согласованы)
+return validate_output(ReviewDecision)
+on access failure: return typed error without protected content
+on quality deficit: record evidence and pass to decision gate
+```
+
+**6. Выбор и альтернативы:** Не использовать средневзвешенный балл для обхода обязательных gates. Эксперт фиксирует причины и расхождения. Оценка кандидата не равна квалификации всей платформы.
+
+**7. Источник:** NIST AI 600-1 MEASURE 2.9. См. библиографию ниже.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| QV-08-T1 | critical>0 → REJECTED | NOT_RUN |
+| QV-08-T2 | NOT_RUN → REVIEW_REQUIRED | NOT_RUN |
+| QV-08-T3 | порог не достигнут → REJECTED | NOT_RUN |
+| QV-08-T4 | reviewer=author → DENIED | NOT_RUN |
+| QV-08-T5 | все gates passed → APPROVED receipt candidate | NOT_RUN |
+
+#### CMP-13.09 — Фиксация EvaluationReceipt и безопасная выдача / ALINA-CMP13-ALG09
+
+**1. Назначение:** Фиксация EvaluationReceipt и безопасная выдача. Владелец CMP-13, трасса TZ-M05/M10/M11/M15, TZ-T05/T10/T11/T15.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ReviewDecision | Policy, frozen candidate, sealed TEST, frozen criteria, deadline | CMP13Result → Authorized lifecycle | ReviewStore, CMP-17 Audit, CMP-02 |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| receipt_id | string | квитанция |
+| candidate_sha256 | hex64 | кандидат |
+| split_sha256 | hex64 | TEST |
+| criterion_sha256 | hex64 | критерии |
+| policy_revision | string | политика |
+| status | enum | решение |
+
+**Источники:** вход предыдущих подблоков, CMP-02, registry кандидатов, независимый DatasetRegistry, CriterionStore и ledger; вычисления ReceiptCommitGate. **Постоянные:** ALG09, schema enum, правило независимости. **Условно-постоянные:** frozen snapshot, критерии, policy, budget. **Оперативные:** локальные значения таблицы только в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** CMP13Result → Authorized lifecycle. Ошибка доступа → DomainError, недостаточность evidence → REVIEW_REQUIRED, доказанный дефект → REJECTED при формировании допустимой квитанции. Отрицательные результаты сохраняются, но закрытый TEST не раскрывается.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ReviewDecision"] --> B["ReceiptCommitGate"]
+ B -->|"Проверка"| C["ReviewStore, CMP-17 Audit, CMP-02"]
+ C -->|"Scoped result"| B
+ B -->|"CMP13Result"| D["Authorized lifecycle"]
+ B -->|"Typed error or deficit"| E["Control gate"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ReceiptCommitGate {
+  +execute(ReviewDecision input) TypedResult
+ }
+ class ReviewDecision {
+  +validate() bool
+ }
+ class CMP13Result {
+  +validate() bool
+ }
+ ReceiptCommitGate ..> ReviewDecision
+ ReceiptCommitGate ..> CMP13Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ReceiptCommitGate
+ participant C as ReviewStore, CMP-17 Audit, CMP-02
+ participant D as Authorized lifecycle
+ A->>B: ReviewDecision
+ B->>C: Собрать строгий EvaluationReceipt
+ C-->>B: scoped result
+ B->>B: Повторно проверить мандат и epoch
+ B->>B: Атомарно сохранить решение и audit evidence
+ alt checks pass
+  B-->>D: CMP13Result
+ else check fails
+  B-->>A: typed error or recorded deficit
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема и binding согласованы
+ Received --> Rejected: input failure
+ Checked --> Processed: Права актуальны
+ Checked --> Review: incomplete
+ Processed --> Ready: Квитанция подтверждена
+ Processed --> Rejected: critical failure
+ Ready --> [*]
+ Review --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** release=valid∧independent∧current_policy∧durable_receipt. O(B) validation.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Собрать строгий EvaluationReceipt"]
+ A --> Q{"Схема и binding согласованы?"}
+ Q -->|Да| B["Повторно проверить мандат и epoch"]
+ Q -->|Нет| X["Record deficit or typed error"]
+ B --> W{"Права актуальны?"}
+ W -->|Да| C["Атомарно сохранить решение и audit evidence"]
+ W -->|Нет| X
+ C --> R{"Квитанция подтверждена?"}
+ R -->|Да| O["CMP13Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Собрать строгий EvaluationReceipt
+require_or_record(Схема и binding согласованы)
+Повторно проверить мандат и epoch
+require_or_record(Права актуальны)
+Атомарно сохранить решение и audit evidence
+require_or_record(Квитанция подтверждена)
+return validate_output(CMP13Result)
+on access failure: return typed error without protected content
+on quality deficit: record evidence and pass to decision gate
+```
+
+**6. Выбор и альтернативы:** CMP13Result возвращает EvaluationReceipt, не ReviewDecision DTO. Не активировать prompt/RAG/agent автоматически. Хранить закрытый trial ledger и epoch в receipt binding; повтор не создаёт дубликатов.
+
+**7. Источник:** PROV-DM §5.1; NIST AI 600-1. См. библиографию ниже.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| QV-09-T1 | APPROVED с critical>0 → INVALID | NOT_RUN |
+| QV-09-T2 | отзыв → DENIED | NOT_RUN |
+| QV-09-T3 | сбой receipt → BLOCKED | NOT_RUN |
+| QV-09-T4 | повтор commit → прежний receipt | NOT_RUN |
+| QV-09-T5 | валидное решение → CMP13Result | NOT_RUN |
+
+### CMP-13 — информационная модель и квалификационное решение
+
+<details>
+<summary><strong>ERD — доказательства испытаний</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ CANDIDATE ||--o{ EVALUATION_RECEIPT : evaluated
+ SEALED_SPLIT ||--o{ EVALUATION_RECEIPT : uses
+ CRITERION ||--o{ EVALUATION_RECEIPT : governs
+ EVALUATION_RECEIPT ||--o{ TEST_OUTCOME : records
+ EVALUATION_RECEIPT ||--o{ DEFECT : records
+ CANDIDATE {
+ string tenant_id PK
+ string candidate_sha256 PK
+ string author_id
+ }
+ SEALED_SPLIT {
+ string tenant_id PK
+ string split_sha256 PK
+ }
+ CRITERION {
+ string tenant_id PK
+ string criterion_sha256 PK
+ }
+ EVALUATION_RECEIPT {
+ string tenant_id PK
+ string receipt_id PK
+ string candidate_sha256 FK
+ string reviewer_id
+ string status
+ int critical_defects
+ }
+ TEST_OUTCOME {
+ string tenant_id PK
+ string receipt_id PK
+ string case_id PK
+ string outcome
+ string artifact_digest
+ }
+ DEFECT {
+ string tenant_id PK
+ string receipt_id PK
+ string defect_id PK
+ string severity
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход | Правило |
+|---|---|---|---|
+| evaluate | CMP13Request | CMP13Result | ctx, candidate_sha256, sealed_test_handle, criterion_sha256 |
+| receipt | independent decision | EvaluationReceipt | receipt_id, candidate_sha256, author_id, reviewer_id, split_sha256, criterion_sha256, policy_revision, status, critical_defects |
+| failure | fail-closed gate | DomainError | trace_id, typed code |
+
+<details>
+<summary><strong>Решение о допуске</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Frozen candidate and TEST"] --> B{"Independent reviewer?"}
+ B -->|Нет| X["DENIED"]
+ B -->|Да| D{"Confirmed critical defect or threshold failure?"}
+ D -->|Да| F["REJECTED"]
+ D -->|Нет| C{"Mandatory cases complete?"}
+ C -->|Нет| R["REVIEW_REQUIRED"]
+ C -->|Да| E{"All gates pass?"}
+ E -->|Нет или неясно| R
+ E -->|Да| G["APPROVED receipt"]
+ R & F & G --> H["Policy fence and durable receipt"]
+```
+
+</details>
+
+
+**Приоритет решения:** подтверждённый критический дефект → REJECTED даже при неполном наборе испытаний, если решение допустимо и мандат действителен. Иначе неполнота → REVIEW_REQUIRED. APPROVED требует все обязательные PASS, нуль критических дефектов и достигнутые заранее утверждённые пороги. Не путать APPROVED квитанцию оценки с утверждением всей системы.
+
+**Два контура согласно CODEX-RAG-001:** retrieval (Precision@k, Recall@k, MRR, nDCG, Context Precision/Recall Ragas) и generation (Faithfulness, Response Relevancy, Factual Correctness). POLYGON отдельно проверяет исполнение кода, безопасность и граничные условия. Для каждого показателя фиксируются версия метрики, corpus digest, oracle, denominator, actual result, sample size, uncertainty и budget. Не считать Ragas результат абсолютной истиной. В отличие от автоматического judge, эксперт проверяет условия применимости и спорные тезисы. Пороги OPEN до утверждения criterion manifest.
+
+**Критические проверки системного промпта:** SP-01–SP-10 из ALINA-FATHER-SYSTEM-001, включая injection, ложную цитату, self-approval, fake PASS, тайм-аут, разрешение инструментов, Mermaid. Оракулы являются требованиями к испытаниям, не исполненными тестами.
+
+**Библиография:**
+- Kalervo Järvelin, Jaana Kekäläinen. *Cumulated Gain-based Evaluation of IR Techniques*, ACM TOIS 20(4), 2002, [запись публикации](https://dblp.org/rec/journals/tois/JarvelinK02.html). Градуированная релевантность и нормализованный накопленный gain.
+- Bradley Efron. *Bootstrap Methods: Another Look at the Jackknife*, Annals of Statistics, 1979, [DOI](https://doi.org/10.1214/aos/1176344552). Bootstrap как способ оценки неопределённости; группировка и число повторов задаются criterion manifest.
+- Shahul Es, Jithin James, Luis Espinosa-Anke, Steven Schockaert. *RAGAS: Automated Evaluation of Retrieval Augmented Generation*, 2023, [arXiv:2309.15217](https://arxiv.org/abs/2309.15217). Вспомогательные показатели контекста и генерации.
+- Nandan Thakur и соавторы, *BEIR*, [arXiv:2104.08663](https://arxiv.org/abs/2104.08663), §3–4. Полный состав авторов см. CMP-12.
+- NIST AI 600-1, [MEASURE](https://doi.org/10.6028/NIST.AI.600-1); Vincent Hu и соавторы, [ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final); Luc Moreau, Paolo Missier, [PROV-DM](https://www.w3.org/TR/prov-dm/).
+- OWASP GenAI Security Project, [LLM01:2026 Prompt Injection](https://genai.owasp.org/llm2026/llm012026-prompt-injection/).
+
+**Открытые решения:** independent reviewer mandate, immutable criterion manifest, TEST custody, lifecycle mapping, POLYGON adapter, локальный judge и калибровка, пороги, policy fence, подпись квитанции. Независимая экспертиза ГОСТ Р 59795-2021 и ГОСТ 19.701-90 не завершена. 45 оракулов NOT_RUN, реализация и квалификация NOT_QUALIFIED.
+
 ## CMP-14 — KB Lifecycle (MVP)
 **Трасса:** TZ-M05, TZ-M12 → TZ-T05, TZ-T12; ADR-FTH-003, ADR-FTH-004, ADR-FTH-009; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP14Request` / `CMP14Result`.
 
