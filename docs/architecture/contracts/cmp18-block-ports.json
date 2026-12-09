@@ -1,0 +1,80 @@
+{
+  "component": "CMP-18",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp18-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "18.01",
+      "method": "authorizeAttestation",
+      "input": "CMP18Request",
+      "output": "AuthorizedAttestation",
+      "receiver": "18.02",
+      "error": "DomainError",
+      "invariants": "Проверить отдельный attest mandate, tenant и актуальную policy; read не разрешает подпись."
+    },
+    {
+      "id": "18.02",
+      "method": "pinArtifact",
+      "input": "AuthorizedAttestation",
+      "output": "PinnedArtifact",
+      "receiver": "18.03",
+      "error": "DomainError",
+      "invariants": "Серверный immutable locator; потоковый SHA-256 и размер; запрет произвольного пути/URL."
+    },
+    {
+      "id": "18.03",
+      "method": "resolveProvenance",
+      "input": "PinnedArtifact",
+      "output": "CompleteProvenanceGraph",
+      "receiver": "18.04",
+      "error": "DomainError",
+      "invariants": "Итеративный DFS с цветами, точные версии Entity/Activity/Agent; цикл, неполнота или превышение лимита блокируют выпуск."
+    },
+    {
+      "id": "18.04",
+      "method": "verifyDependencies",
+      "input": "CompleteProvenanceGraph",
+      "output": "VerifiedProvenanceInputs",
+      "receiver": "18.05",
+      "error": "DomainError",
+      "invariants": "Сверить множество SBOM с фактическими зависимостями, модель и лицензию; неизвестное → REVIEW_REQUIRED."
+    },
+    {
+      "id": "18.05",
+      "method": "canonicalizeManifest",
+      "input": "VerifiedProvenanceInputs",
+      "output": "CanonicalProvenance",
+      "receiver": "18.06",
+      "error": "DomainError",
+      "invariants": "Сортировать зависимости по стабильным ключам, JCS и SHA-256 массива; digest семи полей без manifest_sha256; добавить восьмое поле."
+    },
+    {
+      "id": "18.06",
+      "method": "signAndVerify",
+      "input": "CanonicalProvenance",
+      "output": "VerifiedAttestationSignature",
+      "receiver": "18.07",
+      "error": "DomainError",
+      "invariants": "Подписать canonical полный manifest с domain separation и tenant binding; проверить trust chain, algorithm allowlist, отзыв ключа."
+    },
+    {
+      "id": "18.07",
+      "method": "commitAttestation",
+      "input": "VerifiedAttestationSignature",
+      "output": "CommittedAttestation",
+      "receiver": "18.08",
+      "error": "DomainError",
+      "invariants": "Pending невидим, уникальный ключ и CAS, обязательная квитанция CMP-17 для точного digest, затем committed; повтор не меняет digest."
+    },
+    {
+      "id": "18.08",
+      "method": "releaseAttestation",
+      "input": "CommittedAttestation",
+      "output": "CMP18Result",
+      "receiver": "Authorized caller",
+      "error": "DomainError",
+      "invariants": "Повторно проверить digest, подпись, доступ всех зависимостей, policy и epoch; возвращать только canonical DTO; история неизменна."
+    }
+  ]
+}
