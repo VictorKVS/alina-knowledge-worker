@@ -80,6 +80,92 @@ sequenceDiagram
 - Отрицательный oracle: CONFLICT on reused key with different SHA; DENIED before read.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `JobReceipt`, привязанный к `job_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T01, TZ-T08; runtime NOT_RUN.
 
+### Декомпозиция IDEF0/ICOM — A1.1 (CMP-01)
+Статус: проектное уточнение 09.12.2026; не runtime. Граница родительского CMP-01: вход — UserRequest, выход — JobReceipt/DomainError; управление — TZ-M01/M08, policy, лимиты и версия контракта; механизм — Gateway, IAM, JobStore, Audit. Никаких прямых обращений клиентского браузера к хранилищам.
+
+```mermaid
+flowchart TD
+ U[Клиент] --> A[01.01 Приём запроса]
+ A --> B[01.02 Доверенный контекст]
+ B --> C[01.03 Проверка контракта]
+ C --> D[01.04 Авторизация]
+ D --> E[01.05 Идемпотентная запись]
+ E --> F[01.06 Квитанция и ответ]
+ P[Политика и лимиты] --> A & C & D & E
+ I[IAM] --> B & D
+ E --> S[(JobStore)]
+ F --> U
+ A & B & C & D & E -->|отказ| F
+```
+
+| ID | Вход | Управление | Механизм | Выход |
+|---|---|---|---|---|
+| 01.01 | HTTP запрос | лимиты тела, времени, типа | ingress | ограниченный запрос либо отказ |
+| 01.02 | credential, запрос | доверенная конфигурация IAM | identity adapter | ServerContext либо отказ |
+| 01.03 | контекст, action, resource_id, key | JSON Schema, JCS, лимиты | validator | CMP01Request с серверным digest |
+| 01.04 | CMP01Request | scope, policy revision, epoch | CMP-02 | разрешение либо DENIED |
+| 01.05 | разрешённый запрос | уникальность tenant/key, повторная проверка epoch | транзакционный JobStore | ранее созданная или новая квитанция либо CONFLICT |
+| 01.06 | результат/ошибка | обязательная квитанция, минимизация данных | CMP-17, response adapter | CMP01Result |
+
+### Схема данных и состояния допуска
+```mermaid
+erDiagram
+ TENANT ||--o{ JOB : owns
+ JOB ||--|| ADMISSION_RECEIPT : has
+ TENANT {
+ string tenant_id PK
+ }
+ JOB {
+ string tenant_id PK
+ string job_id PK
+ string idempotency_key
+ string request_sha256
+ }
+ ADMISSION_RECEIPT {
+ string tenant_id PK
+ string job_id PK
+ string audit_ref
+ }
+```
+Уникальность (tenant_id,idempotency_key); FK квитанции (tenant_id,job_id). Логическая модель, не миграция БД. Идентификатор ресурса проверяется в tenant scope; ключ не является секретом или полномочием.
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Validated: valid context and schema
+ Received --> Rejected: invalid
+ Validated --> Authorized: allow
+ Validated --> Rejected: deny
+ Authorized --> Committed: atomic job and receipt
+ Authorized --> Replayed: same digest and current permission
+ Authorized --> Rejected: conflict or stale policy
+ Committed --> Responded
+ Replayed --> Responded
+ Rejected --> [*]
+ Responded --> [*]
+```
+
+### Описание алгоритма допуска
+01.01 ограничивает размер до разбора; прекращает чтение при превышении лимита, не создаёт job. 01.02 получает principal и tenant только из проверенного серверного контекста. 01.03 отклоняет неизвестные поля и недопустимые значения; SHA-256 вычисляется сервером от канонического представления семантических полей запроса, не доверяется клиентскому хешу. Точный профиль канонизации и включения полей требует ADR до кода. 01.04 выполняет проверку действия INGEST/QUERY и ресурса через CMP-02 перед поиском прежней записи. 01.05 в транзакции сопоставляет ключ и digest; совпадение возвращает прежнюю квитанцию после проверки текущих полномочий; несовпадение — CONFLICT, без новой записи. При гонке используется уникальное ограничение и повторное чтение в новой транзакции. Отзыв полномочий блокирует выдачу; механизм согласования epoch и commit требует отдельного доказательства, простая повторная проверка не гарантирует атомарности. 01.06 не раскрывает внутренние исключения, содержимое документа, credentials или чужие идентификаторы.
+
+Инварианты: максимум одна запись на tenant/key; нет успешного ответа без durable receipt; запрет доступа действует также при replay; ошибка не инициирует новую обработку; tenant из JSON не заменяет серверный context. При n байтах входа parsing/hash требуют O(n), сортировка k ключей JCS — O(k log k) сравнений на объект; индексированное обращение к БД зависит от выбранного индекса, для B-tree ориентир O(log N), без учёта блокировок и I/O. Лимиты и показатели не измерены.
+
+### Тестовые оракулы по схеме (до кода)
+| ID | Стимул | Ожидаемый результат | Статус |
+|---|---|---|---|
+| GW-01 | тело выше лимита | отказ до parsing и записи | NOT_RUN |
+| GW-02 | недоверенный или подменённый context | отказ, ноль job | NOT_RUN |
+| GW-03 | неизвестное поле/action | validation failure | NOT_RUN |
+| GW-04 | deny scope или revoked epoch | отказ до чтения job | NOT_RUN |
+| GW-05 | два параллельных одинаковых запроса | ровно один job, одинаковый ID | NOT_RUN |
+| GW-06 | одинаковый ключ, разный digest | CONFLICT, одна запись | NOT_RUN |
+| GW-07 | одинаковый ключ у разных tenants | отсутствие cross-tenant disclosure | NOT_RUN |
+| GW-08 | отказ записи квитанции | нет успешного ответа | NOT_RUN |
+| GW-09 | отзыв после allow перед commit | отсутствие неавторизованного результата | NOT_RUN |
+| GW-10 | потерян ответ после commit, повтор | прежний job при действующих полномочиях | NOT_RUN |
+
+Источники: Roy T. Fielding, Mark Nottingham, Julian Reschke, [RFC 9110 §9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) — различие идемпотентного эффекта и повторного HTTP ответа; прикладной ключ — собственное решение ALINA. Anders Rundgren, Bryce Jordan, Samuel Erdtman, [RFC 8785 §3](https://www.rfc-editor.org/rfc/rfc8785.html#section-3) — детерминированная канонизация JSON. [NIST SP 800-162](https://csrc.nist.gov/pubs/sp/800/162/upd2/final) — атрибуты авторизации. Применимость ГОСТ и точные пункты ещё не подтверждены; не заявляется соответствие.
+
 ## CMP-02 — Identity Policy (MVP)
 **Трасса:** TZ-M01, TZ-M06, TZ-M12, TZ-M14 → TZ-T01, TZ-T06, TZ-T12, TZ-T14; ADR-FTH-004, ADR-FTH-009; источники: [ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final). Контракт: `CMP02Request` / `CMP02Result`.
 
