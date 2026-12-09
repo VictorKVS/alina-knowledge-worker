@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp14-blocks.schema.json",
+  "$defs": {
+    "AuthorizedPublication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle",
+        "deadline_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP14Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deadline_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PinnedKBCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "candidate",
+        "snapshot_handle"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedPublication"
+        },
+        "candidate": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/KBCandidate"
+        },
+        "snapshot_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ApprovedKBReview": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/EvaluationReceipt"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "APPROVED"
+            },
+            "critical_defects": {
+              "const": 0
+            }
+          }
+        }
+      ]
+    },
+    "ApprovedCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pinned",
+        "review"
+      ],
+      "properties": {
+        "pinned": {
+          "$ref": "#/$defs/PinnedKBCandidate"
+        },
+        "review": {
+          "$ref": "#/$defs/ApprovedKBReview"
+        }
+      }
+    },
+    "ReadyKBIndex": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/IndexManifest"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "READY"
+            }
+          }
+        }
+      ]
+    },
+    "VerifiedKBAssembly": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approved",
+        "graph",
+        "index",
+        "inventory_receipt"
+      ],
+      "properties": {
+        "approved": {
+          "$ref": "#/$defs/ApprovedCandidate"
+        },
+        "graph": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/GraphRevision"
+        },
+        "index": {
+          "$ref": "#/$defs/ReadyKBIndex"
+        },
+        "inventory_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "StagedKBRef": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/KBVersion"
+        },
+        {
+          "required": [
+            "review_receipt_id",
+            "source_versions"
+          ],
+          "properties": {
+            "status": {
+              "const": "APPROVED"
+            }
+          }
+        }
+      ]
+    },
+    "StagedKBVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assembly",
+        "version",
+        "stage_handle"
+      ],
+      "properties": {
+        "assembly": {
+          "$ref": "#/$defs/VerifiedKBAssembly"
+        },
+        "version": {
+          "$ref": "#/$defs/StagedKBRef"
+        },
+        "stage_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PublishedKBVersionRef": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/KBVersion"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "PUBLISHED"
+            }
+          }
+        }
+      ]
+    },
+    "PublishedKBReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "commit_receipt",
+        "outbox_event_id",
+        "ctx"
+      ],
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/PublishedKBVersionRef"
+        },
+        "commit_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outbox_event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ctx": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ServerContext"
+        }
+      }
+    },
+    "PublishedKBResult": {
+      "allOf": [
+        {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP14Result"
+        },
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/PublishedKBVersionRef"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AuthorizedLifecycleCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "kb_id",
+        "version",
+        "expected_manifest_sha256",
+        "action",
+        "reason",
+        "authorization_handle"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ServerContext"
+        },
+        "kb_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_manifest_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "action": {
+          "enum": [
+            "DEPRECATE",
+            "REVOKE"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "LifecycleReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "action",
+        "commit_receipt",
+        "invalidation_event_id",
+        "retention_policy_revision"
+      ],
+      "properties": {
+        "version": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/KBVersion"
+        },
+        "action": {
+          "enum": [
+            "DEPRECATE",
+            "REVOKE"
+          ]
+        },
+        "commit_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "invalidation_event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retention_policy_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "REVOKE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "properties": {
+                  "status": {
+                    "const": "REVOKED"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "DEPRECATE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "properties": {
+                  "status": {
+                    "const": "DEPRECATED"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
