@@ -48,33 +48,25 @@ paths:
     post:
       tags: [Access]
       operationId: evaluatePolicy
-      summary: Compute versioned policy decision for authenticated caller
+      summary: Evaluate own scoped access, not a transferable authorization token
+      description: Server binds identity, purpose, tenant and policy snapshot. Only an authorized self-check receives a minimal audited decision; indeterminate evaluation fails closed.
       x-father-cmp: CMP-02
-      x-father-test: [IAM-T01, IAM-T02, IAM-T03]
+      x-father-test: [IAM-T01, IAM-T02, IAM-T03, TZ-T01, TZ-T06, TZ-T12, TZ-T14]
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [principal_id, tenant_id, action, resource_id, purpose, policy_revision]
-              properties:
-                principal_id: {type: string, minLength: 1}
-                tenant_id: {type: string, minLength: 1}
-                action: {type: string, minLength: 1}
-                resource_id: {type: string, minLength: 1}
-                purpose: {type: string, minLength: 1}
-                policy_revision: {type: string, minLength: 1}
-                kb_version: {type: string}
+            schema: {$ref: '#/components/schemas/PolicyCheckCommand'}
       responses:
         '200':
-          description: A decision; deny is an explicit decision, not HTTP 5xx
+          description: Current audited ALLOW or DENY for the authenticated caller only
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/PolicyDecision'}
+              schema: {$ref: '#/components/schemas/PolicyCheckReceipt'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
-        '503': {$ref: '#/components/responses/FailClosed'}
+        '403': {$ref: '#/components/responses/AdmissionError'}
+        '503': {$ref: '#/components/responses/AdmissionError'}
   /v1/kb/candidates:
     post:
       tags: [Knowledge]
@@ -215,6 +207,10 @@ components:
     Unauthenticated: {description: Authentication required}
     FailClosed: {description: Policy cannot be evaluated; never allow unrestricted fallback}
   schemas:
+    PolicyCheckCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/PolicyCheckCommand'
+    PolicyCheckReceipt:
+      $ref: './alina-core-draft.schema.json#/$defs/PolicyCheckReceipt'
     JobAdmissionCommand:
       $ref: './alina-core-draft.schema.json#/$defs/JobAdmissionCommand'
     JobReceipt:
