@@ -1,0 +1,80 @@
+{
+  "component": "CMP-21",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp21-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "21.01",
+      "method": "authorizeRun",
+      "input": "CMP21Request",
+      "output": "AuthorizedBacktest",
+      "receiver": "21.02",
+      "error": "DomainError",
+      "invariants": "Доверенный мандат, уникальный tenant/run_id, UTC и origin < horizon_end."
+    },
+    {
+      "id": "21.02",
+      "method": "pinVersions",
+      "input": "AuthorizedBacktest",
+      "output": "PinnedBacktestInputs",
+      "receiver": "21.03",
+      "error": "DomainError",
+      "invariants": "Точные dataset, split, algorithm, baseline, preprocessing, model и RAG index; отсутствие версии блокирует запуск."
+    },
+    {
+      "id": "21.03",
+      "method": "sealTemporalSplit",
+      "input": "PinnedBacktestInputs",
+      "output": "SealedTemporalSplit",
+      "receiver": "21.04",
+      "error": "DomainError",
+      "invariants": "Сортировка, train event_at и available_at ≤ origin; test event_at > origin и ≤ horizon_end; уникальные и непересекающиеся ID."
+    },
+    {
+      "id": "21.04",
+      "method": "isolatePredictor",
+      "input": "SealedTemporalSplit",
+      "output": "IsolatedPredictorInput",
+      "receiver": "21.05",
+      "error": "DomainError",
+      "invariants": "Отдельный payload только train и публичная на origin сетка; opaque target_ref не test ID; fit transforms только на train, sandbox без доступа к truth."
+    },
+    {
+      "id": "21.05",
+      "method": "sealForecasts",
+      "input": "IsolatedPredictorInput",
+      "output": "SealedPredictions",
+      "receiver": "21.06",
+      "error": "DomainError",
+      "invariants": "Candidate и frozen baseline на одинаковой сетке; finite predictions; seal до открытия фактов; run_id/split digest из доверенного orchestrator, не из predictor."
+    },
+    {
+      "id": "21.06",
+      "method": "matchTruth",
+      "input": "BacktestMatchInput",
+      "output": "MatchedForecastPairs",
+      "receiver": "21.07",
+      "error": "DomainError",
+      "invariants": "Evaluator получает sealed predictions и доверенный split handle; join один-к-одному, полное покрытие, без неизвестных значений или удаления ошибок."
+    },
+    {
+      "id": "21.07",
+      "method": "scoreForecasts",
+      "input": "MatchedForecastPairs",
+      "output": "ScoredBacktest",
+      "receiver": "21.08",
+      "error": "DomainError",
+      "invariants": "MAE = sum(abs(predicted-actual))/N; baseline MAE на тех же парах; N>0 и конечные значения, критерии заранее."
+    },
+    {
+      "id": "21.08",
+      "method": "commitBacktest",
+      "input": "ScoredBacktest",
+      "output": "CMP21Result",
+      "receiver": "Authorized caller",
+      "error": "DomainError",
+      "invariants": "Immutable pending/committed, durable CMP-17 receipt, повторная policy проверка; CANDIDATE/REVIEW_REQUIRED, не QUALIFIED."
+    }
+  ]
+}
