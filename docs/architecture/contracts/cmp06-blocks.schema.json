@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp06-blocks.schema.json",
+  "$defs": {
+    "AuthorizedDelta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "base_snapshot_handle",
+        "authorization_handle",
+        "base_digest"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP06Request"
+        },
+        "base_snapshot_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "ResolvedGround": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "claim_revision",
+        "canonical_digest",
+        "evidence",
+        "effective_scope"
+      ],
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "claim_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "canonical_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/EvidenceLink"
+          }
+        },
+        "effective_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      }
+    },
+    "GroundedDelta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "grounds"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedDelta"
+        },
+        "grounds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResolvedGround"
+          }
+        }
+      }
+    },
+    "ClaimNodeBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "node_id",
+        "canonical_digest"
+      ],
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "canonical_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "NodeProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grounded",
+        "nodes",
+        "projection_handle"
+      ],
+      "properties": {
+        "grounded": {
+          "$ref": "#/$defs/GroundedDelta"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClaimNodeBinding"
+          }
+        },
+        "projection_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ValidatedEdges": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "properties": {
+        "nodes": {
+          "$ref": "#/$defs/NodeProjection"
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/GraphEdge"
+          }
+        }
+      }
+    },
+    "GraphConflictRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "edge_id",
+        "from_claim_id",
+        "to_claim_id",
+        "ground_claim_ids",
+        "review_reason"
+      ],
+      "properties": {
+        "edge_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from_claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to_claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ground_claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "review_reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ConflictAwareProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "validated",
+        "conflicts"
+      ],
+      "properties": {
+        "validated": {
+          "$ref": "#/$defs/ValidatedEdges"
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphConflictRecord"
+          }
+        }
+      }
+    },
+    "GraphScopeBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "object_id",
+        "object_kind",
+        "effective_scope"
+      ],
+      "properties": {
+        "object_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "object_kind": {
+          "enum": [
+            "NODE",
+            "EDGE"
+          ]
+        },
+        "effective_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      }
+    },
+    "ScopedProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projection",
+        "bindings",
+        "policy_revision",
+        "revocation_epoch"
+      ],
+      "properties": {
+        "projection": {
+          "$ref": "#/$defs/ConflictAwareProjection"
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphScopeBinding"
+          }
+        },
+        "policy_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revocation_epoch": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "StagedRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scoped",
+        "revision",
+        "stage_handle",
+        "base_revision"
+      ],
+      "properties": {
+        "scoped": {
+          "$ref": "#/$defs/ScopedProjection"
+        },
+        "revision": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/GraphRevision"
+        },
+        "stage_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
