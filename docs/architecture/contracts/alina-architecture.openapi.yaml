@@ -17,6 +17,33 @@ tags:
   - name: Knowledge
   - name: Agents
 paths:
+  /v1/jobs:
+    post:
+      tags: [Access]
+      operationId: admitJob
+      summary: Admit an authenticated job, not execute or release its result
+      x-father-cmp: CMP-01
+      x-father-test: [TZ-T01, TZ-T08]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobAdmissionCommand'}
+      responses:
+        '202':
+          description: Durable admission receipt or authorized idempotent replay
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobReceipt'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/AdmissionError'}
+        '408': {$ref: '#/components/responses/AdmissionError'}
+        '409': {$ref: '#/components/responses/AdmissionError'}
+        '413': {description: Request exceeds configured byte limit}
+        '415': {description: Unsupported media type or content encoding}
+        '431': {description: Request headers exceed configured limit}
+        '503': {$ref: '#/components/responses/AdmissionError'}
   /v1/policy/decisions:
     post:
       tags: [Access]
@@ -178,11 +205,22 @@ components:
     kb_id: {name: kb_id, in: path, required: true, schema: {type: string, minLength: 1}}
     version: {name: version, in: path, required: true, schema: {type: string, minLength: 1}}
   responses:
+    AdmissionError:
+      description: Redacted domain error, no raw command or credential
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/DomainError'}
     Forbidden: {description: Authenticated caller lacks permission; no sensitive details}
     Conflict: {description: "Invalid version, lifecycle transition, or configuration fingerprint"}
     Unauthenticated: {description: Authentication required}
     FailClosed: {description: Policy cannot be evaluated; never allow unrestricted fallback}
   schemas:
+    JobAdmissionCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/JobAdmissionCommand'
+    JobReceipt:
+      $ref: './alina-core-draft.schema.json#/$defs/JobReceipt'
+    DomainError:
+      $ref: './alina-core-draft.schema.json#/$defs/DomainError'
     PolicyDecision:
       $ref: './alina-core-draft.schema.json#/$defs/PolicyDecision'
     KBCandidate:
