@@ -1,0 +1,98 @@
+{
+  "component": "CMP-10",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp10-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "10.01",
+      "method": "authorizeRun",
+      "input": "CMP10Request",
+      "output": "AuthorizedRun",
+      "receiver": "10.02",
+      "error": "DomainError",
+      "invariants": "Проверить CMP-02 и актуальный AgentBinding, цель, субъект, tenant, срок и scope; не принимать config как доказательство допуска."
+    },
+    {
+      "id": "10.02",
+      "method": "pinManifest",
+      "input": "AuthorizedRun",
+      "output": "PinnedRun",
+      "receiver": "10.03",
+      "error": "DomainError",
+      "invariants": "Авторитетный APPROVED manifest CMP-15, PUBLISHED KB, APPROVED prompt/RAG и оценочная квитанция CMP-13; сверить digest и все зависимости; отсутствие → BLOCKED."
+    },
+    {
+      "id": "10.03",
+      "method": "scopeMemory",
+      "input": "PinnedRun",
+      "output": "ScopedMemory",
+      "receiver": "10.04",
+      "error": "DomainError",
+      "invariants": "Разрешить память через SessionStore по tenant/principal/purpose/scope/TTL/digest; только UNVERIFIED_CONTEXT, не доказательство; не переносить между сессиями."
+    },
+    {
+      "id": "10.04",
+      "method": "planRun",
+      "input": "ScopedMemory",
+      "output": "ExecutableRun",
+      "receiver": "10.05",
+      "error": "DomainError",
+      "invariants": "Ограниченный автомат, immutable workflow revision, монотонный deadline, максимум 10 попыток tool и 2 retry; счётчики не сбрасываются."
+    },
+    {
+      "id": "10.05",
+      "method": "executeTools",
+      "input": "ExecutableRun",
+      "output": "RetrievedContext",
+      "receiver": "10.06",
+      "error": "DomainError",
+      "invariants": "Allowlist и CMP-02 до каждого вызова; аргументы строго типизированы, operation key; CMP-08/09, recheck receipt; считать и неудачные попытки."
+    },
+    {
+      "id": "10.06",
+      "method": "buildPrompt",
+      "input": "RetrievedContext",
+      "output": "BoundedPrompt",
+      "receiver": "10.07",
+      "error": "DomainError",
+      "invariants": "Pinned template, отделить инструкции от недоверенного текста и памяти; разрешить evidence из canonical store; полный input/output budget, не давать данным управление инструментами."
+    },
+    {
+      "id": "10.07",
+      "method": "inferLocally",
+      "input": "BoundedPrompt",
+      "output": "DraftProposals",
+      "receiver": "10.08",
+      "error": "DomainError",
+      "invariants": "Локальная LLM без egress/tools, constrained decoding; ограничить output tokens, deadline и причины остановки; частичный ответ не считать полным."
+    },
+    {
+      "id": "10.08",
+      "method": "validateDraft",
+      "input": "DraftProposals",
+      "output": "ValidatedDraft",
+      "receiver": "10.09",
+      "error": "DomainError",
+      "invariants": "Строгий ReportClaim, exact source/locator/digest и ACL; OBSERVATION/INTERPRETATION требуют оснований; UNKNOWN при отсутствии; семантическая проверка и review, не повышать статус автоматически."
+    },
+    {
+      "id": "10.09",
+      "method": "resolveReview",
+      "input": "ValidatedDraft",
+      "output": "ReviewDisposition",
+      "receiver": "10.10",
+      "error": "DomainError",
+      "invariants": "Человек только с действующим мандатом; отмена/отзыв/истечение прекращают разрешающий путь; READY_DRAFT не публикация, неизвестность → REVIEW_REQUIRED."
+    },
+    {
+      "id": "10.10",
+      "method": "commitDraft",
+      "input": "ReviewDisposition",
+      "output": "CMP10Result",
+      "receiver": "CMP-01 / CMP-17",
+      "error": "DomainError",
+      "invariants": "Durable run/audit receipt и authoritative epoch fence; повторная проверка зависимостей; BLOCKED/CANCELLED не раскрывают claims при потере доступа; идемпотентность и reconciliation."
+    }
+  ]
+}
