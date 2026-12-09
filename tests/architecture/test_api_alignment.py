@@ -84,3 +84,39 @@ class Alignment(unittest.TestCase):
         ctx={"principal_id":"p","tenant_id":"t","purpose":"research","policy_revision":"rev","revocation_epoch":2,"trace_id":"trace"}
         command={"action":"QUERY","resource_id":"r"}
         self.assertTrue(validator("CMP02Request").is_valid(dict(command,ctx=ctx)))
+
+    def test_kb_lifecycle_commands(self):
+        digest="a"*64
+        commands={
+            "KBCreateCommand":{"kb_id":"kb","sources":[{"source_id":"s","edition_id":"e","sha256":digest}],"graph_revision":"g","index_revision":"i"},
+            "KBReviewCommand":{"candidate_sha256":digest,"evaluation_receipt_id":"ev","decision":"APPROVED"},
+            "KBPublishCommand":{"candidate_sha256":digest,"review_receipt_id":"rev","expected_active_version":"NONE"},
+            "KBRevokeCommand":{"expected_manifest_sha256":digest,"reason":"superseded"}
+        }
+        # Exact SourceVersionRef fixture follows canonical required fields.
+        props=S["$defs"]["SourceVersionRef"]["properties"]
+        commands["KBCreateCommand"]["sources"]=[{k:(digest if "sha256" in k else "v1") for k in S["$defs"]["SourceVersionRef"]["required"]}]
+        for name,cmd in commands.items():
+            with self.subTest(name=name):
+                v=validator(name)
+                self.assertTrue(v.is_valid(cmd),list(v.iter_errors(cmd)))
+                for field in ("ctx","tenant_id","actor_id","reviewer_id","policy_revision","revocation_epoch","status","revoked_at"):
+                    self.assertFalse(v.is_valid(dict(cmd,**{field:"forged"})))
+                for key in cmd:
+                    self.assertFalse(v.is_valid({k:v for k,v in cmd.items() if k!=key}))
+    def test_kb_lifecycle_routes(self):
+        routes=[("/v1/kb/candidates","KBCreateCommand","202","KBCandidateReceipt"),
+                ("/v1/kb/{kb_id}/versions/{version}/review","KBReviewCommand","200","ReviewDecision"),
+                ("/v1/kb/{kb_id}/versions/{version}/publish","KBPublishCommand","200","KBVersion"),
+                ("/v1/kb/{kb_id}/versions/{version}/revoke","KBRevokeCommand","200","KBRevocationReceipt")]
+        for path,command,status,receipt in routes:
+            op=A["paths"][path]["post"]
+            self.assertEqual(op["requestBody"]["content"]["application/json"]["schema"]["$ref"],"#/components/schemas/"+command)
+            self.assertEqual(op["responses"][status]["content"]["application/json"]["schema"]["$ref"],"#/components/schemas/"+receipt)
+            self.assertTrue({"400","401","403","409","503"}<=set(op["responses"]))
+    def test_kb_revocation_receipt(self):
+        v=validator("KBRevocationReceipt")
+        receipt={"kb_id":"kb","version":"v1","revocation_epoch":1,"status":"REVOKED"}
+        self.assertTrue(v.is_valid(receipt))
+        self.assertFalse(v.is_valid(dict(receipt,revocation_epoch=0)))
+        self.assertFalse(v.is_valid(dict(receipt,status="PUBLISHED")))
