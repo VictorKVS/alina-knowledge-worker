@@ -166,6 +166,95 @@ stateDiagram-v2
 
 Источники: Roy T. Fielding, Mark Nottingham, Julian Reschke, [RFC 9110 §9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) — различие идемпотентного эффекта и повторного HTTP ответа; прикладной ключ — собственное решение ALINA. Anders Rundgren, Bryce Jordan, Samuel Erdtman, [RFC 8785 §3](https://www.rfc-editor.org/rfc/rfc8785.html#section-3) — детерминированная канонизация JSON. [NIST SP 800-162](https://csrc.nist.gov/pubs/sp/800/162/upd2/final) — атрибуты авторизации. Применимость ГОСТ и точные пункты ещё не подтверждены; не заявляется соответствие.
 
+### CMP-01.01 — Приём HTTP-запроса. Описание алгоритма ALINA-CMP01-ALG01
+Редакция 0.1, 09.12.2026, проектная документация томов 07–08. Статус REVIEW_REQUIRED. Трасса TZ-M01/M08 → TZ-T01/T08 → GW-01. Владелец результата — CMP-01; обработка каждого запроса синхронна до передачи 01.02. Структура подраздела соответствует пяти разделам ГОСТ Р 59795-2021 п.10.1.2; формальное обозначение документа устанавливает ведомость по ГОСТ 34.201-2020. Код ALINA-CMP01-ALG01 — внутренний, не утверждённое ЕСПД-обозначение.
+
+#### 1. Назначение и характеристики
+Преобразовать недоверенное входящее HTTP-сообщение в ограниченный по ресурсам транспортный конверт. Обеспечить ранний отказ без разбора JSON, вызова LLM, IAM, записи jobs или чтения пользовательских данных. Вызов: каждое новое входящее обращение; завершение: корректно полученное сообщение, отказ либо отмена связи. Объект — локальный входной API; обработка самой команды выполняется в 01.02–06. Не подменяет TLS, HTTP parser и авторизацию.
+
+#### 2. Используемая информация
+| ID / переменная | Тип, единица | Источник → потребитель | Ограничение и жизненный цикл |
+|---|---|---|---|
+| I01 method, target | HTTP method, URI | браузер/API-клиент → router | недоверенные; allowlist маршрутов из конфигурации |
+| I02 headers | последовательность пар bytes | HTTP adapter → framing/metadata validator | ограничение суммарных байтов и числа полей; не объединять конфликтующие framing headers самостоятельно |
+| I03 body_stream | поток bytes | HTTP adapter → bounded reader | одноразовый; HTTP framing подтверждает адаптер |
+| I04 declared_length | uint или absent, байт | validated framing → bounded reader | необязателен при разрешённом chunked; не источник фактического размера |
+| I05 credential | opaque bytes или absent | header/session adapter → 01.02 | не журналировать; не декодировать в 01.01 |
+| I06 start | monotonic instant | серверные часы → deadline guard | устанавливается один раз |
+| I07 config | immutable limits snapshot | локальный config manager → все проверки | доверенная версия; валидируется при старте, не задаётся клиентом |
+
+**Условно-постоянные параметры, не прошитые числа:** Bmax (макс. body bytes), Hmax (макс. header bytes), Hcount (число заголовков), Tmax (общий deadline, секунды), Cmax (макс. одновременно принятых запросов), ChunkMax (макс. размер чтения), route_allowlist, media_allowlist, config_revision. Все положительные целые кроме Tmax (положительная длительность), множеств и версии. Численные значения определяются утверждённым профилем маршрута и нагрузочным испытанием, не изобретены. Сжатые тела запрещаются до отдельного решения о безопасной декомпрессии; это кандидатное ограничение, не замена утверждённого ADR.
+
+**Постоянные в алгоритме:** 0 — начальное число принятых байтов; HTTP-классы ошибок определяются RFC. **Переменные исполнения:** n:uint bytes=0, remaining:uint=Bmax-n, chunk:bytes, now:monotonic instant, deadline=start+Tmax, slot:opaque permit/none, buffer: bounded bytes, trace_id:server generated opaque identifier. Ни одна переменная не глобальна на запрос; счётчик permits общий для процесса и атомарный. Конфигурация фиксирована на время запроса.
+
+#### 3. Результаты решения
+| ID | Формат | Адресат | Условие выдачи |
+|---|---|---|---|
+| O01 | TransportEnvelope(method,target,validated metadata,body,credential,trace_id,config_revision) | 01.02 | framing завершён, лимиты соблюдены; это проектный внутренний DTO, не изменение CMP01Request |
+| O02 | TransportReject(http_status,trace_id) | 01.06 → клиент | неверный маршрут/формат/размер/время/перегрузка; без raw header/body |
+| O03 | AdmissionMetric(outcome,elapsed,bytes) | CMP-17 | минимизированные агрегаты без credentials/body; не квитанция job |
+| O04 | release permit | локальный admission limiter | при ошибке/отмене; при success владение permit передаётся pipeline и освобождается в 01.06 |
+
+#### 4. Математическое описание
+Для последовательности транспортных фрагментов c_i, n_j=sum_{i=1..j}|c_i|. Допуск требует n_j ≤ Bmax для каждого j, t_j < deadline, а также подтверждённое завершение framing. Проверка длины при наличии L: n_final=L. Инвариант 0≤n≤Bmax и buffer length=n; переполнение исключается сравнением |chunk| > Bmax-n перед сложением. Deadline абсолютный, а не сбрасываемый inactivity timeout. Память одного запроса O(Bmax+Hmax+ChunkMax), суммарно O(Cmax*(Bmax+Hmax+ChunkMax)) при ограничении адаптера и соблюдении владения permit. Время O(H+n) обработки данных без ожидания сети; ожидание ограничено Tmax, если чтение отменяемо. Реальные накладные расходы сервера измеряются отдельно. Для загрузок больше Bmax самостоятельный streaming upload протокол требует отдельного контрактного решения.
+
+#### 5. Алгоритм решения
+Схема программы: терминатор (ГОСТ 19.701-90 п.3.4.2), данные (3.1.1.1), процесс (3.2.1.1), решение (3.2.2.4), управляющие линии (3.3). Mermaid — представление этих типов символов для GitHub; проверка графического соответствия ЕСПД отдельна.
+
+```mermaid
+flowchart TD
+ S([Начало]) --> I[/Метаданные и поток HTTP/]
+ I --> V{Маршрут, framing, заголовки допустимы?}
+ V -->|Нет| R[Выбрать код отказа]
+ V -->|Да| P{Permit получен?}
+ P -->|Нет| R
+ P -->|Да| N[n=0; deadline=start+Tmax]
+ N --> D{Deadline истёк?}
+ D -->|Да| R
+ D -->|Нет| C[Прочитать ограниченный фрагмент]
+ C --> K{Ошибка чтения или framing?}
+ K -->|Да| R
+ K -->|Нет| B{Размер больше Bmax-n?}
+ B -->|Да| R
+ B -->|Нет| A[Добавить фрагмент; увеличить n]
+ A --> E{Сообщение завершено?}
+ E -->|Нет| D
+ E -->|Да| Q{Deadline и длина допустимы?}
+ Q -->|Нет| R
+ Q -->|Да| O[/Конверт для 01.02; передать permit/]
+ R --> F[Очистить буфер; освободить permit если получен]
+ F --> X[/Отказ для 01.06/]
+ O --> T([Конец])
+ X --> T
+```
+
+Псевдокод (не реализация):
+```text
+validate_headers_route_and_framing()
+reject declared_length > Bmax if present
+permit = try_acquire() or reject_overload
+buffer = bounded_buffer(Bmax)
+try:
+    while not framing_complete:
+        require monotonic_now() < deadline
+        chunk = read_at_most(ChunkMax, timeout=deadline-now)
+        require valid_progress_or_end(chunk)
+        require length(chunk) <= Bmax - n
+        buffer.append(chunk); n += length(chunk)
+    require monotonic_now() < deadline
+    require declared_length absent or n == declared_length
+    return transfer_envelope_and_permit_to_01_02()
+finally:
+    if ownership_not_transferred: clear_buffer_and_release()
+```
+Обработка ошибок/отмена выполняется даже при сбое адаптера; не возвращать успешный envelope после incomplete framing. Для HTTP/1.1 конфликт Transfer-Encoding/Content-Length отклоняется с закрытием соединения; протокольные ошибки делегируются проверенному HTTP server. Для 400/408/413/415 — RFC 9110 §15.5; перегрузка — 503, §15.6.4; неизвестный маршрут 404; неразрешённый метод 405 с Allow. Если соединение уже потеряно, ответ невозможен, фиксируется только локальный итог. 01.01 не возвращает JobReceipt.
+
+**Выбор:** потоковый ограниченный счётчик вместо чтения всего тела до проверки: ограничивает память и прекращает обработку сразу при превышении; вместо проверки одного Content-Length учитывает chunked и неполный запрос; вместо тайм-аута каждого фрагмента абсолютный deadline исключает бесконечную передачу малыми порциями. Альтернатива: spool на диск с квотами для крупных файлов, требует отдельного жизненного цикла, шифрования и очистки; не выбран для ограниченного конверта.
+
+**Контрольные примеры (до разработки):** T01 n=Bmax, valid EOS → O01; T02 n=Bmax+1 без declared length → 413; T03 declared_length > Bmax → ранний 413; T04 incomplete body → отказ/close; T05 timeout до EOS → 408/close; T06 unsupported media → 415; T07 permit exhausted → 503; T08 отмена → permit freed; T09 invalid HTTP framing → 400/close; T10 success → permit ownership передан 01.02, освобождён 01.06. Все NOT_RUN; в каждом отказе отсутствует job write и downstream dispatch.
+
+**Источники и применимость:** [ГОСТ Р 59795-2021, 10.1.2–10.1.7](https://e-ecolog.ru/docs/jUroNRie3iFWkQwD8TL3f/full) — структура описания алгоритма; [ГОСТ 19.701-90, разделы 3–4](https://www.swrit.ru/doc/espd/19.701-90.pdf) — обозначения схем; [ГОСТ 34.201-2020](https://protect.gost.ru/gost/details/765f2a29-e368-4e1e-9eed-aeb1dc36a924) — комплектность документации; Roy T. Fielding, Mark Nottingham, Julian Reschke, [RFC 9110 §15](https://www.rfc-editor.org/rfc/rfc9110.html#section-15), [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3) — HTTP семантика и framing. Проектные лимиты и алгоритм bounded reader — инженерное решение ALINA; не нормативные значения. Формальная приёмка схемы/параметров, ADR согласования и испытания не выполнены.
+
 ## CMP-02 — Identity Policy (MVP)
 **Трасса:** TZ-M01, TZ-M06, TZ-M12, TZ-M14 → TZ-T01, TZ-T06, TZ-T12, TZ-T14; ADR-FTH-004, ADR-FTH-009; источники: [ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final). Контракт: `CMP02Request` / `CMP02Result`.
 
