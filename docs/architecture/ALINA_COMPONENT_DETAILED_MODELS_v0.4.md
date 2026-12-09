@@ -7833,6 +7833,1308 @@ sequenceDiagram
 - Отрицательный oracle: inaccessible block or count mismatch → not READY.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `IndexManifest`, привязанный к `revision`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T04, TZ-T15; runtime NOT_RUN.
 
+### CMP-07 — детализация 07.01–07.08 (09.12.2026)
+
+**Статус:** DESIGN / REVIEW_REQUIRED. TZ-M04/M15 → TZ-T04/T15, ADR-FTH-005/009. Embedding Indexer — векторная проекция разрешённых блоков. Лексический BM25 и графовая индексация рассматриваются как альтернативные профильные эксперименты, не расширяют текущий CMP07Request/Result. Доверенный оркестратор получает graph_revision от CMP-06 и составляет block_ids из разрешённой версии CMP-04. Один логический вектор на уникальный block_id для данного пространства.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Trusted orchestration"] --> B["07.01 InputGate"]
+ B --> C["07.02 SourceResolver"]
+ C --> D["07.03 ProfileGate"]
+ D --> E["07.04 BatchEncoder"]
+ E --> F["07.05 VectorValidator"]
+ F --> G["07.06 ProjectionBuilder"]
+ G --> H["07.07 ManifestVerifier"]
+ H --> I["07.08 CommitGate"]
+ I --> J["CMP-08: IndexManifest"]
+ B & C & D & E & F & G & H & I --> K["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** внутренние DTO несут tenant, snapshot, graph/model revision, policy revision, revocation epoch, deadline, trace_id и каноничные source references. Лимиты количества блоков, байтов, токенов, размерности, batch, VRAM/RAM, retries и SLO — OPEN, обязательны версионированный профиль и локальная модель. Вектор — потенциально чувствительная производная документа, ACL и изоляция распространяются на него и metadata. Fail closed, staging не доступен для поиска, никаких внешних API. Ошибка не активирует проекцию.
+
+#### CMP-07.01 — Авторизация задания и фиксация ревизий / ALINA-CMP07-ALG01
+
+**1. Назначение:** Авторизация задания и фиксация ревизий. Владелец CMP-07, трасса TZ-M04/M15, TZ-T04/T15, ADR-FTH-005/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP07Request | Policy, graph/model revision, pinned profile, deadline | AuthorizedJob → 07.02 | CMP-02 Policy, GraphStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| ctx | ServerContext | серверный контекст |
+| block_ids | string[] | входной перечень |
+| graph_revision | string | версия графа |
+| model_revision | string | версия модели |
+| epoch | uint | отзыв |
+
+**Источники:** вход предыдущего подблока, канонические блоки CMP-04, graph revision CMP-06, модель CMP-16, решения CMP-02; временные результаты IndexInputGate. **Постоянные:** ALG01, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** переменные таблицы в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** AuthorizedJob → 07.02. Ошибка → DomainError или явно REVIEW_REQUIRED по контракту, без READY. Аудит без текста и векторов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP07Request"] --> B["IndexInputGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, GraphStore"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedJob"| D["07.02"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class IndexInputGate {
+  +execute(CMP07Request input) TypedResult
+ }
+ class CMP07Request {
+  +validate() bool
+ }
+ class AuthorizedJob {
+  +validate() bool
+ }
+ IndexInputGate ..> CMP07Request
+ IndexInputGate ..> AuthorizedJob
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as IndexInputGate
+ participant C as CMP-02 Policy, GraphStore
+ participant D as 07.02
+ A->>B: CMP07Request
+ B->>C: Проверить DTO и бюджет
+ C-->>B: scoped result
+ B->>B: Разрешить мандат и tenant
+ B->>B: Загрузить зафиксированную ревизию графа
+ alt checks pass
+  B-->>D: AuthorizedJob
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Вход допустим
+ Received --> Rejected: input failure
+ Checked --> Processed: Доступ разрешён
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Ревизия доступна
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow = valid ∧ tenant_match ∧ current_epoch ∧ graph_resolved. O(N) для проверки списка.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и бюджет"]
+ A --> Q{"Вход допустим?"}
+ Q -->|Да| B["Разрешить мандат и tenant"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Доступ разрешён?"}
+ W -->|Да| C["Загрузить зафиксированную ревизию графа"]
+ W -->|Нет| X
+ C --> R{"Ревизия доступна?"}
+ R -->|Да| O["AuthorizedJob"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Проверить DTO и бюджет
+require(Вход допустим)
+Разрешить мандат и tenant
+require(Доступ разрешён)
+Загрузить зафиксированную ревизию графа
+require(Ревизия доступна)
+return validate_output(AuthorizedJob)
+on failure: isolate staging; return typed error or non-ready review
+```
+
+**6. Выбор и альтернативы:** Не доверять клиентскому tenant или текущему head. Список block_ids формирует доверенный оркестратор по разрешённому snapshot, не публичный клиент.
+
+**7. Источник:** W3C PROV-DM §5.1. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| IDX-01-T1 | нет block_ids → INVALID | NOT_RUN |
+| IDX-01-T2 | чужая ревизия → DENIED | NOT_RUN |
+| IDX-01-T3 | истёкший epoch → DENIED | NOT_RUN |
+| IDX-01-T4 | неизвестная версия → BLOCKED | NOT_RUN |
+| IDX-01-T5 | валидное задание → AuthorizedJob | NOT_RUN |
+
+#### CMP-07.02 — Разрешение блоков и контроль полноты / ALINA-CMP07-ALG02
+
+**1. Назначение:** Разрешение блоков и контроль полноты. Владелец CMP-07, трасса TZ-M04/M15, TZ-T04/T15, ADR-FTH-005/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedJob | Policy, graph/model revision, pinned profile, deadline | ResolvedCorpus → 07.03 | CMP-04 RepresentationStore, CMP-06 GraphStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| block_id | string | ключ блока |
+| fragment_sha256 | hex64 | эталон |
+| text | string | каноничный текст |
+| acl_scope | string[] | права |
+| expected_count | uint | число уникальных блоков |
+
+**Источники:** вход предыдущего подблока, канонические блоки CMP-04, graph revision CMP-06, модель CMP-16, решения CMP-02; временные результаты IndexSourceResolver. **Постоянные:** ALG02, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** переменные таблицы в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ResolvedCorpus → 07.03. Ошибка → DomainError или явно REVIEW_REQUIRED по контракту, без READY. Аудит без текста и векторов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedJob"] --> B["IndexSourceResolver"]
+ B -->|"Проверка"| C["CMP-04 RepresentationStore, CMP-06 GraphStore"]
+ C -->|"Scoped result"| B
+ B -->|"ResolvedCorpus"| D["07.03"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class IndexSourceResolver {
+  +execute(AuthorizedJob input) TypedResult
+ }
+ class AuthorizedJob {
+  +validate() bool
+ }
+ class ResolvedCorpus {
+  +validate() bool
+ }
+ IndexSourceResolver ..> AuthorizedJob
+ IndexSourceResolver ..> ResolvedCorpus
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as IndexSourceResolver
+ participant C as CMP-04 RepresentationStore, CMP-06 GraphStore
+ participant D as 07.03
+ A->>B: AuthorizedJob
+ B->>C: Нормализовать список без потери идентичности
+ C-->>B: scoped result
+ B->>B: Разрешить блоки и сверить версии с графом
+ B->>B: Проверить доступ к каждому фрагменту
+ alt checks pass
+  B-->>D: ResolvedCorpus
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Нет конфликтующих дублей
+ Received --> Rejected: input failure
+ Checked --> Processed: Все блоки целостны и относятся к snapshot
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Корпус полностью допустим
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** S=unique(block_ids), expected_count=|S|. O(N+B+G) при индексированных связях, B байты, G ссылки. Полнота относительно задания, не автоматически относительно всего графа.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Нормализовать список без потери идентичности"]
+ A --> Q{"Нет конфликтующих дублей?"}
+ Q -->|Да| B["Разрешить блоки и сверить версии с графом"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Все блоки целостны и относятся к snapshot?"}
+ W -->|Да| C["Проверить доступ к каждому фрагменту"]
+ W -->|Нет| X
+ C --> R{"Корпус полностью допустим?"}
+ R -->|Да| O["ResolvedCorpus"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Нормализовать список без потери идентичности
+require(Нет конфликтующих дублей)
+Разрешить блоки и сверить версии с графом
+require(Все блоки целостны и относятся к snapshot)
+Проверить доступ к каждому фрагменту
+require(Корпус полностью допустим)
+return validate_output(ResolvedCorpus)
+on failure: isolate staging; return typed error or non-ready review
+```
+
+**6. Выбор и альтернативы:** Не отбрасывать скрытые или непригодные блоки молча. Не индексировать FIGURE без пригодного текста. Для READY на весь corpus требуется отдельный авторитетный перечень, отсутствующий в публичном DTO.
+
+**7. Источник:** W3C PROV-DM §5.2. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| IDX-02-T1 | повтор ID → один ожидаемый элемент | NOT_RUN |
+| IDX-02-T2 | подменённый hash → CONFLICT | NOT_RUN |
+| IDX-02-T3 | скрытый блок → DENIED | NOT_RUN |
+| IDX-02-T4 | непригодный текст → REVIEW_REQUIRED | NOT_RUN |
+| IDX-02-T5 | валидный набор → expected_count равен уникальным IDs | NOT_RUN |
+
+#### CMP-07.03 — Фиксация модели и профиля представления / ALINA-CMP07-ALG03
+
+**1. Назначение:** Фиксация модели и профиля представления. Владелец CMP-07, трасса TZ-M04/M15, TZ-T04/T15, ADR-FTH-005/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ResolvedCorpus | Policy, graph/model revision, pinned profile, deadline | PinnedEmbeddingJob → 07.04 | CMP-16 Config, LocalEncoder |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| model_revision | string | версия из request |
+| weights_digest | hex64 | хеш весов |
+| tokenizer_digest | hex64 | хеш токенизатора |
+| D | uint | размер вектора |
+| metric | enum | метрика |
+| dtype | enum | тип элементов |
+
+**Источники:** вход предыдущего подблока, канонические блоки CMP-04, graph revision CMP-06, модель CMP-16, решения CMP-02; временные результаты EmbeddingProfileGate. **Постоянные:** ALG03, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** переменные таблицы в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** PinnedEmbeddingJob → 07.04. Ошибка → DomainError или явно REVIEW_REQUIRED по контракту, без READY. Аудит без текста и векторов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ResolvedCorpus"] --> B["EmbeddingProfileGate"]
+ B -->|"Проверка"| C["CMP-16 Config, LocalEncoder"]
+ C -->|"Scoped result"| B
+ B -->|"PinnedEmbeddingJob"| D["07.04"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class EmbeddingProfileGate {
+  +execute(ResolvedCorpus input) TypedResult
+ }
+ class ResolvedCorpus {
+  +validate() bool
+ }
+ class PinnedEmbeddingJob {
+  +validate() bool
+ }
+ EmbeddingProfileGate ..> ResolvedCorpus
+ EmbeddingProfileGate ..> PinnedEmbeddingJob
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as EmbeddingProfileGate
+ participant C as CMP-16 Config, LocalEncoder
+ participant D as 07.04
+ A->>B: ResolvedCorpus
+ B->>C: Разрешить неизменяемый профиль
+ C-->>B: scoped result
+ B->>B: Проверить размерность, pooling и metric
+ B->>B: Проверить токеновый предел и ресурсы
+ alt checks pass
+  B-->>D: PinnedEmbeddingJob
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Версии и digest совпадают
+ Received --> Rejected: input failure
+ Checked --> Processed: Профиль совместим с поиском
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Есть утверждённые лимиты
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** Space = (weights, tokenizer, preprocessing, pooling, D, metric, dtype). Несовместимые Space не смешивать. O(1) metadata + O(W) при хешировании весов.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить неизменяемый профиль"]
+ A --> Q{"Версии и digest совпадают?"}
+ Q -->|Да| B["Проверить размерность, pooling и metric"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Профиль совместим с поиском?"}
+ W -->|Да| C["Проверить токеновый предел и ресурсы"]
+ W -->|Нет| X
+ C --> R{"Есть утверждённые лимиты?"}
+ R -->|Да| O["PinnedEmbeddingJob"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Разрешить неизменяемый профиль
+require(Версии и digest совпадают)
+Проверить размерность, pooling и metric
+require(Профиль совместим с поиском)
+Проверить токеновый предел и ресурсы
+require(Есть утверждённые лимиты)
+return validate_output(PinnedEmbeddingJob)
+on failure: isolate staging; return typed error or non-ready review
+```
+
+**6. Выбор и альтернативы:** Не выбирать модель по mutable tag. Использовать локальный encoder с отдельной конфигурацией query/document, если требуется профилем. Смена модели требует нового индекса.
+
+**7. Источник:** Karpukhin et al. 2020 §3. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| IDX-03-T1 | неверный digest → CONFLICT | NOT_RUN |
+| IDX-03-T2 | размерность несовместима → BLOCKED | NOT_RUN |
+| IDX-03-T3 | нет лимита → BLOCKED | NOT_RUN |
+| IDX-03-T4 | смена model_revision → отдельный index namespace | NOT_RUN |
+| IDX-03-T5 | согласованный профиль → PinnedEmbeddingJob | NOT_RUN |
+
+#### CMP-07.04 — Токенизация и пакетная векторизация / ALINA-CMP07-ALG04
+
+**1. Назначение:** Токенизация и пакетная векторизация. Владелец CMP-07, трасса TZ-M04/M15, TZ-T04/T15, ADR-FTH-005/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| PinnedEmbeddingJob | Policy, graph/model revision, pinned profile, deadline | RawVectors → 07.05 | Local tokenizer, LocalEncoder |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| tokens | uint[] | токены блока |
+| batch_size | uint | профиль |
+| token_count | uint | измерение |
+| vector | float[] | выход модели |
+| deadline | instant | ограничение |
+
+**Источники:** вход предыдущего подблока, канонические блоки CMP-04, graph revision CMP-06, модель CMP-16, решения CMP-02; временные результаты BatchEncoder. **Постоянные:** ALG04, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** переменные таблицы в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** RawVectors → 07.05. Ошибка → DomainError или явно REVIEW_REQUIRED по контракту, без READY. Аудит без текста и векторов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["PinnedEmbeddingJob"] --> B["BatchEncoder"]
+ B -->|"Проверка"| C["Local tokenizer, LocalEncoder"]
+ C -->|"Scoped result"| B
+ B -->|"RawVectors"| D["07.05"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class BatchEncoder {
+  +execute(PinnedEmbeddingJob input) TypedResult
+ }
+ class PinnedEmbeddingJob {
+  +validate() bool
+ }
+ class RawVectors {
+  +validate() bool
+ }
+ BatchEncoder ..> PinnedEmbeddingJob
+ BatchEncoder ..> RawVectors
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as BatchEncoder
+ participant C as Local tokenizer, LocalEncoder
+ participant D as 07.05
+ A->>B: PinnedEmbeddingJob
+ B->>C: Токенизировать каноничные блоки
+ C-->>B: scoped result
+ B->>B: Сформировать ограниченные batches
+ B->>B: Вычислить векторы локально
+ alt checks pass
+  B-->>D: RawVectors
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Нет скрытого усечения
+ Received --> Rejected: input failure
+ Checked --> Processed: Бюджет CPU GPU RAM соблюдён
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Результат есть для каждого ID
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** K=ceil(N/batch_size), memory raw output=N·D·b. Время Σ T_encoder(batch_i), зависит от длин, архитектуры и HW. Проект не обещает конкретную пропускную способность.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Токенизировать каноничные блоки"]
+ A --> Q{"Нет скрытого усечения?"}
+ Q -->|Да| B["Сформировать ограниченные batches"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Бюджет CPU GPU RAM соблюдён?"}
+ W -->|Да| C["Вычислить векторы локально"]
+ W -->|Нет| X
+ C --> R{"Результат есть для каждого ID?"}
+ R -->|Да| O["RawVectors"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Токенизировать каноничные блоки
+require(Нет скрытого усечения)
+Сформировать ограниченные batches
+require(Бюджет CPU GPU RAM соблюдён)
+Вычислить векторы локально
+require(Результат есть для каждого ID)
+return validate_output(RawVectors)
+on failure: isolate staging; return typed error or non-ready review
+```
+
+**6. Выбор и альтернативы:** Один вектор на block_id в MVP. Слишком длинный блок возвращается на пересегментацию CMP-04 или REVIEW_REQUIRED. Не скрывать truncation, не добавлять публичные window IDs без ADR.
+
+**7. Источник:** Lewis et al. 2020 §2; Karpukhin et al. 2020 §3. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| IDX-04-T1 | длинный блок → review без truncation | NOT_RUN |
+| IDX-04-T2 | OOM → BLOCKED без публикации | NOT_RUN |
+| IDX-04-T3 | timeout → TIMEOUT | NOT_RUN |
+| IDX-04-T4 | потерянный элемент → BLOCKED | NOT_RUN |
+| IDX-04-T5 | валидный batch → ровно один vector на ID | NOT_RUN |
+
+#### CMP-07.05 — Проверка численной корректности и ключей / ALINA-CMP07-ALG05
+
+**1. Назначение:** Проверка численной корректности и ключей. Владелец CMP-07, трасса TZ-M04/M15, TZ-T04/T15, ADR-FTH-005/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| RawVectors | Policy, graph/model revision, pinned profile, deadline | ValidatedVectors → 07.06 | Vector canonicalizer, checksum verifier |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| vector | float[] | вектор |
+| D | uint | размерность |
+| norm | float | евклидова норма |
+| key | hex64 | устойчивый ключ |
+| vector_digest | hex64 | хеш сериализации |
+
+**Источники:** вход предыдущего подблока, канонические блоки CMP-04, graph revision CMP-06, модель CMP-16, решения CMP-02; временные результаты VectorValidator. **Постоянные:** ALG05, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** переменные таблицы в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** ValidatedVectors → 07.06. Ошибка → DomainError или явно REVIEW_REQUIRED по контракту, без READY. Аудит без текста и векторов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["RawVectors"] --> B["VectorValidator"]
+ B -->|"Проверка"| C["Vector canonicalizer, checksum verifier"]
+ C -->|"Scoped result"| B
+ B -->|"ValidatedVectors"| D["07.06"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class VectorValidator {
+  +execute(RawVectors input) TypedResult
+ }
+ class RawVectors {
+  +validate() bool
+ }
+ class ValidatedVectors {
+  +validate() bool
+ }
+ VectorValidator ..> RawVectors
+ VectorValidator ..> ValidatedVectors
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as VectorValidator
+ participant C as Vector canonicalizer, checksum verifier
+ participant D as 07.06
+ A->>B: RawVectors
+ B->>C: Проверить размерность и конечность чисел
+ C-->>B: scoped result
+ B->>B: Применить нормализацию если требует профиль
+ B->>B: Связать вектор с block ID и моделью
+ alt checks pass
+  B-->>D: ValidatedVectors
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Все элементы finite и D совпадает
+ Received --> Rejected: input failure
+ Checked --> Processed: Норма корректна для metric
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Ключ и digest без конфликтов
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** Для cosine v'=v/||v||₂ при ||v||₂>0, sim=q'·v'. O(ND). key=SHA256(canonical(tenant,graph_revision,model_revision,block_id,fragment_sha256)); digest вектора по pinned dtype/endian.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить размерность и конечность чисел"]
+ A --> Q{"Все элементы finite и D совпадает?"}
+ Q -->|Да| B["Применить нормализацию если требует профиль"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Норма корректна для metric?"}
+ W -->|Да| C["Связать вектор с block ID и моделью"]
+ W -->|Нет| X
+ C --> R{"Ключ и digest без конфликтов?"}
+ R -->|Да| O["ValidatedVectors"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Проверить размерность и конечность чисел
+require(Все элементы finite и D совпадает)
+Применить нормализацию если требует профиль
+require(Норма корректна для metric)
+Связать вектор с block ID и моделью
+require(Ключ и digest без конфликтов)
+return validate_output(ValidatedVectors)
+on failure: isolate staging; return typed error or non-ready review
+```
+
+**6. Выбор и альтернативы:** Не нормализовать автоматически для dot-product профиля. Нулевой вектор для cosine непригоден. Битовая детерминированность инференса не обещана, повтор сравнивает сохранённый результат и pinned environment.
+
+**7. Источник:** Karpukhin et al. 2020 §3. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| IDX-05-T1 | NaN → INVALID | NOT_RUN |
+| IDX-05-T2 | Inf → INVALID | NOT_RUN |
+| IDX-05-T3 | неверная D → CONFLICT | NOT_RUN |
+| IDX-05-T4 | нулевая норма cosine → REVIEW_REQUIRED | NOT_RUN |
+| IDX-05-T5 | валидный вектор → стабильный key | NOT_RUN |
+
+#### CMP-07.06 — Построение изолированной поисковой проекции / ALINA-CMP07-ALG06
+
+**1. Назначение:** Построение изолированной поисковой проекции. Владелец CMP-07, трасса TZ-M04/M15, TZ-T04/T15, ADR-FTH-005/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ValidatedVectors | Policy, graph/model revision, pinned profile, deadline | StagedIndex → 07.07 | IndexStore, local vector engine |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| index_namespace | string | tenant revision model |
+| vector_key | hex64 | ID проекции |
+| acl_scope | string[] | допуск |
+| algorithm | enum | exact или ANN |
+| index_params | map | версия профиля |
+
+**Источники:** вход предыдущего подблока, канонические блоки CMP-04, graph revision CMP-06, модель CMP-16, решения CMP-02; временные результаты VectorProjectionBuilder. **Постоянные:** ALG06, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** переменные таблицы в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** StagedIndex → 07.07. Ошибка → DomainError или явно REVIEW_REQUIRED по контракту, без READY. Аудит без текста и векторов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ValidatedVectors"] --> B["VectorProjectionBuilder"]
+ B -->|"Проверка"| C["IndexStore, local vector engine"]
+ C -->|"Scoped result"| B
+ B -->|"StagedIndex"| D["07.07"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class VectorProjectionBuilder {
+  +execute(ValidatedVectors input) TypedResult
+ }
+ class ValidatedVectors {
+  +validate() bool
+ }
+ class StagedIndex {
+  +validate() bool
+ }
+ VectorProjectionBuilder ..> ValidatedVectors
+ VectorProjectionBuilder ..> StagedIndex
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as VectorProjectionBuilder
+ participant C as IndexStore, local vector engine
+ participant D as 07.07
+ A->>B: ValidatedVectors
+ B->>C: Создать недоступный для запросов staging index
+ C-->>B: scoped result
+ B->>B: Записать векторы с provenance и ACL
+ B->>B: Построить выбранную структуру поиска
+ alt checks pass
+  B-->>D: StagedIndex
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Namespace изолирован
+ Received --> Rejected: input failure
+ Checked --> Processed: Все записи подтверждены
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Параметры и структура проверены
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** Exact search O(ND), raw storage O(ND). HNSW approximate, сложность и overhead зависят от структуры/параметров и данных, фиксировать измерениями. Строительство не выдаёт READY.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Создать недоступный для запросов staging index"]
+ A --> Q{"Namespace изолирован?"}
+ Q -->|Да| B["Записать векторы с provenance и ACL"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Все записи подтверждены?"}
+ W -->|Да| C["Построить выбранную структуру поиска"]
+ W -->|Нет| X
+ C --> R{"Параметры и структура проверены?"}
+ R -->|Да| O["StagedIndex"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Создать недоступный для запросов staging index
+require(Namespace изолирован)
+Записать векторы с provenance и ACL
+require(Все записи подтверждены)
+Построить выбранную структуру поиска
+require(Параметры и структура проверены)
+return validate_output(StagedIndex)
+on failure: isolate staging; return typed error or non-ready review
+```
+
+**6. Выбор и альтернативы:** Для малого MVP exact baseline как эталон, HNSW после сравнения recall/latency. BM25 и graph projection не входят в контракт CMP-07, возможны отдельные профильные эксперименты. Не допускать shared unrestricted ANN поверх чужих tenant.
+
+**7. Источник:** Malkov, Yashunin 2016/2018; Robertson, Zaragoza 2009. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| IDX-06-T1 | чужой namespace → DENIED | NOT_RUN |
+| IDX-06-T2 | дубли ключей → idempotent | NOT_RUN |
+| IDX-06-T3 | сбой записи одного вектора → не READY | NOT_RUN |
+| IDX-06-T4 | отсутствующий ACL → DENIED | NOT_RUN |
+| IDX-06-T5 | валидные записи → StagedIndex | NOT_RUN |
+
+#### CMP-07.07 — Сверка манифеста, целостности и полноты / ALINA-CMP07-ALG07
+
+**1. Назначение:** Сверка манифеста, целостности и полноты. Владелец CMP-07, трасса TZ-M04/M15, TZ-T04/T15, ADR-FTH-005/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| StagedIndex | Policy, graph/model revision, pinned profile, deadline | VerifiedManifest → 07.08 | IndexStore, immutable inventory |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| expected_keys | set | эталон |
+| actual_keys | set | прочитанные ID |
+| expected_count | uint | эталон |
+| indexed_count | uint | факт |
+| digest | hex64 | хеш манифеста |
+
+**Источники:** вход предыдущего подблока, канонические блоки CMP-04, graph revision CMP-06, модель CMP-16, решения CMP-02; временные результаты ManifestVerifier. **Постоянные:** ALG07, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** переменные таблицы в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** VerifiedManifest → 07.08. Ошибка → DomainError или явно REVIEW_REQUIRED по контракту, без READY. Аудит без текста и векторов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["StagedIndex"] --> B["ManifestVerifier"]
+ B -->|"Проверка"| C["IndexStore, immutable inventory"]
+ C -->|"Scoped result"| B
+ B -->|"VerifiedManifest"| D["07.08"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ManifestVerifier {
+  +execute(StagedIndex input) TypedResult
+ }
+ class StagedIndex {
+  +validate() bool
+ }
+ class VerifiedManifest {
+  +validate() bool
+ }
+ ManifestVerifier ..> StagedIndex
+ ManifestVerifier ..> VerifiedManifest
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ManifestVerifier
+ participant C as IndexStore, immutable inventory
+ participant D as 07.08
+ A->>B: StagedIndex
+ B->>C: Считать фактическую инвентаризацию staging
+ C-->>B: scoped result
+ B->>B: Проверить vector digest и metadata
+ B->>B: Вычислить digest и counts манифеста
+ alt checks pass
+  B-->>D: VerifiedManifest
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Множества ключей равны
+ Received --> Rejected: input failure
+ Checked --> Processed: Все элементы согласованы
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Манифест соответствует snapshot
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** READY требует S_expected=S_actual, не только |S_expected|=|S_actual|. digest=SHA256(canonical(graph_revision,model_revision,policy_revision,sorted entries)). O(Nlog N+ND) full verification.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Считать фактическую инвентаризацию staging"]
+ A --> Q{"Множества ключей равны?"}
+ Q -->|Да| B["Проверить vector digest и metadata"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Все элементы согласованы?"}
+ W -->|Да| C["Вычислить digest и counts манифеста"]
+ W -->|Нет| X
+ C --> R{"Манифест соответствует snapshot?"}
+ R -->|Да| O["VerifiedManifest"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Считать фактическую инвентаризацию staging
+require(Множества ключей равны)
+Проверить vector digest и metadata
+require(Все элементы согласованы)
+Вычислить digest и counts манифеста
+require(Манифест соответствует snapshot)
+return validate_output(VerifiedManifest)
+on failure: isolate staging; return typed error or non-ready review
+```
+
+**6. Выбор и альтернативы:** Digest строится по логическим записям, не бинарному файлу ANN. Сверка cardinality без set equality недостаточна. REVIEW_REQUIRED допускается по схеме, но не как активная проекция.
+
+**7. Источник:** W3C PROV-DM §5.1–5.2. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| IDX-07-T1 | подмена ID при равном count → CONFLICT | NOT_RUN |
+| IDX-07-T2 | нехватка ID → REVIEW_REQUIRED | NOT_RUN |
+| IDX-07-T3 | лишний ID → CONFLICT | NOT_RUN |
+| IDX-07-T4 | изменение vector digest → CONFLICT | NOT_RUN |
+| IDX-07-T5 | полное совпадение → VerifiedManifest | NOT_RUN |
+
+#### CMP-07.08 — Публикация индекса и контроль ревокации / ALINA-CMP07-ALG08
+
+**1. Назначение:** Публикация индекса и контроль ревокации. Владелец CMP-07, трасса TZ-M04/M15, TZ-T04/T15, ADR-FTH-005/009.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| VerifiedManifest | Policy, graph/model revision, pinned profile, deadline | CMP07Result → CMP-08 Retrieval | CMP-02 Policy, IndexStore, outbox |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| revision | string | версия индекса |
+| graph_revision | string | связь с графом |
+| model_revision | string | пространство |
+| epoch | uint | policy fence |
+| receipt | record | квитанция |
+
+**Источники:** вход предыдущего подблока, канонические блоки CMP-04, graph revision CMP-06, модель CMP-16, решения CMP-02; временные результаты IndexCommitGate. **Постоянные:** ALG08, schema enum и типы ошибок. **Условно-постоянные:** snapshot, версия политики, профиль, ограничения. **Оперативные:** переменные таблицы в пределах tenant и попытки. Вход не мутировать.
+
+**3. Выход:** CMP07Result → CMP-08 Retrieval. Ошибка → DomainError или явно REVIEW_REQUIRED по контракту, без READY. Аудит без текста и векторов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["VerifiedManifest"] --> B["IndexCommitGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, IndexStore, outbox"]
+ C -->|"Scoped result"| B
+ B -->|"CMP07Result"| D["CMP-08 Retrieval"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class IndexCommitGate {
+  +execute(VerifiedManifest input) TypedResult
+ }
+ class VerifiedManifest {
+  +validate() bool
+ }
+ class CMP07Result {
+  +validate() bool
+ }
+ IndexCommitGate ..> VerifiedManifest
+ IndexCommitGate ..> CMP07Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as IndexCommitGate
+ participant C as CMP-02 Policy, IndexStore, outbox
+ participant D as CMP-08 Retrieval
+ A->>B: VerifiedManifest
+ B->>C: Валидировать манифест и ключ идемпотентности
+ C-->>B: scoped result
+ B->>B: Повторно проверить права и policy fence
+ B->>B: Атомарно активировать указатель и outbox
+ alt checks pass
+  B-->>D: CMP07Result
+ else check fails
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Манифест готов
+ Received --> Rejected: input failure
+ Checked --> Processed: Epoch и зависимости актуальны
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Commit подтверждён
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** publish = set_equal ∧ digest_ok ∧ current_policy ∧ deps_valid ∧ receipt. Метаданные commit O(1), revalidation O(N+G) при необходимости.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Валидировать манифест и ключ идемпотентности"]
+ A --> Q{"Манифест готов?"}
+ Q -->|Да| B["Повторно проверить права и policy fence"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Epoch и зависимости актуальны?"}
+ W -->|Да| C["Атомарно активировать указатель и outbox"]
+ W -->|Нет| X
+ C --> R{"Commit подтверждён?"}
+ R -->|Да| O["CMP07Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_budget(snapshot)
+Валидировать манифест и ключ идемпотентности
+require(Манифест готов)
+Повторно проверить права и policy fence
+require(Epoch и зависимости актуальны)
+Атомарно активировать указатель и outbox
+require(Commit подтверждён)
+return validate_output(CMP07Result)
+on failure: isolate staging; return typed error or non-ready review
+```
+
+**6. Выбор и альтернативы:** Векторная СУБД и metadata store могут быть раздельны, активный указатель публикуется только после durable staging. При отзыве CMP-08 rechecks per hit, не полагается на старый ACL. Механизм атомарного fence требует ADR.
+
+**7. Источник:** W3C PROV-DM; Lewis et al. 2020. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| IDX-08-T1 | отзыв перед publish → DENIED | NOT_RUN |
+| IDX-08-T2 | сбой активации → не READY | NOT_RUN |
+| IDX-08-T3 | повтор запроса → прежняя квитанция при актуальном доступе | NOT_RUN |
+| IDX-08-T4 | несовместимая graph revision → CONFLICT | NOT_RUN |
+| IDX-08-T5 | валидная запись → IndexManifest READY | NOT_RUN |
+
+### CMP-07 — информационная модель и интерфейсы
+
+<details>
+<summary><strong>ERD — индекс и происхождение векторов</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ GRAPH_REVISION ||--o{ INDEX_REVISION : binds
+ MODEL_REVISION ||--o{ INDEX_REVISION : encodes
+ INDEX_REVISION ||--o{ INDEX_ITEM : contains
+ CONTENT_BLOCK ||--o{ INDEX_ITEM : derives
+ INDEX_REVISION {
+ string tenant_id PK
+ string revision PK
+ string graph_revision FK
+ string model_revision FK
+ string digest
+ string status
+ }
+ INDEX_ITEM {
+ string tenant_id PK
+ string revision PK
+ string block_id PK
+ string vector_key
+ string vector_digest
+ string fragment_sha256
+ }
+ GRAPH_REVISION {
+ string tenant_id PK
+ string revision PK
+ }
+ MODEL_REVISION {
+ string revision PK
+ string weights_digest
+ }
+ CONTENT_BLOCK {
+ string tenant_id PK
+ string block_id PK
+ string fragment_sha256
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход | Правило |
+|---|---|---|---|
+| build_index | CMP07Request | CMP07Result | ctx, block_ids minItems 1, graph_revision, model_revision |
+| IndexManifest | durable staging receipt | CMP-08 | revision, graph_revision, tenant_id, model_revision, expected_count, indexed_count, digest, status, policy_revision |
+| status | completeness and integrity | READY / REVIEW_REQUIRED | READY только при set equality и актуальной политике |
+| failure | fail-closed gate | DomainError | trace_id, код из схемы |
+
+**Инварианты:** composite FK tenant/revision/block; отсутствие orphan items и cross-tenant joins. Одна логическая запись на block_id, размерность и metric фиксированы. Scope derive from block, never from model. Physical vector pointer отделяется от логического identity, невидимое staging до commit. READY не гарантирует качество search ranking. Неавторизованным субъектам не раскрывать counts и наличие записей. CMP-08 обязан проверить модель запроса, graph_revision и актуальный ACL каждого результата.
+
+**Метрики и инженерные расчёты:** raw bytes=N·D·b, GiB=bytes/2^30. Например, иллюстративно при N=100000, D=1024, float32 (b=4) — 409600000 байт ≈ 390.625 MiB без индекса, ACL и метаданных. Измерять реальную память, build throughput, p50/p95 задержки, долю непригодных блоков. Recall@k ANN=|top_k_ANN∩top_k_exact|/k при достаточном числе допустимых кандидатов, иначе знаменатель — фактический размер exact set. Precision/Recall по размеченному корпусу отдельно от ANN recall. Метрики считать на разрешённом подграфе, не на общем корпусе. Целевые пороги OPEN. BM25 baseline сравнивать в отдельном эксперименте на одинаковых ACL, query set, budget и snapshot.
+
+**Библиография:**
+- Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich Küttler, Mike Lewis, Wen-tau Yih, Tim Rocktäschel, Sebastian Riedel, Douwe Kiela. *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks*, NeurIPS 2020, [§2](https://proceedings.nips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html). Обоснование непараметрической поисковой памяти, не доказательство корректности ACL.
+- Vladimir Karpukhin, Barlas Oguz, Sewon Min, Patrick Lewis, Ledell Wu, Sergey Edunov, Danqi Chen, Wen-tau Yih. *Dense Passage Retrieval for Open-Domain Question Answering*, EMNLP 2020, pp. 6769–6781, [§3](https://aclanthology.org/2020.emnlp-main.550/). Сопоставление плотных векторов query и passage.
+- Юрий А. Малков, Дмитрий А. Яшунин. *Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs*, [arXiv:1603.09320](https://arxiv.org/abs/1603.09320), §2–4. HNSW как кандидат приближённого поиска, параметры требуют измерений.
+- Stephen Robertson, Hugo Zaragoza. *The Probabilistic Relevance Framework: BM25 and Beyond*, 2009, [DOI 10.1561/1500000019](https://doi.org/10.1561/1500000019). Лексический baseline, не часть текущего внешнего контракта.
+- Luc Moreau, Paolo Missier (ред.). *PROV-DM*, W3C Recommendation, 30.04.2013, [§5.1–5.2](https://www.w3.org/TR/prov-dm/). Provenance исходника, проекции и ревизии.
+
+**Открытые решения:** авторитетный inventory scope, каноничная сериализация чисел и digest, версия encoder, выбор exact/HNSW, параметры и пороги, policy fence между metadata и vector storage. Формальное соответствие ГОСТ Р 59795-2021 и ГОСТ 19.701-90 не подтверждено независимой экспертизой.
+
+**Итог:** 8 подблоков, 40 проектных тестовых оракулов. Реализация, исполняемые тесты, CI, квалификация NOT_RUN / NOT_QUALIFIED.
+
 ## CMP-08 — Retrieval Planner (MVP)
 **Трасса:** TZ-M07, TZ-M15 → TZ-T07, TZ-T15; ADR-FTH-005, ADR-FTH-011; источники: [RAG](https://papers.nips.cc/paper_files/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html), [GRAPH](https://arxiv.org/abs/2404.16130), [ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final). Контракт: `CMP08Request` / `CMP08Result`.
 
