@@ -3745,6 +3745,1256 @@ sequenceDiagram
 - Отрицательный oracle: missing page → REVIEW_REQUIRED; timeout/invalid media no DONE.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `ParseResult / TextParseResult`, привязанный к `source_id + edition_id + parser_revision`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T02, TZ-T14; runtime NOT_RUN.
 
+### CMP-04 — детализация 04.01–04.09 (09.12.2026)
+
+PROPOSED / REVIEW_REQUIRED. TZ-M02/M14 → TZ-T02/T14, ADR-FTH-004; ГОСТ Р 59795-2021 §10.1.2, ГОСТ 19.701-90 §§3–4, ГОСТ 34.201-2020. Существующие CMP04Request/Result, ParseResult, TextParseResult сохраняются. PDF 1–1000 страниц, TXT/MD не получают фиктивные номера страниц. Размеры источника согласно CMP-03. Внутренние DTO — проектные, не новые публичные API.
+
+<details>
+<summary><strong>Декомпозиция CMP-04</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A[CMP-03] --> B[04.01 Source gate]
+ B --> C[04.02 Sandbox]
+ C --> D{Format}
+ D -->|PDF| E[04.03 Page inventory]
+ E --> F[04.04 Native text]
+ F -->|OCR needed| G[04.05 OCR]
+ F --> H[04.06 Layout]
+ G --> H
+ H --> I[04.08 Blocks and ACL]
+ D -->|TXT or MD| J[04.07 Text and offsets]
+ I & J --> K[04.09 Coverage and commit]
+ K --> L[CMP-05]
+ B & C & E & F & G & H & I & J -->|reject| K
+```
+
+</details>
+
+#### CMP-04.01 — Авторизация и чтение версии / ALINA-CMP04-ALG01
+
+**1. Назначение:** Проверить версию и права на исходник. На попытку обработки версии; владелец CMP-04, при отказе не передавать разрешающий результат. Трасса TZ-M02/M14, TZ-T02/T14.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP04Request от CMP-03 | immutable revision, policy, source size, deadline | VerifiedSource → 04.02 | SourceGate, CMP-02 / ObjectStore |
+
+**2. Используемая информация**
+| Поле | Тип | Источник и назначение |
+|---|---|---|
+| ctx | ServerContext | Вход CMP04Request или локальный результат SourceGate, привязанный к версии источника |
+| source | SourceVersionRef | Вход CMP04Request или локальный результат SourceGate, привязанный к версии источника |
+| profile_revision | string | Вход CMP04Request или локальный результат SourceGate, привязанный к версии источника |
+| actual_digest | hex64 | Вход CMP04Request или локальный результат SourceGate, привязанный к версии источника |
+| epoch | uint | Вход CMP04Request или локальный результат SourceGate, привязанный к версии источника |
+Постоянные: ALG01, schema enum и типы ошибок. Условно-постоянные: immutable revision, policy, source size, deadline. Лимиты без утверждённых значений OPEN, не произвольные defaults. Временные данные worker изолированы по tenant/attempt; сохраняются только утверждённые DTO.
+
+**3. Результат:** VerifiedSource → 04.02; отказ или дефект → 04.09, без ложного COMPLETE.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP04Request"] --> B["SourceGate"]
+ B -->|bounded call| C["CMP-02 / ObjectStore"]
+ C -->|typed result| B
+ B -->|VerifiedSource| D["04.02"]
+ B -->|defect or reject| E["04.09"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class SourceGate {
+ +execute(CMP04Request input) TypedResult
+ }
+ class Adapter {
+ +invoke() TypedResult
+ }
+ SourceGate --> Adapter
+ SourceGate ..> CMP04Request
+ SourceGate ..> VerifiedSource
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as SourceGate
+ participant C as Adapter
+ participant D as Next gate
+ A->>B: CMP04Request
+ B->>C: resolve source snapshot
+ C-->>B: bounded result
+ B->>B: authorize read
+ B->>B: verify digest
+ alt applicable gates pass
+ B-->>D: VerifiedSource
+ else defect or reject
+ B-->>A: typed error or defect
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: input valid
+ Checked --> Processed: operation complete
+ Processed --> Ready: output validated
+ Received --> Rejected: invalid
+ Checked --> Rejected: timeout or error
+ Processed --> Review: incomplete
+ Ready --> [*]
+ Rejected --> [*]
+ Review --> [*]
+```
+
+</details>
+
+**4. Математическое описание:** allow=verified_digest∧current_policy∧tenant_match; O(B) hashing.
+
+**5. Алгоритм решения**
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["resolve source snapshot"]
+ A --> Q{"Snapshot найден?"}
+ Q -->|Да| B["authorize read"]
+ Q -->|Нет| X["Отказ или дефект"]
+ B --> W{"Доступ разрешён?"}
+ W -->|Да| C["verify digest"]
+ W -->|Нет| X
+ C --> E{"Хеш совпадает?"}
+ E -->|Да| O[/"VerifiedSource"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+Псевдокод: 1. resolve source snapshot, check(Snapshot найден?) → 2. authorize read, check(Доступ разрешён?) → 3. verify digest, check(Хеш совпадает?). Fail closed при неверных правах/ресурсах, дефект качества не подменять догадкой. 
+
+**Выбор и альтернативы:** Не читать по клиентскому пути, использовать immutable ref; CMP-03 отвечает за исходник.
+
+**Источник:** W3C PROV-DM §5.1, Luc Moreau, Paolo Missier https://www.w3.org/TR/prov-dm/.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| PAR-01-T1 | foreign tenant→DENIED |
+| PAR-01-T2 | revoked→DENIED |
+| PAR-01-T3 | hash mismatch→CONFLICT |
+| PAR-01-T4 | missing version→BLOCKED |
+| PAR-01-T5 | valid→VerifiedSource |
+
+#### CMP-04.02 — Изолированный запуск и маршрутизация / ALINA-CMP04-ALG02
+
+**1. Назначение:** Выбрать профиль PDF или TXT/MD и запустить ограниченный worker. На попытку обработки версии; владелец CMP-04, при отказе не передавать разрешающий результат. Трасса TZ-M02/M14, TZ-T02/T14.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| VerifiedSource от 04.01 | network deny, read-only snapshot, resource quotas, no scripts, media allowlist | ParseSession → 04.03 or 04.07 | SandboxGate, WorkerSupervisor |
+
+**2. Используемая информация**
+| Поле | Тип | Источник и назначение |
+|---|---|---|
+| media_type | enum | Вход VerifiedSource или локальный результат SandboxGate, привязанный к версии источника |
+| worker_id | string | Вход VerifiedSource или локальный результат SandboxGate, привязанный к версии источника |
+| cpu_budget | duration | Вход VerifiedSource или локальный результат SandboxGate, привязанный к версии источника |
+| mem_budget | bytes | Вход VerifiedSource или локальный результат SandboxGate, привязанный к версии источника |
+| deadline | instant | Вход VerifiedSource или локальный результат SandboxGate, привязанный к версии источника |
+| profile | string | Вход VerifiedSource или локальный результат SandboxGate, привязанный к версии источника |
+Постоянные: ALG02, schema enum и типы ошибок. Условно-постоянные: network deny, read-only snapshot, resource quotas, no scripts, media allowlist. Лимиты без утверждённых значений OPEN, не произвольные defaults. Временные данные worker изолированы по tenant/attempt; сохраняются только утверждённые DTO.
+
+**3. Результат:** ParseSession → 04.03 or 04.07; отказ или дефект → 04.09, без ложного COMPLETE.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["VerifiedSource"] --> B["SandboxGate"]
+ B -->|bounded call| C["WorkerSupervisor"]
+ C -->|typed result| B
+ B -->|ParseSession| D["04.03 or 04.07"]
+ B -->|defect or reject| E["04.09"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class SandboxGate {
+ +execute(VerifiedSource input) TypedResult
+ }
+ class Adapter {
+ +invoke() TypedResult
+ }
+ SandboxGate --> Adapter
+ SandboxGate ..> VerifiedSource
+ SandboxGate ..> ParseSession
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as SandboxGate
+ participant C as Adapter
+ participant D as Next gate
+ A->>B: VerifiedSource
+ B->>C: resolve parser profile
+ C-->>B: bounded result
+ B->>B: allocate sandbox
+ B->>B: start bounded worker
+ alt applicable gates pass
+ B-->>D: ParseSession
+ else defect or reject
+ B-->>A: typed error or defect
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: input valid
+ Checked --> Processed: operation complete
+ Processed --> Ready: output validated
+ Received --> Rejected: invalid
+ Checked --> Rejected: timeout or error
+ Processed --> Review: incomplete
+ Ready --> [*]
+ Rejected --> [*]
+ Review --> [*]
+```
+
+</details>
+
+**4. Математическое описание:** eligible=allowlist∧sandbox_ready∧budget_available; O(1) control plus startup.
+
+**5. Алгоритм решения**
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["resolve parser profile"]
+ A --> Q{"Формат поддержан?"}
+ Q -->|Да| B["allocate sandbox"]
+ Q -->|Нет| X["Отказ или дефект"]
+ B --> W{"Изоляция готова?"}
+ W -->|Да| C["start bounded worker"]
+ W -->|Нет| X
+ C --> E{"Worker доступен?"}
+ E -->|Да| O[/"ParseSession"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+Псевдокод: 1. resolve parser profile, check(Формат поддержан?) → 2. allocate sandbox, check(Изоляция готова?) → 3. start bounded worker, check(Worker доступен?). Fail closed при неверных правах/ресурсах, дефект качества не подменять догадкой. 
+
+**Выбор и альтернативы:** Изоляция процесса вместо выполнения парсера внутри API; конкретный sandbox ADR OPEN.
+
+**Источник:** OWASP LLM01 prompt injection https://genai.owasp.org/llmrisk/llm01-prompt-injection/ ; sandbox — проектное решение.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| PAR-02-T1 | unknown media→INVALID |
+| PAR-02-T2 | worker unavailable→BLOCKED |
+| PAR-02-T3 | network attempt→blocked |
+| PAR-02-T4 | timeout→TIMEOUT |
+| PAR-02-T5 | valid profile→session |
+
+#### CMP-04.03 — Инвентаризация PDF-страниц / ALINA-CMP04-ALG03
+
+**1. Назначение:** Построить полный набор физических страниц без потери пустых страниц. На попытку обработки версии; владелец CMP-04, при отказе не передавать разрешающий результат. Трасса TZ-M02/M14, TZ-T02/T14.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ParseSession от 04.02 PDF | 1≤pages_total≤1000, bounded PDF traversal, rotation/crop metadata | PageManifest → 04.04 | PageEnumerator, PDFAdapter |
+
+**2. Используемая информация**
+| Поле | Тип | Источник и назначение |
+|---|---|---|
+| pages_total | uint | Вход ParseSession или локальный результат PageEnumerator, привязанный к версии источника |
+| page_index | uint | Вход ParseSession или локальный результат PageEnumerator, привязанный к версии источника |
+| page_id | string | Вход ParseSession или локальный результат PageEnumerator, привязанный к версии источника |
+| page_bbox | rectangle | Вход ParseSession или локальный результат PageEnumerator, привязанный к версии источника |
+| expected | set int | Вход ParseSession или локальный результат PageEnumerator, привязанный к версии источника |
+| defects | list code | Вход ParseSession или локальный результат PageEnumerator, привязанный к версии источника |
+Постоянные: ALG03, schema enum и типы ошибок. Условно-постоянные: 1≤pages_total≤1000, bounded PDF traversal, rotation/crop metadata. Лимиты без утверждённых значений OPEN, не произвольные defaults. Временные данные worker изолированы по tenant/attempt; сохраняются только утверждённые DTO.
+
+**3. Результат:** PageManifest → 04.04; отказ или дефект → 04.09, без ложного COMPLETE.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ParseSession"] --> B["PageEnumerator"]
+ B -->|bounded call| C["PDFAdapter"]
+ C -->|typed result| B
+ B -->|PageManifest| D["04.04"]
+ B -->|defect or reject| E["04.09"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PageEnumerator {
+ +execute(ParseSession input) TypedResult
+ }
+ class Adapter {
+ +invoke() TypedResult
+ }
+ PageEnumerator --> Adapter
+ PageEnumerator ..> ParseSession
+ PageEnumerator ..> PageManifest
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as PageEnumerator
+ participant C as Adapter
+ participant D as Next gate
+ A->>B: ParseSession
+ B->>C: enumerate page tree
+ C-->>B: bounded result
+ B->>B: validate cardinality and dimensions
+ B->>B: freeze expected pages
+ alt applicable gates pass
+ B-->>D: PageManifest
+ else defect or reject
+ B-->>A: typed error or defect
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: input valid
+ Checked --> Processed: operation complete
+ Processed --> Ready: output validated
+ Received --> Rejected: invalid
+ Checked --> Rejected: timeout or error
+ Processed --> Review: incomplete
+ Ready --> [*]
+ Rejected --> [*]
+ Review --> [*]
+```
+
+</details>
+
+**4. Математическое описание:** expected={1..P}; no duplicate page IDs; O(P) enumeration excluding decoding.
+
+**5. Алгоритм решения**
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["enumerate page tree"]
+ A --> Q{"PDF читаем?"}
+ Q -->|Да| B["validate cardinality and dimensions"]
+ Q -->|Нет| X["Отказ или дефект"]
+ B --> W{"Число страниц допустимо?"}
+ W -->|Да| C["freeze expected pages"]
+ W -->|Нет| X
+ C --> E{"Индексы уникальны?"}
+ E -->|Да| O[/"PageManifest"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+Псевдокод: 1. enumerate page tree, check(PDF читаем?) → 2. validate cardinality and dimensions, check(Число страниц допустимо?) → 3. freeze expected pages, check(Индексы уникальны?). Fail closed при неверных правах/ресурсах, дефект качества не подменять догадкой. 
+
+**Выбор и альтернативы:** Использовать проверенный PDF parser, не regex по бинарному файлу. Скрытые/пустые страницы учитываются; шифрование без разрешения→REVIEW_REQUIRED.
+
+**Источник:** Контракт ParseResult/PageCoverage и проектная модель ALINA; PDF backend ADR OPEN.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| PAR-03-T1 | 1001 pages→INVALID |
+| PAR-03-T2 | duplicate page→REVIEW_REQUIRED |
+| PAR-03-T3 | blank page→explicit coverage |
+| PAR-03-T4 | corrupt tree→REVIEW_REQUIRED |
+| PAR-03-T5 | valid→manifest |
+
+#### CMP-04.04 — Извлечение цифрового текста / ALINA-CMP04-ALG04
+
+**1. Назначение:** Извлечь текст и геометрию PDF, не считать наличие text layer достаточным. На попытку обработки версии; владелец CMP-04, при отказе не передавать разрешающий результат. Трасса TZ-M02/M14, TZ-T02/T14.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| PageManifest от 04.03 | deterministic order profile, block length≤16384, language, coordinate transform | NativeTextCandidates → 04.05 or 04.06 | TextLayerExtractor, PDFAdapter |
+
+**2. Используемая информация**
+| Поле | Тип | Источник и назначение |
+|---|---|---|
+| page | uint | Вход PageManifest или локальный результат TextLayerExtractor, привязанный к версии источника |
+| glyphs | list glyph | Вход PageManifest или локальный результат TextLayerExtractor, привязанный к версии источника |
+| bbox | rectangle | Вход PageManifest или локальный результат TextLayerExtractor, привязанный к версии источника |
+| text | string | Вход PageManifest или локальный результат TextLayerExtractor, привязанный к версии источника |
+| quality_flags | set code | Вход PageManifest или локальный результат TextLayerExtractor, привязанный к версии источника |
+| order | list ID | Вход PageManifest или локальный результат TextLayerExtractor, привязанный к версии источника |
+Постоянные: ALG04, schema enum и типы ошибок. Условно-постоянные: deterministic order profile, block length≤16384, language, coordinate transform. Лимиты без утверждённых значений OPEN, не произвольные defaults. Временные данные worker изолированы по tenant/attempt; сохраняются только утверждённые DTO.
+
+**3. Результат:** NativeTextCandidates → 04.05 or 04.06; отказ или дефект → 04.09, без ложного COMPLETE.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["PageManifest"] --> B["TextLayerExtractor"]
+ B -->|bounded call| C["PDFAdapter"]
+ C -->|typed result| B
+ B -->|NativeTextCandidates| D["04.05 or 04.06"]
+ B -->|defect or reject| E["04.09"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class TextLayerExtractor {
+ +execute(PageManifest input) TypedResult
+ }
+ class Adapter {
+ +invoke() TypedResult
+ }
+ TextLayerExtractor --> Adapter
+ TextLayerExtractor ..> PageManifest
+ TextLayerExtractor ..> NativeTextCandidates
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as TextLayerExtractor
+ participant C as Adapter
+ participant D as Next gate
+ A->>B: PageManifest
+ B->>C: extract glyphs
+ C-->>B: bounded result
+ B->>B: build ordered text candidates
+ B->>B: evaluate quality flags
+ alt applicable gates pass
+ B-->>D: NativeTextCandidates
+ else defect or reject
+ B-->>A: typed error or defect
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: input valid
+ Checked --> Processed: operation complete
+ Processed --> Ready: output validated
+ Received --> Rejected: invalid
+ Checked --> Rejected: timeout or error
+ Processed --> Review: incomplete
+ Ready --> [*]
+ Rejected --> [*]
+ Review --> [*]
+```
+
+</details>
+
+**4. Математическое описание:** candidate quality flags include empty, invalid mapping, hidden/inconsistent text; no threshold invented. O(G log G) sorting glyphs.
+
+**5. Алгоритм решения**
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["extract glyphs"]
+ A --> Q{"Страница доступна?"}
+ Q -->|Да| B["build ordered text candidates"]
+ Q -->|Нет| X["Отказ или дефект"]
+ B --> W{"Геометрия валидна?"}
+ W -->|Да| C["evaluate quality flags"]
+ W -->|Нет| X
+ C --> E{"Текст пригоден?"}
+ E -->|Да| O[/"NativeTextCandidates"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+Псевдокод: 1. extract glyphs, check(Страница доступна?) → 2. build ordered text candidates, check(Геометрия валидна?) → 3. evaluate quality flags, check(Текст пригоден?). Fail closed при неверных правах/ресурсах, дефект качества не подменять догадкой. Непригодный текст направляется на OCR, а не теряется.
+
+**Выбор и альтернативы:** Цифровой текст предпочтителен OCR при проверяемой геометрии; смешанные страницы требуют региональной маршрутизации.
+
+**Источник:** Ray Smith, An Overview of the Tesseract OCR Engine, 2007 (OCR alternative) https://research.google/pubs/an-overview-of-the-tesseract-ocr-engine/.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| PAR-04-T1 | native text→candidate |
+| PAR-04-T2 | empty layer→OCR route |
+| PAR-04-T3 | bad encoding→review |
+| PAR-04-T4 | hidden mismatch→review |
+| PAR-04-T5 | rotated page→coordinate transform |
+
+#### CMP-04.05 — OCR и контроль качества / ALINA-CMP04-ALG05
+
+**1. Назначение:** Распознать скан локально с координатами и зафиксировать неопределённость. На попытку обработки версии; владелец CMP-04, при отказе не передавать разрешающий результат. Трасса TZ-M02/M14, TZ-T02/T14.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| PageOrRegion от 04.04 OCR route | pixel budget, timeout, profile language, model digest, quality threshold OPEN | OCRCandidates → 04.06 | OCRProcessor, LocalOCREngine |
+
+**2. Используемая информация**
+| Поле | Тип | Источник и назначение |
+|---|---|---|
+| image | bounded raster | Вход PageOrRegion или локальный результат OCRProcessor, привязанный к версии источника |
+| dpi | uint | Вход PageOrRegion или локальный результат OCRProcessor, привязанный к версии источника |
+| region | bbox | Вход PageOrRegion или локальный результат OCRProcessor, привязанный к версии источника |
+| language | string | Вход PageOrRegion или локальный результат OCRProcessor, привязанный к версии источника |
+| confidence | float | Вход PageOrRegion или локальный результат OCRProcessor, привязанный к версии источника |
+| engine_revision | string | Вход PageOrRegion или локальный результат OCRProcessor, привязанный к версии источника |
+| tokens | list | Вход PageOrRegion или локальный результат OCRProcessor, привязанный к версии источника |
+Постоянные: ALG05, schema enum и типы ошибок. Условно-постоянные: pixel budget, timeout, profile language, model digest, quality threshold OPEN. Лимиты без утверждённых значений OPEN, не произвольные defaults. Временные данные worker изолированы по tenant/attempt; сохраняются только утверждённые DTO.
+
+**3. Результат:** OCRCandidates → 04.06; отказ или дефект → 04.09, без ложного COMPLETE.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["PageOrRegion"] --> B["OCRProcessor"]
+ B -->|bounded call| C["LocalOCREngine"]
+ C -->|typed result| B
+ B -->|OCRCandidates| D["04.06"]
+ B -->|defect or reject| E["04.09"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class OCRProcessor {
+ +execute(PageOrRegion input) TypedResult
+ }
+ class Adapter {
+ +invoke() TypedResult
+ }
+ OCRProcessor --> Adapter
+ OCRProcessor ..> PageOrRegion
+ OCRProcessor ..> OCRCandidates
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as OCRProcessor
+ participant C as Adapter
+ participant D as Next gate
+ A->>B: PageOrRegion
+ B->>C: render bounded region
+ C-->>B: bounded result
+ B->>B: run local OCR
+ B->>B: map tokens to original coordinates
+ alt applicable gates pass
+ B-->>D: OCRCandidates
+ else defect or reject
+ B-->>A: typed error or defect
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: input valid
+ Checked --> Processed: operation complete
+ Processed --> Ready: output validated
+ Received --> Rejected: invalid
+ Checked --> Rejected: timeout or error
+ Processed --> Review: incomplete
+ Ready --> [*]
+ Rejected --> [*]
+ Review --> [*]
+```
+
+</details>
+
+**4. Математическое описание:** CER=(S+D+I)/N for N>0 on independent reference, WER analogous; confidence not measured accuracy. O(pixel count)+engine inference cost.
+
+**5. Алгоритм решения**
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["render bounded region"]
+ A --> Q{"Пиксельный бюджет соблюдён?"}
+ Q -->|Да| B["run local OCR"]
+ Q -->|Нет| X["Отказ или дефект"]
+ B --> W{"OCR завершён?"}
+ W -->|Да| C["map tokens to original coordinates"]
+ W -->|Нет| X
+ C --> E{"Результат проверяем?"}
+ E -->|Да| O[/"OCRCandidates"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+Псевдокод: 1. render bounded region, check(Пиксельный бюджет соблюдён?) → 2. run local OCR, check(OCR завершён?) → 3. map tokens to original coordinates, check(Результат проверяем?). Fail closed при неверных правах/ресурсах, дефект качества не подменять догадкой. 
+
+**Выбор и альтернативы:** OCR only for necessary regions, avoids re-recognition of good native text; candidate Tesseract, not approved version.
+
+**Источник:** Ray Smith, An Overview of the Tesseract OCR Engine, ICDAR 2007, architecture https://research.google/pubs/an-overview-of-the-tesseract-ocr-engine/.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| PAR-05-T1 | scan→OCR candidate |
+| PAR-05-T2 | pixel overflow→BLOCKED |
+| PAR-05-T3 | timeout→TIMEOUT |
+| PAR-05-T4 | low confidence→REVIEW_REQUIRED |
+| PAR-05-T5 | mixed page→no duplicate region |
+
+#### CMP-04.06 — Таблицы, рисунки и порядок чтения / ALINA-CMP04-ALG06
+
+**1. Назначение:** Выделить структуру таблиц, рисунков и текста без выдумывания ячеек. На попытку обработки версии; владелец CMP-04, при отказе не передавать разрешающий результат. Трасса TZ-M02/M14, TZ-T02/T14.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| TextAndRegionCandidates от 04.04/05 | deterministic ordering, bounded cells, nonoverlap constraints, profile revision | StructuredCandidates → 04.08 | LayoutAnalyzer, LayoutEngine |
+
+**2. Используемая информация**
+| Поле | Тип | Источник и назначение |
+|---|---|---|
+| regions | list bbox | Вход TextAndRegionCandidates или локальный результат LayoutAnalyzer, привязанный к версии источника |
+| cells | list rowcol | Вход TextAndRegionCandidates или локальный результат LayoutAnalyzer, привязанный к версии источника |
+| row_span | uint | Вход TextAndRegionCandidates или локальный результат LayoutAnalyzer, привязанный к версии источника |
+| col_span | uint | Вход TextAndRegionCandidates или локальный результат LayoutAnalyzer, привязанный к версии источника |
+| reading_order | list ID | Вход TextAndRegionCandidates или локальный результат LayoutAnalyzer, привязанный к версии источника |
+| defects | list | Вход TextAndRegionCandidates или локальный результат LayoutAnalyzer, привязанный к версии источника |
+Постоянные: ALG06, schema enum и типы ошибок. Условно-постоянные: deterministic ordering, bounded cells, nonoverlap constraints, profile revision. Лимиты без утверждённых значений OPEN, не произвольные defaults. Временные данные worker изолированы по tenant/attempt; сохраняются только утверждённые DTO.
+
+**3. Результат:** StructuredCandidates → 04.08; отказ или дефект → 04.09, без ложного COMPLETE.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["TextAndRegionCandidates"] --> B["LayoutAnalyzer"]
+ B -->|bounded call| C["LayoutEngine"]
+ C -->|typed result| B
+ B -->|StructuredCandidates| D["04.08"]
+ B -->|defect or reject| E["04.09"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class LayoutAnalyzer {
+ +execute(TextAndRegionCandidates input) TypedResult
+ }
+ class Adapter {
+ +invoke() TypedResult
+ }
+ LayoutAnalyzer --> Adapter
+ LayoutAnalyzer ..> TextAndRegionCandidates
+ LayoutAnalyzer ..> StructuredCandidates
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as LayoutAnalyzer
+ participant C as Adapter
+ participant D as Next gate
+ A->>B: TextAndRegionCandidates
+ B->>C: detect regions
+ C-->>B: bounded result
+ B->>B: infer table grid and spans
+ B->>B: validate order and coordinates
+ alt applicable gates pass
+ B-->>D: StructuredCandidates
+ else defect or reject
+ B-->>A: typed error or defect
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: input valid
+ Checked --> Processed: operation complete
+ Processed --> Ready: output validated
+ Received --> Rejected: invalid
+ Checked --> Rejected: timeout or error
+ Processed --> Review: incomplete
+ Ready --> [*]
+ Rejected --> [*]
+ Review --> [*]
+```
+
+</details>
+
+**4. Математическое описание:** cells mapped to row/col ranges; each occupied grid slot at most one logical cell, missing data explicit. O(R log R + C·span) bounded.
+
+**5. Алгоритм решения**
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["detect regions"]
+ A --> Q{"Регионы ограничены?"}
+ Q -->|Да| B["infer table grid and spans"]
+ Q -->|Нет| X["Отказ или дефект"]
+ B --> W{"Структура непротиворечива?"}
+ W -->|Да| C["validate order and coordinates"]
+ W -->|Нет| X
+ C --> E{"Порядок воспроизводим?"}
+ E -->|Да| O[/"StructuredCandidates"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+Псевдокод: 1. detect regions, check(Регионы ограничены?) → 2. infer table grid and spans, check(Структура непротиворечива?) → 3. validate order and coordinates, check(Порядок воспроизводим?). Fail closed при неверных правах/ресурсах, дефект качества не подменять догадкой. 
+
+**Выбор и альтернативы:** Геометрические эвристики для простых таблиц, ML candidate for complex, independent benchmark; no extrapolated values.
+
+**Источник:** Brandon Smock, Rohith Pesala, Robin Abraham, PubTables-1M, CVPR 2022, Abstract https://openaccess.thecvf.com/content/CVPR2022/papers/Smock_PubTables-1M_Towards_Comprehensive_Table_Extraction_From_Unstructured_Documents_CVPR_2022_paper.pdf.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| PAR-06-T1 | merged cell→span |
+| PAR-06-T2 | ambiguous grid→review |
+| PAR-06-T3 | figure→FIGURE locator |
+| PAR-06-T4 | overlap→defect |
+| PAR-06-T5 | reading order stable→pass |
+
+#### CMP-04.07 — TXT/MD и точные локаторы / ALINA-CMP04-ALG07
+
+**1. Назначение:** Разобрать текстовые форматы с точными исходными байтовыми диапазонами. На попытку обработки версии; владелец CMP-04, при отказе не передавать разрешающий результат. Трасса TZ-M02/M14, TZ-T02/T14.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ParseSession от 04.02 TXT/MD | strict UTF-8, half-open byte intervals, normalized representation separate, max block text 16384 chars | TextContentBlocks → 04.09 | TextDocumentParser, UTF8Decoder |
+
+**2. Используемая информация**
+| Поле | Тип | Источник и назначение |
+|---|---|---|
+| raw | bytes | Вход ParseSession или локальный результат TextDocumentParser, привязанный к версии источника |
+| offset_start | uint | Вход ParseSession или локальный результат TextDocumentParser, привязанный к версии источника |
+| offset_end | uint | Вход ParseSession или локальный результат TextDocumentParser, привязанный к версии источника |
+| text | string | Вход ParseSession или локальный результат TextDocumentParser, привязанный к версии источника |
+| fragment_sha256 | hex64 | Вход ParseSession или локальный результат TextDocumentParser, привязанный к версии источника |
+| mapping | list range | Вход ParseSession или локальный результат TextDocumentParser, привязанный к версии источника |
+Постоянные: ALG07, schema enum и типы ошибок. Условно-постоянные: strict UTF-8, half-open byte intervals, normalized representation separate, max block text 16384 chars. Лимиты без утверждённых значений OPEN, не произвольные defaults. Временные данные worker изолированы по tenant/attempt; сохраняются только утверждённые DTO.
+
+**3. Результат:** TextContentBlocks → 04.09; отказ или дефект → 04.09, без ложного COMPLETE.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ParseSession"] --> B["TextDocumentParser"]
+ B -->|bounded call| C["UTF8Decoder"]
+ C -->|typed result| B
+ B -->|TextContentBlocks| D["04.09"]
+ B -->|defect or reject| E["04.09"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class TextDocumentParser {
+ +execute(ParseSession input) TypedResult
+ }
+ class Adapter {
+ +invoke() TypedResult
+ }
+ TextDocumentParser --> Adapter
+ TextDocumentParser ..> ParseSession
+ TextDocumentParser ..> TextContentBlocks
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as TextDocumentParser
+ participant C as Adapter
+ participant D as Next gate
+ A->>B: ParseSession
+ B->>C: decode strict UTF-8
+ C-->>B: bounded result
+ B->>B: split at valid boundaries
+ B->>B: bind raw byte offsets and digest
+ alt applicable gates pass
+ B-->>D: TextContentBlocks
+ else defect or reject
+ B-->>A: typed error or defect
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: input valid
+ Checked --> Processed: operation complete
+ Processed --> Ready: output validated
+ Received --> Rejected: invalid
+ Checked --> Rejected: timeout or error
+ Processed --> Review: incomplete
+ Ready --> [*]
+ Rejected --> [*]
+ Review --> [*]
+```
+
+</details>
+
+**4. Математическое описание:** 0≤start<end≤B; digest=SHA256(raw[start:end]) for this proposed profile, normalization mapping separate; O(B).
+
+**5. Алгоритм решения**
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["decode strict UTF-8"]
+ A --> Q{"UTF-8 допустим?"}
+ Q -->|Да| B["split at valid boundaries"]
+ Q -->|Нет| X["Отказ или дефект"]
+ B --> W{"Границы символов корректны?"}
+ W -->|Да| C["bind raw byte offsets and digest"]
+ W -->|Нет| X
+ C --> E{"Локатор воспроизводим?"}
+ E -->|Да| O[/"TextContentBlocks"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+Псевдокод: 1. decode strict UTF-8, check(UTF-8 допустим?) → 2. split at valid boundaries, check(Границы символов корректны?) → 3. bind raw byte offsets and digest, check(Локатор воспроизводим?). Fail closed при неверных правах/ресурсах, дефект качества не подменять догадкой. 
+
+**Выбор и альтернативы:** Byte offsets instead of normalized char offsets preserves evidence; Markdown parsed as data, no execution or external includes.
+
+**Источник:** Unicode UAX #15, canonical equivalence and offsets https://unicode.org/reports/tr15/.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| PAR-07-T1 | invalid UTF8→review |
+| PAR-07-T2 | multibyte split→reject |
+| PAR-07-T3 | CRLF normalized→raw mapping preserved |
+| PAR-07-T4 | MD link→no fetch |
+| PAR-07-T5 | valid range→exact raw slice |
+
+#### CMP-04.08 — Блоки, ACL и происхождение / ALINA-CMP04-ALG08
+
+**1. Назначение:** Сформировать блоки PDF с точными page/region locator, hash и inherited scope. На попытку обработки версии; владелец CMP-04, при отказе не передавать разрешающий результат. Трасса TZ-M02/M14, TZ-T02/T14.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| StructuredCandidates от 04.06 | source identity, parser revision, no ACL widening, locator grammar candidate | ContentBlocks → 04.09 | BlockAssembler, PolicyAndProvenancePort |
+
+**2. Используемая информация**
+| Поле | Тип | Источник и назначение |
+|---|---|---|
+| block_id | string | Вход StructuredCandidates или локальный результат BlockAssembler, привязанный к версии источника |
+| page | uint | Вход StructuredCandidates или локальный результат BlockAssembler, привязанный к версии источника |
+| kind | enum | Вход StructuredCandidates или локальный результат BlockAssembler, привязанный к версии источника |
+| locator | string | Вход StructuredCandidates или локальный результат BlockAssembler, привязанный к версии источника |
+| fragment_sha256 | hex64 | Вход StructuredCandidates или локальный результат BlockAssembler, привязанный к версии источника |
+| acl_scope | list string | Вход StructuredCandidates или локальный результат BlockAssembler, привязанный к версии источника |
+| source | SourceVersionRef | Вход StructuredCandidates или локальный результат BlockAssembler, привязанный к версии источника |
+Постоянные: ALG08, schema enum и типы ошибок. Условно-постоянные: source identity, parser revision, no ACL widening, locator grammar candidate. Лимиты без утверждённых значений OPEN, не произвольные defaults. Временные данные worker изолированы по tenant/attempt; сохраняются только утверждённые DTO.
+
+**3. Результат:** ContentBlocks → 04.09; отказ или дефект → 04.09, без ложного COMPLETE.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["StructuredCandidates"] --> B["BlockAssembler"]
+ B -->|bounded call| C["PolicyAndProvenancePort"]
+ C -->|typed result| B
+ B -->|ContentBlocks| D["04.09"]
+ B -->|defect or reject| E["04.09"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class BlockAssembler {
+ +execute(StructuredCandidates input) TypedResult
+ }
+ class Adapter {
+ +invoke() TypedResult
+ }
+ BlockAssembler --> Adapter
+ BlockAssembler ..> StructuredCandidates
+ BlockAssembler ..> ContentBlocks
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as BlockAssembler
+ participant C as Adapter
+ participant D as Next gate
+ A->>B: StructuredCandidates
+ B->>C: construct locator
+ C-->>B: bounded result
+ B->>B: compute representation digest
+ B->>B: bind source and scope
+ alt applicable gates pass
+ B-->>D: ContentBlocks
+ else defect or reject
+ B-->>A: typed error or defect
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: input valid
+ Checked --> Processed: operation complete
+ Processed --> Ready: output validated
+ Received --> Rejected: invalid
+ Checked --> Rejected: timeout or error
+ Processed --> Review: incomplete
+ Ready --> [*]
+ Rejected --> [*]
+ Review --> [*]
+```
+
+</details>
+
+**4. Математическое описание:** scope(block)⊆scope(source); digest profile for PDF extracted representation requires ADR, not raw page byte claim. O(total output bytes).
+
+**5. Алгоритм решения**
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["construct locator"]
+ A --> Q{"Локатор допустим?"}
+ Q -->|Да| B["compute representation digest"]
+ Q -->|Нет| X["Отказ или дефект"]
+ B --> W{"Digest воспроизводим?"}
+ W -->|Да| C["bind source and scope"]
+ W -->|Нет| X
+ C --> E{"Scope не расширен?"}
+ E -->|Да| O[/"ContentBlocks"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+Псевдокод: 1. construct locator, check(Локатор допустим?) → 2. compute representation digest, check(Digest воспроизводим?) → 3. bind source and scope, check(Scope не расширен?). Fail closed при неверных правах/ресурсах, дефект качества не подменять догадкой. 
+
+**Выбор и альтернативы:** Versioned locator and digest instead of page number alone; preserve OCR provenance. Exact grammar and coordinate convention open.
+
+**Источник:** Luc Moreau, Paolo Missier, W3C PROV-DM §5.1 https://www.w3.org/TR/prov-dm/.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| PAR-08-T1 | wrong source→INVALID |
+| PAR-08-T2 | page out of range→INVALID |
+| PAR-08-T3 | broader scope→DENIED |
+| PAR-08-T4 | missing bbox→review |
+| PAR-08-T5 | valid block→candidate |
+
+#### CMP-04.09 — Покрытие, сохранение и выдача / ALINA-CMP04-ALG09
+
+**1. Назначение:** Проверить полноту и дефекты, сохранить представление и разрешить downstream только по политике. На попытку обработки версии; владелец CMP-04, при отказе не передавать разрешающий результат. Трасса TZ-M02/M14, TZ-T02/T14.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| BlocksAndCoverage от 04.07/08 | coverage contract, immutable revision, durable receipt, current policy | CMP04Result → CMP-05 / caller | ParseCommitGate, RepresentationStore |
+
+**2. Используемая информация**
+| Поле | Тип | Источник и назначение |
+|---|---|---|
+| pages_total | uint | Вход BlocksAndCoverage или локальный результат ParseCommitGate, привязанный к версии источника |
+| covered | set int | Вход BlocksAndCoverage или локальный результат ParseCommitGate, привязанный к версии источника |
+| defect_codes | list | Вход BlocksAndCoverage или локальный результат ParseCommitGate, привязанный к версии источника |
+| status | enum | Вход BlocksAndCoverage или локальный результат ParseCommitGate, привязанный к версии источника |
+| parser_revision | string | Вход BlocksAndCoverage или локальный результат ParseCommitGate, привязанный к версии источника |
+| audit_id | string | Вход BlocksAndCoverage или локальный результат ParseCommitGate, привязанный к версии источника |
+| epoch | uint | Вход BlocksAndCoverage или локальный результат ParseCommitGate, привязанный к версии источника |
+Постоянные: ALG09, schema enum и типы ошибок. Условно-постоянные: coverage contract, immutable revision, durable receipt, current policy. Лимиты без утверждённых значений OPEN, не произвольные defaults. Временные данные worker изолированы по tenant/attempt; сохраняются только утверждённые DTO.
+
+**3. Результат:** CMP04Result → CMP-05 / caller; отказ или дефект → 04.09, без ложного COMPLETE.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["BlocksAndCoverage"] --> B["ParseCommitGate"]
+ B -->|bounded call| C["RepresentationStore"]
+ C -->|typed result| B
+ B -->|CMP04Result| D["CMP-05 / caller"]
+ B -->|defect or reject| E["04.09"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ParseCommitGate {
+ +execute(BlocksAndCoverage input) TypedResult
+ }
+ class Adapter {
+ +invoke() TypedResult
+ }
+ ParseCommitGate --> Adapter
+ ParseCommitGate ..> BlocksAndCoverage
+ ParseCommitGate ..> CMP04Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as ParseCommitGate
+ participant C as Adapter
+ participant D as Next gate
+ A->>B: BlocksAndCoverage
+ B->>C: validate coverage and blocks
+ C-->>B: bounded result
+ B->>B: derive status
+ B->>B: commit and recheck policy
+ alt applicable gates pass
+ B-->>D: CMP04Result
+ else defect or reject
+ B-->>A: typed error or defect
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: input valid
+ Checked --> Processed: operation complete
+ Processed --> Ready: output validated
+ Received --> Rejected: invalid
+ Checked --> Rejected: timeout or error
+ Processed --> Review: incomplete
+ Ready --> [*]
+ Rejected --> [*]
+ Review --> [*]
+```
+
+</details>
+
+**4. Математическое описание:** coverage=|addressed∩expected|/P; COMPLETE iff all pages accounted and no blocking defects; blank pages explicit. TXT/MD uses ranges, not fake pages.
+
+**5. Алгоритм решения**
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["validate coverage and blocks"]
+ A --> Q{"Покрытие согласовано?"}
+ Q -->|Да| B["derive status"]
+ Q -->|Нет| X["Отказ или дефект"]
+ B --> W{"Статус соответствует дефектам?"}
+ W -->|Да| C["commit and recheck policy"]
+ W -->|Нет| X
+ C --> E{"Commit и policy подтверждены?"}
+ E -->|Да| O[/"CMP04Result"/]
+ E -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+Псевдокод: 1. validate coverage and blocks, check(Покрытие согласовано?) → 2. derive status, check(Статус соответствует дефектам?) → 3. commit and recheck policy, check(Commit и policy подтверждены?). Fail closed при неверных правах/ресурсах, дефект качества не подменять догадкой. 
+
+**Выбор и альтернативы:** Coverage ledger instead of count of extracted blocks; representation immutable by source+profile/parser revision, uncertain commit retry. O(P+B_out).
+
+**Источник:** W3C PROV-DM §5.1 https://www.w3.org/TR/prov-dm/ ; ParseResult contract.
+
+| ID | Оракул (NOT_RUN) |
+|---|---|
+| PAR-09-T1 | missing page→REVIEW_REQUIRED |
+| PAR-09-T2 | duplicate page→review |
+| PAR-09-T3 | blocking defect→review |
+| PAR-09-T4 | audit failure→BLOCKED |
+| PAR-09-T5 | complete valid→COMPLETE |
+
+### CMP-04 — информационная модель и интерфейсы
+<details>
+<summary><strong>ERD</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ SOURCE_VERSION ||--o{ REPRESENTATION : parsed
+ REPRESENTATION ||--o{ PAGE_COVERAGE : accounts
+ REPRESENTATION ||--o{ CONTENT_BLOCK : contains
+ REPRESENTATION ||--o{ TEXT_CONTENT_BLOCK : contains
+ REPRESENTATION ||--o{ PARSE_DEFECT : records
+ CONTENT_BLOCK ||--o{ REGION_LOCATOR : locates
+ CONTENT_BLOCK ||--o{ TABLE_CELL : structures
+```
+
+</details>
+
+PK Representation(tenant,source,edition,parser_revision,profile_revision) — кандидат уточнения существующей идентичности, согласовать перед миграцией. PageCoverage PK representation/page, ContentBlock PK representation/block_id, tenant-scoped FK; text block offset_start/end, не page. TableCell и RegionLocator — внутренние проектные сущности, не новые поля публичного schema. FIGURE не является утверждением об изображении. Не расширять ACL при OCR, normalization, table reconstruction. Raw bytes никогда не изменяются; исходный locator и derived text связаны, но не тождественны.
+
+| Граница | Контракт | Условие |
+|---|---|---|
+| CMP-03 → 04.01 | CMP04Request | immutable source + profile revision |
+| 04.01 → 04.02 | VerifiedSource | digest and scope |
+| 04.02 → 04.03/07 | ParseSession | sandbox and format |
+| 04.03 → 04.04 | PageManifest | expected physical pages |
+| 04.04 → 04.05/06 | NativeTextCandidates | OCR route on defect |
+| 04.05 → 04.06 | OCRCandidates | confidence and geometry |
+| 04.06 → 04.08 | StructuredCandidates | typed regions |
+| 04.07 → 04.09 | TextContentBlocks | exact raw ranges |
+| 04.08 → 04.09 | ContentBlocks | locator and ACL |
+| 04.09 → CMP-05 | ParseResult / TextParseResult | current permission and quality gate |
+
+UI: просмотр исходника и разрешённого блока по locator, покрытие страниц, дефекты OCR/таблиц, ручное ревью с отдельным мандатом. Не показывать недоступные страницы, метаданные или счётчики. REVIEW_REQUIRED допускает только согласованное использование, не автоматическую верификацию фактов. Открыты ADR: backend PDF/OCR/layout, метрики и пороги, точная grammar locator/digest, преобразование координат, sandbox profile и durable commit. Формальные листы ГОСТ, визуальный рендер, независимое ревью и исполняемые испытания OPEN. 45 оракулов NOT_RUN; 9 проектных подблоков.
+
 ## CMP-05 — Evidence Extractor (MVP)
 **Трасса:** TZ-M03 → TZ-T03; ADR-FTH-003; источники: [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP05Request` / `CMP05Result`.
 
