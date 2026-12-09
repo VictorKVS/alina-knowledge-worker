@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AuthenticatedEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "body",
+        "service_identity_handle"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ServerContext"
+        },
+        "body": {
+          "allOf": [
+            {
+              "$ref": "./alina-core-draft.schema.json#/$defs/ScopedRetrievalRequest"
+            },
+            {
+              "properties": {
+                "query": {
+                  "maxLength": 16384
+                }
+              }
+            }
+          ]
+        },
+        "service_identity_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "AuthorizedAgentQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle",
+        "binding_digest"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP16Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "binding_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "BoundKnowledgeQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "kb",
+        "effective_scope"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedAgentQuery"
+        },
+        "kb": {
+          "allOf": [
+            {
+              "$ref": "./alina-core-draft.schema.json#/$defs/KBVersion"
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": "PUBLISHED"
+                }
+              }
+            }
+          ]
+        },
+        "effective_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "BoundedQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bound",
+        "budget",
+        "deadline_handle",
+        "scope_handle"
+      ],
+      "properties": {
+        "bound": {
+          "$ref": "#/$defs/BoundKnowledgeQuery"
+        },
+        "budget": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/RetrievalBudget"
+        },
+        "deadline_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "BoundPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bounded",
+        "plan"
+      ],
+      "properties": {
+        "bounded": {
+          "$ref": "#/$defs/BoundedQuery"
+        },
+        "plan": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/RetrievalPlan"
+        }
+      }
+    },
+    "RetrievedEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned",
+        "context"
+      ],
+      "properties": {
+        "planned": {
+          "$ref": "#/$defs/BoundPlan"
+        },
+        "context": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/EvidenceContext"
+        }
+      }
+    },
+    "ScopedResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "retrieved",
+        "response",
+        "response_digest"
+      ],
+      "properties": {
+        "retrieved": {
+          "$ref": "#/$defs/RetrievedEvidence"
+        },
+        "response": {
+          "allOf": [
+            {
+              "$ref": "./alina-core-draft.schema.json#/$defs/ScopedRetrievalResponse"
+            },
+            {
+              "required": [
+                "policy_revision",
+                "kb_version"
+              ],
+              "properties": {
+                "evidence": {
+                  "maxItems": 10
+                }
+              }
+            }
+          ]
+        },
+        "response_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "KnowledgeReleaseReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding_digest",
+        "response_digest",
+        "epoch",
+        "audit",
+        "receipt_id"
+      ],
+      "properties": {
+        "binding_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "response_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "audit": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/AuditReceipt"
+        },
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "KnowledgeRelease": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "result",
+        "receipt"
+      ],
+      "properties": {
+        "result": {
+          "allOf": [
+            {
+              "$ref": "./alina-core-draft.schema.json#/$defs/CMP16Result"
+            },
+            {
+              "properties": {
+                "ok": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        },
+        "receipt": {
+          "$ref": "#/$defs/KnowledgeReleaseReceipt"
+        }
+      }
+    },
+    "KnowledgeTransportAdmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "body",
+        "transport_handle"
+      ],
+      "properties": {
+        "body": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ScopedRetrievalRequest"
+        },
+        "transport_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
