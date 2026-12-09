@@ -1,0 +1,80 @@
+{
+  "component": "CMP-19",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp19-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "19.01",
+      "method": "authorizeProfile",
+      "input": "CMP19Request",
+      "output": "AuthorizedProfile",
+      "receiver": "19.02",
+      "error": "DomainError",
+      "invariants": "Доверенный автор, tenant, мандат и версия каталога; не доверять author_id из JSON."
+    },
+    {
+      "id": "19.02",
+      "method": "freezeCompetencies",
+      "input": "AuthorizedProfile",
+      "output": "FrozenCompetencyMatrix",
+      "receiver": "19.03",
+      "error": "DomainError",
+      "invariants": "Уникальные компетенции, уровень через наблюдаемые действия; обязательный набор из каталога, не из самооценки."
+    },
+    {
+      "id": "19.03",
+      "method": "verifyMethods",
+      "input": "FrozenCompetencyMatrix",
+      "output": "VerifiedMethods",
+      "receiver": "19.04",
+      "error": "DomainError",
+      "invariants": "Проверить точную версию источника, локатор, digest, права и полноту; неизвестное → REVIEW_REQUIRED."
+    },
+    {
+      "id": "19.04",
+      "method": "assembleMethods",
+      "input": "VerifiedMethods",
+      "output": "MethodCandidateBody",
+      "receiver": "19.05",
+      "error": "DomainError",
+      "invariants": "Связь методик с компетенциями M:N, стабильная сортировка, уникальность ключа и ограничения."
+    },
+    {
+      "id": "19.05",
+      "method": "computeCoverage",
+      "input": "MethodCandidateBody",
+      "output": "ProfileCoverage",
+      "receiver": "19.06",
+      "error": "DomainError",
+      "invariants": "covered = required ∩ verified; missing = required − covered; покрытие документарное, не доказанная способность."
+    },
+    {
+      "id": "19.06",
+      "method": "buildEvaluation",
+      "input": "ProfileCoverage",
+      "output": "ProfileEvaluationBlueprint",
+      "receiver": "19.07",
+      "error": "DomainError",
+      "invariants": "Рубрики, задачи, доказательства; исключить пересечение учебного и скрытого контрольного наборов."
+    },
+    {
+      "id": "19.07",
+      "method": "reviewCandidate",
+      "input": "ProfileEvaluationBlueprint",
+      "output": "ReviewedProfileCandidate",
+      "receiver": "19.08",
+      "error": "DomainError",
+      "invariants": "Канонический digest входов и рубрики; независимый мандат, не саморецензия; решение отдельно от digest."
+    },
+    {
+      "id": "19.08",
+      "method": "commitProfile",
+      "input": "ReviewedProfileCandidate",
+      "output": "CMP19Result",
+      "receiver": "Authorized caller",
+      "error": "DomainError",
+      "invariants": "Immutable candidate, pending/committed, durable CMP-17 receipt, проверка policy и источников; только CANDIDATE/REVIEW_REQUIRED."
+    }
+  ]
+}
