@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AuthorizedAuditEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "producer_handle",
+        "authorization_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP17Request"
+        },
+        "producer_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "SanitizedAuditEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "event",
+        "metadata_profile"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedAuditEvent"
+        },
+        "event": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/AuditEvent"
+        },
+        "metadata_profile": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "UniqueAuditEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sanitized",
+        "event_digest",
+        "partition",
+        "digest_profile"
+      ],
+      "properties": {
+        "sanitized": {
+          "$ref": "#/$defs/SanitizedAuditEvent"
+        },
+        "event_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "partition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest_profile": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "DurableAuditRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unique",
+        "receipt",
+        "sequence",
+        "commit_handle"
+      ],
+      "properties": {
+        "unique": {
+          "$ref": "#/$defs/UniqueAuditEvent"
+        },
+        "receipt": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/AuditReceipt"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "commit_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "IntegrityCheckedRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "previous_digest",
+        "chain_digest",
+        "checkpoint_ref",
+        "integrity_status"
+      ],
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/DurableAuditRecord"
+        },
+        "previous_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "chain_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "checkpoint_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "integrity_status": {
+          "enum": [
+            "VERIFIED",
+            "REVIEW_REQUIRED"
+          ]
+        }
+      }
+    },
+    "TelemetryProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_type",
+        "outcome",
+        "duration_ms",
+        "projection_revision"
+      ],
+      "properties": {
+        "event_type": {
+          "enum": [
+            "ADMIT",
+            "DECIDE",
+            "READ",
+            "BUILD",
+            "RUN",
+            "REVIEW",
+            "PUBLISH",
+            "REVOKE",
+            "DELIVER",
+            "ATTEST"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "ALLOW",
+            "DENY",
+            "BLOCKED",
+            "COMPLETED"
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "projection_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "AuditRetentionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ctx",
+        "record",
+        "retention_policy_ref",
+        "authorization_handle"
+      ],
+      "properties": {
+        "ctx": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ServerContext"
+        },
+        "record": {
+          "$ref": "#/$defs/IntegrityCheckedRecord"
+        },
+        "retention_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "RetentionCheckedAudit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "retention_policy_ref",
+        "hold",
+        "access_receipt"
+      ],
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/IntegrityCheckedRecord"
+        },
+        "retention_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hold": {
+          "type": "boolean"
+        },
+        "access_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "AuditReleaseInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "authorization_handle"
+      ],
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/DurableAuditRecord"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
