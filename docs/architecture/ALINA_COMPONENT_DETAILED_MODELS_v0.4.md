@@ -19931,6 +19931,1161 @@ sequenceDiagram
 - Отрицательный oracle: modified tuple or revoked KB → DENIED.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `AgentDesignManifest`, привязанный к `agent_id + manifest_sha256`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T09, TZ-T16; runtime NOT_RUN.
 
+### CMP-15 — детализация 15.01–15.08 (09.12.2026)
+
+**DESIGN / REVIEW_REQUIRED.** TZ-M09/M16 → TZ-T09/T16, ADR-FTH-006/009/010. CMP15Request содержит ctx, kb, prompt, rag, model_revision, receipt. CMP15Result возвращает AgentDesignManifest. Целевой agent_id не указан во входе: требуется доверенный серверный binding, иначе BLOCKED. Не расширять публичный контракт без ADR. [Системный промпт FATHER](ALINA_FATHER_SYSTEM_PROMPT_v0.1.md) остаётся CANDIDATE до независимой оценки.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["Config tuple and receipt"] --> B["15.01 Admission"]
+ B --> C["15.02 Dependencies"]
+ C --> D["15.03 Compatibility"]
+ D --> E["15.04 Fingerprint"]
+ E --> F["15.05 Evaluation"]
+ F --> G["15.06 Manifest commit"]
+ G --> H["15.07 Authorized release"]
+ H --> I["AgentDesignManifest"]
+ I --> J["15.08 Separate lifecycle"]
+ B & C & D & E & F & G & H --> X["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** tenant, principal, purpose, agent_id, policy revision, revocation epoch, deadline, trace_id закреплены во внутренних DTO. Версии immutable, никакого mutable latest. При отсутствии обязательной квитанции или актуального допуска нет разрешающей выдачи. Пределы ресурсов и retention OPEN.
+
+#### CMP-15.01 — Авторизация связывания конфигурации / ALINA-CMP15-ALG01
+
+**1. Назначение:** Авторизация связывания конфигурации. Трасса TZ-M09/M16, TZ-T09/T16.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP15Request | Policy, immutable versions, evaluation receipt, deadline | AuthorizedBinding → 15.02 | CMP-02 Policy, agent registry |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| ctx | ServerContext | контекст |
+| agent_id | string | серверная привязка |
+| receipt | EvaluationReceipt | оценка |
+| epoch | uint | отзыв |
+
+Источники: предыдущий подблок, CMP-02, CMP-11/12/14, ModelRegistry, CMP-13, ConfigStore. Постоянные: ALG01, schema enum, типы ошибок. Условно-постоянные: immutable tuple, профиль, policy, budget. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** AuthorizedBinding → 15.02; нарушение → DomainError, без неразрешённой конфигурации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP15Request"] --> B["ConfigAdmission"]
+ B -->|"Проверка"| C["CMP-02 Policy, agent registry"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedBinding"| D["15.02"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ConfigAdmission {
+  +execute(CMP15Request input) TypedResult
+ }
+ ConfigAdmission ..> CMP15Request
+ ConfigAdmission ..> AuthorizedBinding
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ConfigAdmission
+ participant C as CMP-02 Policy, agent registry
+ participant D as 15.02
+ A->>B: CMP15Request
+ B->>C: Проверить DTO и мандат
+ C-->>B: scoped result
+ B->>B: Разрешить целевой agent_id через сервер
+ B->>B: Закрепить tenant и policy epoch
+ alt checks pass
+  B-->>D: AuthorizedBinding
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Право bind_config есть
+ Checked --> Processed: Цель однозначна
+ Processed --> Ready: Мандат актуален
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow=valid∧authorized∧agent_bound∧current_epoch.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и мандат"]
+ A --> Q{"Право bind_config есть?"}
+ Q -->|Да| B["Разрешить целевой agent_id через сервер"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Цель однозначна?"}
+ W -->|Да| C["Закрепить tenant и policy epoch"]
+ W -->|Нет| X
+ C --> R{"Мандат актуален?"}
+ R -->|Да| O["AuthorizedBinding"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить DTO и мандат; require(Право bind_config есть); Разрешить целевой agent_id через сервер; require(Цель однозначна); Закрепить tenant и policy epoch; require(Мандат актуален); return validated output. При неопределённом исходе проверить receipt, не повторять запись вслепую.
+
+**6. Выбор и альтернативы:** agent_id отсутствует в CMP15Request, разрешается только по авторизованному серверному контексту. Не угадывать по principal; при неоднозначности BLOCKED. Требуется ADR.
+
+**7. Источники:** RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| CFG-01-T1 | чужой tenant → DENIED | NOT_RUN |
+| CFG-01-T2 | нет agent binding → BLOCKED | NOT_RUN |
+| CFG-01-T3 | две цели → BLOCKED | NOT_RUN |
+| CFG-01-T4 | отзыв → DENIED | NOT_RUN |
+| CFG-01-T5 | валидный запрос → AuthorizedBinding | NOT_RUN |
+
+#### CMP-15.02 — Разрешение неизменяемых версий / ALINA-CMP15-ALG02
+
+**1. Назначение:** Разрешение неизменяемых версий. Трасса TZ-M09/M16, TZ-T09/T16.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedBinding | Policy, immutable versions, evaluation receipt, deadline | PinnedDependencies → 15.03 | CMP-11/12/14 stores, ModelRegistry |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| kb | KBVersion | база |
+| prompt | PromptTemplateVersion | шаблон |
+| rag | RAGProfileVersion | профиль |
+| model_revision | string | версия |
+| dependency_digests | set | хеши |
+
+Источники: предыдущий подблок, CMP-02, CMP-11/12/14, ModelRegistry, CMP-13, ConfigStore. Постоянные: ALG02, schema enum, типы ошибок. Условно-постоянные: immutable tuple, профиль, policy, budget. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** PinnedDependencies → 15.03; нарушение → DomainError, без неразрешённой конфигурации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedBinding"] --> B["DependencyResolver"]
+ B -->|"Проверка"| C["CMP-11/12/14 stores, ModelRegistry"]
+ C -->|"Scoped result"| B
+ B -->|"PinnedDependencies"| D["15.03"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class DependencyResolver {
+  +execute(AuthorizedBinding input) TypedResult
+ }
+ DependencyResolver ..> AuthorizedBinding
+ DependencyResolver ..> PinnedDependencies
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as DependencyResolver
+ participant C as CMP-11/12/14 stores, ModelRegistry
+ participant D as 15.03
+ A->>B: AuthorizedBinding
+ B->>C: Загрузить каноничные записи по версиям
+ C-->>B: scoped result
+ B->>B: Проверить состояния и происхождение
+ B->>B: Закрепить локальные artifacts и schema refs
+ alt checks pass
+  B-->>D: PinnedDependencies
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Digest и идентичность совпадают
+ Checked --> Processed: Все зависимости утверждены и доступны
+ Processed --> Ready: Нет mutable tags
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** valid_deps=published_KB∧approved_prompt∧approved_rag∧model_resolved∧all_current. O(B+S).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Загрузить каноничные записи по версиям"]
+ A --> Q{"Digest и идентичность совпадают?"}
+ Q -->|Да| B["Проверить состояния и происхождение"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Все зависимости утверждены и доступны?"}
+ W -->|Да| C["Закрепить локальные artifacts и schema refs"]
+ W -->|Нет| X
+ C --> R{"Нет mutable tags?"}
+ R -->|Да| O["PinnedDependencies"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Загрузить каноничные записи по версиям; require(Digest и идентичность совпадают); Проверить состояния и происхождение; require(Все зависимости утверждены и доступны); Закрепить локальные artifacts и schema refs; require(Нет mutable tags); return validated output. При неопределённом исходе проверить receipt, не повторять запись вслепую.
+
+**6. Выбор и альтернативы:** Входные DTO не доверенные сами по себе. RAG status хоть и optional по schema, gate требует APPROVED. Системный промпт FATHER пока CANDIDATE, не может активироваться.
+
+**7. Источники:** RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| CFG-02-T1 | KB REVOKED → DENIED | NOT_RUN |
+| CFG-02-T2 | prompt CANDIDATE → BLOCKED | NOT_RUN |
+| CFG-02-T3 | rag status missing → BLOCKED | NOT_RUN |
+| CFG-02-T4 | подмена model digest → CONFLICT | NOT_RUN |
+| CFG-02-T5 | валидные версии → PinnedDependencies | NOT_RUN |
+
+#### CMP-15.03 — Проверка совместимости компонентов и бюджета / ALINA-CMP15-ALG03
+
+**1. Назначение:** Проверка совместимости компонентов и бюджета. Трасса TZ-M09/M16, TZ-T09/T16.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| PinnedDependencies | Policy, immutable versions, evaluation receipt, deadline | CompatibleTuple → 15.04 | ModelRegistry, CMP-07/08/09/10 contracts |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| model_window | uint | окно |
+| output_schema_ref | string | схема |
+| tool_policy_ref | string | политика |
+| rag_mode | enum | режим |
+| max_hops | uint | глубина |
+| top_k | uint | предел |
+
+Источники: предыдущий подблок, CMP-02, CMP-11/12/14, ModelRegistry, CMP-13, ConfigStore. Постоянные: ALG03, schema enum, типы ошибок. Условно-постоянные: immutable tuple, профиль, policy, budget. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** CompatibleTuple → 15.04; нарушение → DomainError, без неразрешённой конфигурации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["PinnedDependencies"] --> B["CompatibilityGate"]
+ B -->|"Проверка"| C["ModelRegistry, CMP-07/08/09/10 contracts"]
+ C -->|"Scoped result"| B
+ B -->|"CompatibleTuple"| D["15.04"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class CompatibilityGate {
+  +execute(PinnedDependencies input) TypedResult
+ }
+ CompatibilityGate ..> PinnedDependencies
+ CompatibilityGate ..> CompatibleTuple
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as CompatibilityGate
+ participant C as ModelRegistry, CMP-07/08/09/10 contracts
+ participant D as 15.04
+ A->>B: PinnedDependencies
+ B->>C: Сверить KB и graph/index bindings
+ C-->>B: scoped result
+ B->>B: Проверить модель, tokenizer и prompt schema
+ B->>B: Сузить эффективный бюджет до MVP
+ alt checks pass
+  B-->>D: CompatibleTuple
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: RAG связан с точной KB
+ Checked --> Processed: Контракты совместимы
+ Processed --> Ready: Границы соблюдены
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** effective=min(profile,policy,MVP bounds), top_k≤10, hops≤2, context≤2048; tokens(prompt)+reserve≤window.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сверить KB и graph/index bindings"]
+ A --> Q{"RAG связан с точной KB?"}
+ Q -->|Да| B["Проверить модель, tokenizer и prompt schema"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Контракты совместимы?"}
+ W -->|Да| C["Сузить эффективный бюджет до MVP"]
+ W -->|Нет| X
+ C --> R{"Границы соблюдены?"}
+ R -->|Да| O["CompatibleTuple"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Сверить KB и graph/index bindings; require(RAG связан с точной KB); Проверить модель, tokenizer и prompt schema; require(Контракты совместимы); Сузить эффективный бюджет до MVP; require(Границы соблюдены); return validated output. При неопределённом исходе проверить receipt, не повторять запись вслепую.
+
+**6. Выбор и альтернативы:** Не смешивать embedding encoder и генератор. Совместимость с model_revision генератора и отдельным embedding profile проверяется через immutable dependencies.
+
+**7. Источники:** RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| CFG-03-T1 | rag KB mismatch → CONFLICT | NOT_RUN |
+| CFG-03-T2 | hops>2 без narrowing → BLOCKED | NOT_RUN |
+| CFG-03-T3 | output schema incompatible → BLOCKED | NOT_RUN |
+| CFG-03-T4 | tool override → DENIED | NOT_RUN |
+| CFG-03-T5 | совместимый tuple → CompatibleTuple | NOT_RUN |
+
+#### CMP-15.04 — Канонизация и вычисление отпечатка / ALINA-CMP15-ALG04
+
+**1. Назначение:** Канонизация и вычисление отпечатка. Трасса TZ-M09/M16, TZ-T09/T16.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CompatibleTuple | Policy, immutable versions, evaluation receipt, deadline | FingerprintedTuple → 15.05 | Canonical serializer, SHA-256 |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| canonical_bytes | bytes | сериализация |
+| candidate_sha256 | hex64 | отпечаток |
+| agent_id | string | цель |
+| policy_revision | string | политика |
+| dependency_digests | set | версии |
+
+Источники: предыдущий подблок, CMP-02, CMP-11/12/14, ModelRegistry, CMP-13, ConfigStore. Постоянные: ALG04, schema enum, типы ошибок. Условно-постоянные: immutable tuple, профиль, policy, budget. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** FingerprintedTuple → 15.05; нарушение → DomainError, без неразрешённой конфигурации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CompatibleTuple"] --> B["ManifestHasher"]
+ B -->|"Проверка"| C["Canonical serializer, SHA-256"]
+ C -->|"Scoped result"| B
+ B -->|"FingerprintedTuple"| D["15.05"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ManifestHasher {
+  +execute(CompatibleTuple input) TypedResult
+ }
+ ManifestHasher ..> CompatibleTuple
+ ManifestHasher ..> FingerprintedTuple
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ManifestHasher
+ participant C as Canonical serializer, SHA-256
+ participant D as 15.05
+ A->>B: CompatibleTuple
+ B->>C: Собрать immutable tuple без self digest
+ C-->>B: scoped result
+ B->>B: Канонизировать payload по закреплённому профилю
+ B->>B: Вычислить SHA-256 и сверить ID
+ alt checks pass
+  B-->>D: FingerprintedTuple
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Поля определены однозначно
+ Checked --> Processed: Сериализация воспроизводима
+ Processed --> Ready: Хеш корректен
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** candidate_digest=SHA256(JCS(candidate_payload)), O(B+F log F) при сортировке F keys. Поля receipt/status исключаются из candidate digest, чтобы избежать циклической зависимости.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Собрать immutable tuple без self digest"]
+ A --> Q{"Поля определены однозначно?"}
+ Q -->|Да| B["Канонизировать payload по закреплённому профилю"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Сериализация воспроизводима?"}
+ W -->|Да| C["Вычислить SHA-256 и сверить ID"]
+ W -->|Нет| X
+ C --> R{"Хеш корректен?"}
+ R -->|Да| O["FingerprintedTuple"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Собрать immutable tuple без self digest; require(Поля определены однозначно); Канонизировать payload по закреплённому профилю; require(Сериализация воспроизводима); Вычислить SHA-256 и сверить ID; require(Хеш корректен); return validated output. При неопределённом исходе проверить receipt, не повторять запись вслепую.
+
+**6. Выбор и альтернативы:** Отдельно envelope digest для receipt/status и canonical candidate digest для оценки. Формат manifest_sha256 должен быть согласован ADR; не принимать несовпадающий digest.
+
+**7. Источники:** RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| CFG-04-T1 | перестановка ключей → тот же digest | NOT_RUN |
+| CFG-04-T2 | изменение модели → иной digest | NOT_RUN |
+| CFG-04-T3 | NaN → INVALID | NOT_RUN |
+| CFG-04-T4 | неоднозначная unicode обработка → BLOCKED | NOT_RUN |
+| CFG-04-T5 | валидная канонизация → FingerprintedTuple | NOT_RUN |
+
+#### CMP-15.05 — Проверка квитанции независимой оценки / ALINA-CMP15-ALG05
+
+**1. Назначение:** Проверка квитанции независимой оценки. Трасса TZ-M09/M16, TZ-T09/T16.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| FingerprintedTuple | Policy, immutable versions, evaluation receipt, deadline | ApprovedTuple → 15.06 | CMP-13 ReviewStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| receipt_id | string | квитанция |
+| candidate_sha256 | hex64 | кандидат |
+| author_id | string | автор |
+| reviewer_id | string | эксперт |
+| critical_defects | uint | дефекты |
+
+Источники: предыдущий подблок, CMP-02, CMP-11/12/14, ModelRegistry, CMP-13, ConfigStore. Постоянные: ALG05, schema enum, типы ошибок. Условно-постоянные: immutable tuple, профиль, policy, budget. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** ApprovedTuple → 15.06; нарушение → DomainError, без неразрешённой конфигурации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["FingerprintedTuple"] --> B["EvaluationBindingGate"]
+ B -->|"Проверка"| C["CMP-13 ReviewStore"]
+ C -->|"Scoped result"| B
+ B -->|"ApprovedTuple"| D["15.06"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class EvaluationBindingGate {
+  +execute(FingerprintedTuple input) TypedResult
+ }
+ EvaluationBindingGate ..> FingerprintedTuple
+ EvaluationBindingGate ..> ApprovedTuple
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as EvaluationBindingGate
+ participant C as CMP-13 ReviewStore
+ participant D as 15.06
+ A->>B: FingerprintedTuple
+ B->>C: Разрешить каноничный EvaluationReceipt
+ C-->>B: scoped result
+ B->>B: Проверить independent reviewer и mandatory gates
+ B->>B: Сверить policy и критерии
+ alt checks pass
+  B-->>D: ApprovedTuple
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Receipt относится к точному tuple
+ Checked --> Processed: APPROVED и critical=0
+ Processed --> Ready: Оценка актуальна
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** approve=receipt_valid∧digest_match∧independent∧critical=0∧all_mandatory_pass.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить каноничный EvaluationReceipt"]
+ A --> Q{"Receipt относится к точному tuple?"}
+ Q -->|Да| B["Проверить independent reviewer и mandatory gates"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"APPROVED и critical=0?"}
+ W -->|Да| C["Сверить policy и критерии"]
+ W -->|Нет| X
+ C --> R{"Оценка актуальна?"}
+ R -->|Да| O["ApprovedTuple"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Разрешить каноничный EvaluationReceipt; require(Receipt относится к точному tuple); Проверить independent reviewer и mandatory gates; require(APPROVED и critical=0); Сверить policy и критерии; require(Оценка актуальна); return validated output. При неопределённом исходе проверить receipt, не повторять запись вслепую.
+
+**6. Выбор и альтернативы:** Оценка отдельного промпта или RAG не является оценкой полного agent tuple. Нужна квитанция на точную композицию; approval также не предоставляет эксплуатационный мандат.
+
+**7. Источники:** RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| CFG-05-T1 | receipt на другой tuple → CONFLICT | NOT_RUN |
+| CFG-05-T2 | self-review → DENIED | NOT_RUN |
+| CFG-05-T3 | critical>0 → BLOCKED | NOT_RUN |
+| CFG-05-T4 | нет approval → REVIEW_REQUIRED | NOT_RUN |
+| CFG-05-T5 | валидная оценка → ApprovedTuple | NOT_RUN |
+
+#### CMP-15.06 — Неизменяемый манифест и запись binding / ALINA-CMP15-ALG06
+
+**1. Назначение:** Неизменяемый манифест и запись binding. Трасса TZ-M09/M16, TZ-T09/T16.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ApprovedTuple | Policy, immutable versions, evaluation receipt, deadline | RegisteredManifest → 15.07 | ConfigStore, CMP-02, CMP-17 |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| manifest_sha256 | hex64 | хеш |
+| agent_id | string | ключ |
+| status | enum | APPROVED |
+| evaluation_receipt_id | string | ссылка |
+| receipt | record | квитанция |
+
+Источники: предыдущий подблок, CMP-02, CMP-11/12/14, ModelRegistry, CMP-13, ConfigStore. Постоянные: ALG06, schema enum, типы ошибок. Условно-постоянные: immutable tuple, профиль, policy, budget. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** RegisteredManifest → 15.07; нарушение → DomainError, без неразрешённой конфигурации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ApprovedTuple"] --> B["ManifestCommit"]
+ B -->|"Проверка"| C["ConfigStore, CMP-02, CMP-17"]
+ C -->|"Scoped result"| B
+ B -->|"RegisteredManifest"| D["15.07"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ManifestCommit {
+  +execute(ApprovedTuple input) TypedResult
+ }
+ ManifestCommit ..> ApprovedTuple
+ ManifestCommit ..> RegisteredManifest
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ManifestCommit
+ participant C as ConfigStore, CMP-02, CMP-17
+ participant D as 15.07
+ A->>B: ApprovedTuple
+ B->>C: Собрать AgentDesignManifest
+ C-->>B: scoped result
+ B->>B: Перепроверить текущие права и зависимости
+ B->>B: Атомарно сохранить manifest и receipt
+ alt checks pass
+  B-->>D: RegisteredManifest
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема соблюдена
+ Checked --> Processed: Epoch актуален
+ Processed --> Ready: Commit подтверждён
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** commit=valid∧current_policy∧deps_valid∧receipt; unique(tenant,agent,manifest_digest).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Собрать AgentDesignManifest"]
+ A --> Q{"Схема соблюдена?"}
+ Q -->|Да| B["Перепроверить текущие права и зависимости"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Epoch актуален?"}
+ W -->|Да| C["Атомарно сохранить manifest и receipt"]
+ W -->|Нет| X
+ C --> R{"Commit подтверждён?"}
+ R -->|Да| O["RegisteredManifest"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Собрать AgentDesignManifest; require(Схема соблюдена); Перепроверить текущие права и зависимости; require(Epoch актуален); Атомарно сохранить manifest и receipt; require(Commit подтверждён); return validated output. При неопределённом исходе проверить receipt, не повторять запись вслепую.
+
+**6. Выбор и альтернативы:** bind_config регистрирует approved manifest, но не автоматически активирует его. Идемпотентность по полному binding и актуальному допуску; разные payload не overwrites.
+
+**7. Источники:** RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| CFG-06-T1 | подмена manifest → CONFLICT | NOT_RUN |
+| CFG-06-T2 | отзыв → DENIED | NOT_RUN |
+| CFG-06-T3 | сбой receipt → BLOCKED | NOT_RUN |
+| CFG-06-T4 | повтор → одна запись | NOT_RUN |
+| CFG-06-T5 | валидный commit → RegisteredManifest | NOT_RUN |
+
+#### CMP-15.07 — Выдача конфигурации и проверка мандата запуска / ALINA-CMP15-ALG07
+
+**1. Назначение:** Выдача конфигурации и проверка мандата запуска. Трасса TZ-M09/M16, TZ-T09/T16.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| RegisteredManifest | Policy, immutable versions, evaluation receipt, deadline | CMP15Result → Authorized caller | ConfigStore, CMP-10, Policy |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| manifest | AgentDesignManifest | результат |
+| binding | AgentBinding | мандат |
+| policy_revision | string | политика |
+| trace_id | string | трасса |
+
+Источники: предыдущий подблок, CMP-02, CMP-11/12/14, ModelRegistry, CMP-13, ConfigStore. Постоянные: ALG07, schema enum, типы ошибок. Условно-постоянные: immutable tuple, профиль, policy, budget. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** CMP15Result → Authorized caller; нарушение → DomainError, без неразрешённой конфигурации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["RegisteredManifest"] --> B["ConfigReleaseGate"]
+ B -->|"Проверка"| C["ConfigStore, CMP-10, Policy"]
+ C -->|"Scoped result"| B
+ B -->|"CMP15Result"| D["Authorized caller"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ConfigReleaseGate {
+  +execute(RegisteredManifest input) TypedResult
+ }
+ ConfigReleaseGate ..> RegisteredManifest
+ ConfigReleaseGate ..> CMP15Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ConfigReleaseGate
+ participant C as ConfigStore, CMP-10, Policy
+ participant D as Authorized caller
+ A->>B: RegisteredManifest
+ B->>C: Проверить durable receipt
+ C-->>B: scoped result
+ B->>B: Перепроверить полномочия и status
+ B->>B: Передать точный manifest авторизованному caller
+ alt checks pass
+  B-->>D: CMP15Result
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Запись подтверждена
+ Checked --> Processed: Мандат актуален
+ Processed --> Ready: Binding соответствует цели
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** release=approved∧receipt_valid∧current_access. O(S) dependency revalidation.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить durable receipt"]
+ A --> Q{"Запись подтверждена?"}
+ Q -->|Да| B["Перепроверить полномочия и status"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Мандат актуален?"}
+ W -->|Да| C["Передать точный manifest авторизованному caller"]
+ W -->|Нет| X
+ C --> R{"Binding соответствует цели?"}
+ R -->|Да| O["CMP15Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить durable receipt; require(Запись подтверждена); Перепроверить полномочия и status; require(Мандат актуален); Передать точный manifest авторизованному caller; require(Binding соответствует цели); return validated output. При неопределённом исходе проверить receipt, не повторять запись вслепую.
+
+**6. Выбор и альтернативы:** CMP-10 самостоятельно проверяет AgentBinding, scope, purpose и TTL. Регистрация конфигурации не выдаёт права и не создаёт AgentBinding автоматически.
+
+**7. Источники:** RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| CFG-07-T1 | нет receipt → BLOCKED | NOT_RUN |
+| CFG-07-T2 | чужой principal → DENIED | NOT_RUN |
+| CFG-07-T3 | revoked dependency → DENIED | NOT_RUN |
+| CFG-07-T4 | несовместимый agent → CONFLICT | NOT_RUN |
+| CFG-07-T5 | валидная выдача → CMP15Result | NOT_RUN |
+
+#### CMP-15.08 — Активация, откат и отзыв конфигураций / ALINA-CMP15-ALG08
+
+**1. Назначение:** Активация, откат и отзыв конфигураций. Трасса TZ-M09/M16, TZ-T09/T16.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedConfigCommand | Policy, immutable versions, evaluation receipt, deadline | ConfigLifecycleReceipt → Authorized caller | ConfigStore, CMP-02, dependency registry |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| active_digest | hex64 | указатель |
+| expected_digest | hex64 | CAS |
+| target_digest | hex64 | цель |
+| epoch | uint | fence |
+| operation | enum | activate rollback revoke |
+
+Источники: предыдущий подблок, CMP-02, CMP-11/12/14, ModelRegistry, CMP-13, ConfigStore. Постоянные: ALG08, schema enum, типы ошибок. Условно-постоянные: immutable tuple, профиль, policy, budget. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** ConfigLifecycleReceipt → Authorized caller; нарушение → DomainError, без неразрешённой конфигурации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedConfigCommand"] --> B["ConfigLifecycleGate"]
+ B -->|"Проверка"| C["ConfigStore, CMP-02, dependency registry"]
+ C -->|"Scoped result"| B
+ B -->|"ConfigLifecycleReceipt"| D["Authorized caller"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ConfigLifecycleGate {
+  +execute(AuthorizedConfigCommand input) TypedResult
+ }
+ ConfigLifecycleGate ..> AuthorizedConfigCommand
+ ConfigLifecycleGate ..> ConfigLifecycleReceipt
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ConfigLifecycleGate
+ participant C as ConfigStore, CMP-02, dependency registry
+ participant D as Authorized caller
+ A->>B: AuthorizedConfigCommand
+ B->>C: Проверить отдельный lifecycle мандат
+ C-->>B: scoped result
+ B->>B: Перепроверить целевой manifest и текущие зависимости
+ B->>B: Атомарно изменить указатель и audit
+ alt checks pass
+  B-->>D: ConfigLifecycleReceipt
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Действие разрешено
+ Checked --> Processed: Цель всё ещё допустима
+ Processed --> Ready: CAS и receipt подтверждены
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** CAS(active,expected,target)∧current_policy∧deps_valid; revoke invalidates dependent execution immediately through policy fence.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить отдельный lifecycle мандат"]
+ A --> Q{"Действие разрешено?"}
+ Q -->|Да| B["Перепроверить целевой manifest и текущие зависимости"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Цель всё ещё допустима?"}
+ W -->|Да| C["Атомарно изменить указатель и audit"]
+ W -->|Нет| X
+ C --> R{"CAS и receipt подтверждены?"}
+ R -->|Да| O["ConfigLifecycleReceipt"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить отдельный lifecycle мандат; require(Действие разрешено); Перепроверить целевой manifest и текущие зависимости; require(Цель всё ещё допустима); Атомарно изменить указатель и audit; require(CAS и receipt подтверждены); return validated output. При неопределённом исходе проверить receipt, не повторять запись вслепую.
+
+**6. Выбор и альтернативы:** Внутренний проект, не публичный CMP15Request. Откат не возвращает отозванный manifest или старую политику. Нужны отдельные контракты активации и отзыва, retention OPEN.
+
+**7. Источники:** RFC 8785 §3, Anders Rundgren, Brady Jordan, Samuel Erdtman; W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| CFG-08-T1 | откат к REVOKED → DENIED | NOT_RUN |
+| CFG-08-T2 | гонка CAS → CONFLICT | NOT_RUN |
+| CFG-08-T3 | смена policy → повторная оценка | NOT_RUN |
+| CFG-08-T4 | отзыв → запрет нового run | NOT_RUN |
+| CFG-08-T5 | валидная активация → ConfigLifecycleReceipt | NOT_RUN |
+
+### CMP-15 — информационная модель и жизненный цикл
+
+<details>
+<summary><strong>ERD</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ AGENT ||--o{ DESIGN_MANIFEST : owns
+ DESIGN_MANIFEST ||--|{ CONFIG_DEPENDENCY : pins
+ DESIGN_MANIFEST ||--o| ACTIVE_CONFIG : selects
+ DESIGN_MANIFEST ||--o{ CONFIG_EVENT : records
+ AGENT {
+ string tenant_id PK
+ string agent_id PK
+ }
+ DESIGN_MANIFEST {
+ string tenant_id PK
+ string agent_id PK
+ string manifest_sha256 PK
+ string candidate_sha256
+ string evaluation_receipt_id
+ string status
+ }
+ CONFIG_DEPENDENCY {
+ string tenant_id PK
+ string manifest_sha256 PK
+ string dependency_kind PK
+ string dependency_digest
+ }
+ ACTIVE_CONFIG {
+ string tenant_id PK
+ string agent_id PK
+ string manifest_sha256 FK
+ }
+ CONFIG_EVENT {
+ string tenant_id PK
+ string event_id PK
+ string manifest_sha256 FK
+ int epoch
+ }
+```
+
+</details>
+
+<details>
+<summary><strong>Автомат статусов</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Candidate
+ Candidate --> Approved: matching evaluation and authorized binding
+ Candidate --> Revoked: revoke
+ Approved --> Revoked: revoke
+ Revoked --> [*]
+```
+
+</details>
+
+
+| Порт | Вход | Выход |
+|---|---|---|
+| bind_config | CMP15Request | CMP15Result |
+| success | exact approved tuple and receipt | AgentDesignManifest APPROVED |
+| lifecycle internal | separate activation command | ConfigLifecycleReceipt, proposed |
+| failure | rejected gate | DomainError |
+
+Инварианты: composite tenant/agent/digest keys; active pointer только к APPROVED, текущая policy проверяется независимо от исторической оценки. APPROVED не означает активный. Candidate digest без receipt/status исключает циклическое хеширование, полный envelope digest связан с receipt и статусом, точное соответствие manifest_sha256 требует ADR. Мандат AgentBinding независим от manifest. Отзыв распространяется на зависимые run через актуальный policy fence.
+
+**ПМИ:** проверять canonical serialization fixtures, подмену tuple, совместимость KB/prompt/RAG/model, race активации и отзыва, запрещённый rollback, отсутствие cross-tenant leakage, durability и idempotency. Метрики latency p95, conflict rate, stale execution count (0 в отрицательном наборе), полнота provenance. Пороги OPEN. 40 оракулов NOT_RUN.
+
+**Источники:** [RFC 8785 §3](https://www.rfc-editor.org/rfc/rfc8785.html#section-3) — Anders Rundgren, Brady Jordan, Samuel Erdtman; [W3C PROV-DM](https://www.w3.org/TR/prov-dm/) — Luc Moreau, Paolo Missier; [NIST ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final) — Vincent Hu и соавторы; [Kung, Robinson 1981](https://www.cs.cmu.edu/afs/cs.cmu.edu/academic/class/15712-s05/www/readings/kung81.pdf). Проектные решения не являются утверждениями авторов.
+
+**Открытые ADR:** разрешение agent_id, canonical candidate/envelope digest, отдельный lifecycle port, policy fence, ModelRegistry, approved profile bindings. Формальная экспертиза ГОСТ Р 59795-2021 и ГОСТ 19.701-90 не завершена. Реализация и квалификация NOT_QUALIFIED.
+
 ## CMP-16 — Knowledge API (MVP)
 **Трасса:** TZ-M06, TZ-M12 → TZ-T06, TZ-T12; ADR-FTH-004, ADR-FTH-009; источники: [ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final), [HTTP](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2). Контракт: `CMP16Request` / `CMP16Result`.
 
