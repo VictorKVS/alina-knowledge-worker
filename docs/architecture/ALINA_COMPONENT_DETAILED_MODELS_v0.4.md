@@ -18706,6 +18706,1158 @@ sequenceDiagram
 - Отрицательный oracle: lost review/epoch mismatch → no visible publication.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `KBVersion`, привязанный к `kb_id + version`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T05, TZ-T12; runtime NOT_RUN.
 
+### CMP-14 — детализация 14.01–14.08 (09.12.2026)
+
+**DESIGN / REVIEW_REQUIRED.** TZ-M05/M12 → TZ-T05/T12, ADR-FTH-003/004/009. CMP14Request содержит ctx, candidate, review, expected_active_version. Публикация отделена от независимого оценивания CMP-13. Публичный порт publish возвращает KBVersion, отдельные lifecycle команды пока не входят в контракт.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["KBCandidate and EvaluationReceipt"] --> B["14.01 Admission"]
+ B --> C["14.02 Candidate"]
+ C --> D["14.03 Review"]
+ D --> E["14.04 Graph and index"]
+ E --> F["14.05 Version"]
+ F --> G["14.06 Atomic publish"]
+ G --> H["14.07 Release"]
+ H --> I["Published KB"]
+ I --> J["14.08 Lifecycle policy"]
+ J --> K["Revoked or deprecated"]
+ B & C & D & E & F & G & H --> X["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** tenant, principal, purpose, candidate digest, policy revision, revocation epoch, deadline, trace_id закреплены во внутренних DTO. Любая ошибка до commit оставляет active pointer без изменений. Уведомления не заменяют актуальную проверку полномочий. Пределы ресурсов и retention OPEN.
+
+#### CMP-14.01 — Авторизация публикации / ALINA-CMP14-ALG01
+
+**1. Назначение:** Авторизация публикации. Трасса TZ-M05/M12, TZ-T05/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP14Request | Policy, immutable manifest, review receipt, deadline | AuthorizedPublication → 14.02 | CMP-02 Policy |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| ctx | ServerContext | серверный контекст |
+| candidate | KBCandidate | кандидат |
+| review | EvaluationReceipt | квитанция |
+| expected_active_version | string | CAS |
+
+Источники: предыдущий подблок, CMP-02, canonical CandidateStore, CMP-13, CMP-04/06/07, KBStore. Постоянные: ALG01, schema enum, типы ошибок. Условно-постоянные: snapshot, политика, критерии, профиль. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** AuthorizedPublication → 14.02; нарушение → DomainError, без неразрешённой публикации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP14Request"] --> B["PublicationGate"]
+ B -->|"Проверка"| C["CMP-02 Policy"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedPublication"| D["14.02"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PublicationGate {
+  +execute(CMP14Request input) TypedResult
+ }
+ PublicationGate ..> CMP14Request
+ PublicationGate ..> AuthorizedPublication
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PublicationGate
+ participant C as CMP-02 Policy
+ participant D as 14.02
+ A->>B: CMP14Request
+ B->>C: Проверить DTO и мандат
+ C-->>B: scoped result
+ B->>B: Сверить tenant и purpose
+ B->>B: Зафиксировать epoch и deadline
+ alt checks pass
+  B-->>D: AuthorizedPublication
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Публикация разрешена
+ Checked --> Processed: Контекст совпадает
+ Processed --> Ready: Политика актуальна
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow=valid∧authorized∧tenant_match∧current_epoch.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и мандат"]
+ A --> Q{"Публикация разрешена?"}
+ Q -->|Да| B["Сверить tenant и purpose"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Контекст совпадает?"}
+ W -->|Да| C["Зафиксировать epoch и deadline"]
+ W -->|Нет| X
+ C --> R{"Политика актуальна?"}
+ R -->|Да| O["AuthorizedPublication"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить DTO и мандат; require(Публикация разрешена); Сверить tenant и purpose; require(Контекст совпадает); Зафиксировать epoch и deadline; require(Политика актуальна); return validated output. При ошибке отменить незавершённую транзакцию, проверить receipt при неопределённом исходе.
+
+**6. Выбор и альтернативы:** Мандат публикации отделён от оценки, автор не получает право автоматически.
+
+**7. Источники:** W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (см. библиографию CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| KB-01-T1 | чужой tenant → DENIED | NOT_RUN |
+| KB-01-T2 | нет review → INVALID | NOT_RUN |
+| KB-01-T3 | отзыв → DENIED | NOT_RUN |
+| KB-01-T4 | неверная цель → DENIED | NOT_RUN |
+| KB-01-T5 | валидный request → AuthorizedPublication | NOT_RUN |
+
+#### CMP-14.02 — Разрешение неизменяемого кандидата / ALINA-CMP14-ALG02
+
+**1. Назначение:** Разрешение неизменяемого кандидата. Трасса TZ-M05/M12, TZ-T05/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedPublication | Policy, immutable manifest, review receipt, deadline | PinnedKBCandidate → 14.03 | CandidateStore, CMP-18 Provenance |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| candidate_sha256 | hex64 | хеш |
+| sources | SourceVersionRef[] | состав |
+| graph_revision | string | версия |
+| index_revision | string | версия |
+
+Источники: предыдущий подблок, CMP-02, canonical CandidateStore, CMP-13, CMP-04/06/07, KBStore. Постоянные: ALG02, schema enum, типы ошибок. Условно-постоянные: snapshot, политика, критерии, профиль. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** PinnedKBCandidate → 14.03; нарушение → DomainError, без неразрешённой публикации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedPublication"] --> B["CandidateResolver"]
+ B -->|"Проверка"| C["CandidateStore, CMP-18 Provenance"]
+ C -->|"Scoped result"| B
+ B -->|"PinnedKBCandidate"| D["14.03"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class CandidateResolver {
+  +execute(AuthorizedPublication input) TypedResult
+ }
+ CandidateResolver ..> AuthorizedPublication
+ CandidateResolver ..> PinnedKBCandidate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as CandidateResolver
+ participant C as CandidateStore, CMP-18 Provenance
+ participant D as 14.03
+ A->>B: AuthorizedPublication
+ B->>C: Получить каноничный кандидат
+ C-->>B: scoped result
+ B->>B: Сверить источники и версии
+ B->>B: Закрепить snapshot
+ alt checks pass
+  B-->>D: PinnedKBCandidate
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Digest совпадает
+ Checked --> Processed: Все зависимости найдены
+ Processed --> Ready: Нет подмены
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** hash(canonical candidate payload excluding self digest)=candidate_sha256; O(B+S).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Получить каноничный кандидат"]
+ A --> Q{"Digest совпадает?"}
+ Q -->|Да| B["Сверить источники и версии"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Все зависимости найдены?"}
+ W -->|Да| C["Закрепить snapshot"]
+ W -->|Нет| X
+ C --> R{"Нет подмены?"}
+ R -->|Да| O["PinnedKBCandidate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Получить каноничный кандидат; require(Digest совпадает); Сверить источники и версии; require(Все зависимости найдены); Закрепить snapshot; require(Нет подмены); return validated output. При ошибке отменить незавершённую транзакцию, проверить receipt при неопределённом исходе.
+
+**6. Выбор и альтернативы:** Не доверять клиентскому списку источников или mutable latest. Формат canonical payload требует ADR.
+
+**7. Источники:** W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (см. библиографию CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| KB-02-T1 | подмена источника → CONFLICT | NOT_RUN |
+| KB-02-T2 | пустой sources → INVALID | NOT_RUN |
+| KB-02-T3 | неизвестный digest → BLOCKED | NOT_RUN |
+| KB-02-T4 | разная graph revision → CONFLICT | NOT_RUN |
+| KB-02-T5 | валидный snapshot → PinnedKBCandidate | NOT_RUN |
+
+#### CMP-14.03 — Проверка независимой оценки / ALINA-CMP14-ALG03
+
+**1. Назначение:** Проверка независимой оценки. Трасса TZ-M05/M12, TZ-T05/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| PinnedKBCandidate | Policy, immutable manifest, review receipt, deadline | ApprovedCandidate → 14.04 | CMP-13 ReviewStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| receipt_id | string | квитанция |
+| author_id | string | автор |
+| reviewer_id | string | эксперт |
+| critical_defects | uint | дефекты |
+| status | enum | решение |
+
+Источники: предыдущий подблок, CMP-02, canonical CandidateStore, CMP-13, CMP-04/06/07, KBStore. Постоянные: ALG03, schema enum, типы ошибок. Условно-постоянные: snapshot, политика, критерии, профиль. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** ApprovedCandidate → 14.04; нарушение → DomainError, без неразрешённой публикации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["PinnedKBCandidate"] --> B["ReviewReceiptGate"]
+ B -->|"Проверка"| C["CMP-13 ReviewStore"]
+ C -->|"Scoped result"| B
+ B -->|"ApprovedCandidate"| D["14.04"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ReviewReceiptGate {
+  +execute(PinnedKBCandidate input) TypedResult
+ }
+ ReviewReceiptGate ..> PinnedKBCandidate
+ ReviewReceiptGate ..> ApprovedCandidate
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ReviewReceiptGate
+ participant C as CMP-13 ReviewStore
+ participant D as 14.04
+ A->>B: PinnedKBCandidate
+ B->>C: Разрешить каноничную квитанцию
+ C-->>B: scoped result
+ B->>B: Проверить независимость и критерии
+ B->>B: Проверить актуальную политику
+ alt checks pass
+  B-->>D: ApprovedCandidate
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Кандидат и digest совпадают
+ Checked --> Processed: APPROVED и critical=0
+ Processed --> Ready: Receipt действителен
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** approved=receipt_valid∧candidate_match∧independent∧critical=0∧status=APPROVED.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить каноничную квитанцию"]
+ A --> Q{"Кандидат и digest совпадают?"}
+ Q -->|Да| B["Проверить независимость и критерии"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"APPROVED и critical=0?"}
+ W -->|Да| C["Проверить актуальную политику"]
+ W -->|Нет| X
+ C --> R{"Receipt действителен?"}
+ R -->|Да| O["ApprovedCandidate"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Разрешить каноничную квитанцию; require(Кандидат и digest совпадают); Проверить независимость и критерии; require(APPROVED и critical=0); Проверить актуальную политику; require(Receipt действителен); return validated output. При ошибке отменить незавершённую транзакцию, проверить receipt при неопределённом исходе.
+
+**6. Выбор и альтернативы:** Квитанция оценки не равна разрешению публикации. Не принимать только декларативное поле APPROVED.
+
+**7. Источники:** W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (см. библиографию CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| KB-03-T1 | review mismatch → CONFLICT | NOT_RUN |
+| KB-03-T2 | self-review → DENIED | NOT_RUN |
+| KB-03-T3 | REJECTED → BLOCKED | NOT_RUN |
+| KB-03-T4 | critical>0 → BLOCKED | NOT_RUN |
+| KB-03-T5 | валидная квитанция → ApprovedCandidate | NOT_RUN |
+
+#### CMP-14.04 — Проверка полноты графа и индекса / ALINA-CMP14-ALG04
+
+**1. Назначение:** Проверка полноты графа и индекса. Трасса TZ-M05/M12, TZ-T05/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ApprovedCandidate | Policy, immutable manifest, review receipt, deadline | VerifiedKBAssembly → 14.05 | CMP-04/06/07 stores |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| graph_digest | hex64 | граф |
+| index_digest | hex64 | индекс |
+| expected_keys | set | состав |
+| indexed_keys | set | факт |
+| source_versions | list | версии |
+
+Источники: предыдущий подблок, CMP-02, canonical CandidateStore, CMP-13, CMP-04/06/07, KBStore. Постоянные: ALG04, schema enum, типы ошибок. Условно-постоянные: snapshot, политика, критерии, профиль. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** VerifiedKBAssembly → 14.05; нарушение → DomainError, без неразрешённой публикации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ApprovedCandidate"] --> B["ProjectionIntegrityGate"]
+ B -->|"Проверка"| C["CMP-04/06/07 stores"]
+ C -->|"Scoped result"| B
+ B -->|"VerifiedKBAssembly"| D["14.05"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ProjectionIntegrityGate {
+  +execute(ApprovedCandidate input) TypedResult
+ }
+ ProjectionIntegrityGate ..> ApprovedCandidate
+ ProjectionIntegrityGate ..> VerifiedKBAssembly
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ProjectionIntegrityGate
+ participant C as CMP-04/06/07 stores
+ participant D as 14.05
+ A->>B: ApprovedCandidate
+ B->>C: Проверить graph snapshot и provenance
+ C-->>B: scoped result
+ B->>B: Проверить READY index и binding graph
+ B->>B: Сверить состав источников и ожидаемые ключи
+ alt checks pass
+  B-->>D: VerifiedKBAssembly
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Граф целостен
+ Checked --> Processed: Версии согласованы
+ Processed --> Ready: Множества совпадают
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** publish_ready=graph_valid∧index_READY∧S_expected=S_actual∧all_sources_resolved; O(B+V+E+N).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить graph snapshot и provenance"]
+ A --> Q{"Граф целостен?"}
+ Q -->|Да| B["Проверить READY index и binding graph"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Версии согласованы?"}
+ W -->|Да| C["Сверить состав источников и ожидаемые ключи"]
+ W -->|Нет| X
+ C --> R{"Множества совпадают?"}
+ R -->|Да| O["VerifiedKBAssembly"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить graph snapshot и provenance; require(Граф целостен); Проверить READY index и binding graph; require(Версии согласованы); Сверить состав источников и ожидаемые ключи; require(Множества совпадают); return validated output. При ошибке отменить незавершённую транзакцию, проверить receipt при неопределённом исходе.
+
+**6. Выбор и альтернативы:** Равенство counts недостаточно. Авторитетный inventory должен быть закреплён в manifest; выборочный индекс не выдавать как полный.
+
+**7. Источники:** W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (см. библиографию CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| KB-04-T1 | index REVIEW_REQUIRED → BLOCKED | NOT_RUN |
+| KB-04-T2 | равные counts разные IDs → CONFLICT | NOT_RUN |
+| KB-04-T3 | orphan edge → BLOCKED | NOT_RUN |
+| KB-04-T4 | скрытый источник → DENIED | NOT_RUN |
+| KB-04-T5 | полное совпадение → VerifiedKBAssembly | NOT_RUN |
+
+#### CMP-14.05 — Формирование версии и манифеста / ALINA-CMP14-ALG05
+
+**1. Назначение:** Формирование версии и манифеста. Трасса TZ-M05/M12, TZ-T05/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| VerifiedKBAssembly | Policy, immutable manifest, review receipt, deadline | StagedKBVersion → 14.06 | KBStore, canonical serializer |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| kb_id | string | ключ |
+| version | string | новая версия |
+| manifest_sha256 | hex64 | хеш |
+| policy_revision | string | политика |
+| review_receipt_id | string | review |
+
+Источники: предыдущий подблок, CMP-02, canonical CandidateStore, CMP-13, CMP-04/06/07, KBStore. Постоянные: ALG05, schema enum, типы ошибок. Условно-постоянные: snapshot, политика, критерии, профиль. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** StagedKBVersion → 14.06; нарушение → DomainError, без неразрешённой публикации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["VerifiedKBAssembly"] --> B["KBVersionAssembler"]
+ B -->|"Проверка"| C["KBStore, canonical serializer"]
+ C -->|"Scoped result"| B
+ B -->|"StagedKBVersion"| D["14.06"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class KBVersionAssembler {
+  +execute(VerifiedKBAssembly input) TypedResult
+ }
+ KBVersionAssembler ..> VerifiedKBAssembly
+ KBVersionAssembler ..> StagedKBVersion
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as KBVersionAssembler
+ participant C as KBStore, canonical serializer
+ participant D as 14.06
+ A->>B: VerifiedKBAssembly
+ B->>C: Сформировать immutable manifest
+ C-->>B: scoped result
+ B->>B: Назначить уникальную версию
+ B->>B: Проверить KBVersion и ссылки
+ alt checks pass
+  B-->>D: StagedKBVersion
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Сериализация однозначна
+ Checked --> Processed: Нет конфликта ключа
+ Processed --> Ready: Обязательные поля соблюдены
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** digest=SHA256(canonical(tenant,kb,version,sources,graph,index,review,policy)); O(B+S log S).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Сформировать immutable manifest"]
+ A --> Q{"Сериализация однозначна?"}
+ Q -->|Да| B["Назначить уникальную версию"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Нет конфликта ключа?"}
+ W -->|Да| C["Проверить KBVersion и ссылки"]
+ W -->|Нет| X
+ C --> R{"Обязательные поля соблюдены?"}
+ R -->|Да| O["StagedKBVersion"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Сформировать immutable manifest; require(Сериализация однозначна); Назначить уникальную версию; require(Нет конфликта ключа); Проверить KBVersion и ссылки; require(Обязательные поля соблюдены); return validated output. При ошибке отменить незавершённую транзакцию, проверить receipt при неопределённом исходе.
+
+**6. Выбор и альтернативы:** Status APPROVED внутренний staging, PUBLISHED только после commit. Смена содержимого создаёт версию, не меняет прежнюю.
+
+**7. Источники:** W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (см. библиографию CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| KB-05-T1 | повтор ключа с разным digest → CONFLICT | NOT_RUN |
+| KB-05-T2 | отсутствие review ref → INVALID | NOT_RUN |
+| KB-05-T3 | пустой состав → INVALID | NOT_RUN |
+| KB-05-T4 | изменение источника → новая версия | NOT_RUN |
+| KB-05-T5 | валидный manifest → StagedKBVersion | NOT_RUN |
+
+#### CMP-14.06 — Атомарная публикация и переключение активной версии / ALINA-CMP14-ALG06
+
+**1. Назначение:** Атомарная публикация и переключение активной версии. Трасса TZ-M05/M12, TZ-T05/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| StagedKBVersion | Policy, immutable manifest, review receipt, deadline | PublishedKBReceipt → 14.07 | PublicationRepository, CMP-02, CMP-17 |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| expected_active_version | string | CAS |
+| active_version | string | head |
+| epoch | uint | policy fence |
+| receipt | record | квитанция |
+| outbox | record | событие |
+
+Источники: предыдущий подблок, CMP-02, canonical CandidateStore, CMP-13, CMP-04/06/07, KBStore. Постоянные: ALG06, schema enum, типы ошибок. Условно-постоянные: snapshot, политика, критерии, профиль. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** PublishedKBReceipt → 14.07; нарушение → DomainError, без неразрешённой публикации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["StagedKBVersion"] --> B["PublicationCommit"]
+ B -->|"Проверка"| C["PublicationRepository, CMP-02, CMP-17"]
+ C -->|"Scoped result"| B
+ B -->|"PublishedKBReceipt"| D["14.07"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PublicationCommit {
+  +execute(StagedKBVersion input) TypedResult
+ }
+ PublicationCommit ..> StagedKBVersion
+ PublicationCommit ..> PublishedKBReceipt
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PublicationCommit
+ participant C as PublicationRepository, CMP-02, CMP-17
+ participant D as 14.07
+ A->>B: StagedKBVersion
+ B->>C: Перепроверить мандат и зависимости
+ C-->>B: scoped result
+ B->>B: Сравнить active pointer с expected
+ B->>B: Атомарно записать PUBLISHED и outbox
+ alt checks pass
+  B-->>D: PublishedKBReceipt
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Epoch актуален
+ Checked --> Processed: CAS допустим
+ Processed --> Ready: Commit подтверждён
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** CAS(head,expected,new)∧epoch_current; atomic(version,head,receipt,outbox).
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Перепроверить мандат и зависимости"]
+ A --> Q{"Epoch актуален?"}
+ Q -->|Да| B["Сравнить active pointer с expected"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"CAS допустим?"}
+ W -->|Да| C["Атомарно записать PUBLISHED и outbox"]
+ W -->|Нет| X
+ C --> R{"Commit подтверждён?"}
+ R -->|Да| O["PublishedKBReceipt"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Перепроверить мандат и зависимости; require(Epoch актуален); Сравнить active pointer с expected; require(CAS допустим); Атомарно записать PUBLISHED и outbox; require(Commit подтверждён); return validated output. При ошибке отменить незавершённую транзакцию, проверить receipt при неопределённом исходе.
+
+**6. Выбор и альтернативы:** Для первой версии зарегистрировать genesis по отдельному ADR. Нельзя публиковать частично. Повтор по ключу возвращает receipt только при актуальном доступе.
+
+**7. Источники:** W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (см. библиографию CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| KB-06-T1 | две публикации → одна CAS победа | NOT_RUN |
+| KB-06-T2 | отзыв до commit → DENIED | NOT_RUN |
+| KB-06-T3 | сбой outbox → rollback | NOT_RUN |
+| KB-06-T4 | повтор → без дублей | NOT_RUN |
+| KB-06-T5 | валидный commit → PublishedKBReceipt | NOT_RUN |
+
+#### CMP-14.07 — Выдача версии и уведомление потребителей / ALINA-CMP14-ALG07
+
+**1. Назначение:** Выдача версии и уведомление потребителей. Трасса TZ-M05/M12, TZ-T05/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| PublishedKBReceipt | Policy, immutable manifest, review receipt, deadline | CMP14Result → Authorized caller | KBStore, CMP-08/10/15/16 |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| kb_version | KBVersion | результат |
+| receipt | record | доказательство |
+| epoch | uint | ревокация |
+| trace_id | string | аудит |
+
+Источники: предыдущий подблок, CMP-02, canonical CandidateStore, CMP-13, CMP-04/06/07, KBStore. Постоянные: ALG07, schema enum, типы ошибок. Условно-постоянные: snapshot, политика, критерии, профиль. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** CMP14Result → Authorized caller; нарушение → DomainError, без неразрешённой публикации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["PublishedKBReceipt"] --> B["PublishedVersionGate"]
+ B -->|"Проверка"| C["KBStore, CMP-08/10/15/16"]
+ C -->|"Scoped result"| B
+ B -->|"CMP14Result"| D["Authorized caller"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PublishedVersionGate {
+  +execute(PublishedKBReceipt input) TypedResult
+ }
+ PublishedVersionGate ..> PublishedKBReceipt
+ PublishedVersionGate ..> CMP14Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PublishedVersionGate
+ participant C as KBStore, CMP-08/10/15/16
+ participant D as Authorized caller
+ A->>B: PublishedKBReceipt
+ B->>C: Проверить квитанцию публикации
+ C-->>B: scoped result
+ B->>B: Сверить текущий доступ
+ B->>B: Выдать версию и доставить событие
+ alt checks pass
+  B-->>D: CMP14Result
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Запись durable
+ Checked --> Processed: Права актуальны
+ Processed --> Ready: Binding согласован
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** release=published∧receipt_valid∧current_policy. O(S) revalidation.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить квитанцию публикации"]
+ A --> Q{"Запись durable?"}
+ Q -->|Да| B["Сверить текущий доступ"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Права актуальны?"}
+ W -->|Да| C["Выдать версию и доставить событие"]
+ W -->|Нет| X
+ C --> R{"Binding согласован?"}
+ R -->|Да| O["CMP14Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить квитанцию публикации; require(Запись durable); Сверить текущий доступ; require(Права актуальны); Выдать версию и доставить событие; require(Binding согласован); return validated output. При ошибке отменить незавершённую транзакцию, проверить receipt при неопределённом исходе.
+
+**6. Выбор и альтернативы:** Событие доставки идемпотентно; потребители повторно проверяют политику. Не раскрывать состав KB без мандата.
+
+**7. Источники:** W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (см. библиографию CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| KB-07-T1 | нет receipt → BLOCKED | NOT_RUN |
+| KB-07-T2 | отзыв → DENIED | NOT_RUN |
+| KB-07-T3 | чужой читатель → DENIED | NOT_RUN |
+| KB-07-T4 | повтор event → idempotent | NOT_RUN |
+| KB-07-T5 | валидный результат → CMP14Result | NOT_RUN |
+
+#### CMP-14.08 — Отзыв, устаревание и хранение версий / ALINA-CMP14-ALG08
+
+**1. Назначение:** Отзыв, устаревание и хранение версий. Трасса TZ-M05/M12, TZ-T05/T12.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedLifecycleCommand | Policy, immutable manifest, review receipt, deadline | LifecycleReceipt → Authorized caller | KBStore, CMP-02, dependency registry |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| status | enum | APPROVED PUBLISHED DEPRECATED REVOKED |
+| revocation_epoch | uint | счётчик |
+| reason | string | причина |
+| dependent_refs | set | зависимости |
+| retention_policy | string | срок |
+
+Источники: предыдущий подблок, CMP-02, canonical CandidateStore, CMP-13, CMP-04/06/07, KBStore. Постоянные: ALG08, schema enum, типы ошибок. Условно-постоянные: snapshot, политика, критерии, профиль. Оперативные: переменные таблицы, изолированные по tenant и попытке.
+
+**3. Выход:** LifecycleReceipt → Authorized caller; нарушение → DomainError, без неразрешённой публикации.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedLifecycleCommand"] --> B["LifecyclePolicy"]
+ B -->|"Проверка"| C["KBStore, CMP-02, dependency registry"]
+ C -->|"Scoped result"| B
+ B -->|"LifecycleReceipt"| D["Authorized caller"]
+ B -->|"DomainError"| X["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class LifecyclePolicy {
+  +execute(AuthorizedLifecycleCommand input) TypedResult
+ }
+ LifecyclePolicy ..> AuthorizedLifecycleCommand
+ LifecyclePolicy ..> LifecycleReceipt
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as LifecyclePolicy
+ participant C as KBStore, CMP-02, dependency registry
+ participant D as Authorized caller
+ A->>B: AuthorizedLifecycleCommand
+ B->>C: Проверить отдельный lifecycle мандат
+ C-->>B: scoped result
+ B->>B: Атомарно изменить статус и epoch
+ B->>B: Инвалидировать зависимые планы и конфигурации
+ alt checks pass
+  B-->>D: LifecycleReceipt
+ else checks fail
+  B-->>A: typed error
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Действие разрешено
+ Checked --> Processed: Переход допустим
+ Processed --> Ready: Квитанция сохранена
+ Received --> Rejected: invalid
+ Checked --> Rejected: failure
+ Processed --> Rejected: fence failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** epoch_new>epoch_old для revoke; deny if revoked or epoch stale. O(D) уведомлений, deny не ждёт их доставки.
+
+**5. Алгоритм**
+
+<details>
+<summary><strong>Блок-схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить отдельный lifecycle мандат"]
+ A --> Q{"Действие разрешено?"}
+ Q -->|Да| B["Атомарно изменить статус и epoch"]
+ Q -->|Нет| X["DomainError"]
+ B --> W{"Переход допустим?"}
+ W -->|Да| C["Инвалидировать зависимые планы и конфигурации"]
+ W -->|Нет| X
+ C --> R{"Квитанция сохранена?"}
+ R -->|Да| O["LifecycleReceipt"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод: validate(input,ctx); check_deadline(); Проверить отдельный lifecycle мандат; require(Действие разрешено); Атомарно изменить статус и epoch; require(Переход допустим); Инвалидировать зависимые планы и конфигурации; require(Квитанция сохранена); return validated output. При ошибке отменить незавершённую транзакцию, проверить receipt при неопределённом исходе.
+
+**6. Выбор и альтернативы:** Это внутренний проект, не публичный CMP14Request: он только publish. Revoke/deprecate/archive требуют отдельного контракта. Не удалять evidence и не восстанавливать REVOKED автоматически.
+
+**7. Источники:** W3C PROV-DM §5.1–5.2, Luc Moreau, Paolo Missier; NIST SP 800-162 §2–3, Vincent Hu и соавторы; Kung, Robinson 1981 §2–3 (см. библиографию CMP-06/08).
+
+**8. Оракулы испытаний**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| KB-08-T1 | отзыв → зависимый read DENIED | NOT_RUN |
+| KB-08-T2 | stale epoch → DENIED | NOT_RUN |
+| KB-08-T3 | повтор revoke → idempotent | NOT_RUN |
+| KB-08-T4 | неразрешённое архивирование → DENIED | NOT_RUN |
+| KB-08-T5 | валидный переход → LifecycleReceipt | NOT_RUN |
+
+### CMP-14 — информационная модель и жизненный цикл
+
+<details>
+<summary><strong>ERD</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ KB ||--o{ KB_VERSION : owns
+ KB_VERSION ||--|{ KB_MEMBER : contains
+ KB_VERSION ||--o| ACTIVE_KB : points
+ KB_VERSION ||--o{ LIFECYCLE_EVENT : records
+ KB_VERSION {
+ string tenant_id PK
+ string kb_id PK
+ string version PK
+ string manifest_sha256
+ string status
+ }
+ KB_MEMBER {
+ string tenant_id PK
+ string kb_id PK
+ string version PK
+ string source_id PK
+ string edition_id PK
+ }
+ ACTIVE_KB {
+ string tenant_id PK
+ string kb_id PK
+ string version FK
+ }
+ LIFECYCLE_EVENT {
+ string tenant_id PK
+ string event_id PK
+ string kb_version FK
+ int epoch
+ }
+```
+
+</details>
+
+<details>
+<summary><strong>Автомат статусов KB</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Approved
+ Approved --> Published: authorized atomic publish
+ Approved --> Revoked: revoke
+ Published --> Deprecated: authorized replacement
+ Published --> Revoked: revoke
+ Deprecated --> Revoked: revoke
+ Revoked --> [*]
+```
+
+</details>
+
+
+| Порт | Вход | Выход |
+|---|---|---|
+| publish | CMP14Request | CMP14Result |
+| success | durable publication receipt | KBVersion PUBLISHED |
+| lifecycle internal | separate authorized command | LifecycleReceipt, proposed |
+| failure | rejected gate | DomainError |
+
+Инварианты: composite tenant/kb/version keys; active pointer только к PUBLISHED, при отзыве очистить или заменить его только авторизованной транзакцией. Старая версия может оставаться PUBLISHED, пока отдельное решение не переведёт в DEPRECATED; допустимость чтения определяется политикой и статусом. REVOKED терминален. Отзыв источника инвалидирует зависимые KB и планы по проверке актуального epoch, независимо от задержки outbox. Архивирование не равно удалению, retention и legal hold требуют отдельного согласования.
+
+**ПМИ:** проверять линейризуемость CAS, гонки публикации/отзыва, отсутствие partial publication, cross-tenant leakage, durability receipt и idempotency. Метрики publication latency p95, outbox lag, доля конфликтов, число stale reads (0 в обязательных отрицательных тестах), полнота inventory. Пороги OPEN. 40 оракулов NOT_RUN.
+
+**Источники:** [W3C PROV-DM](https://www.w3.org/TR/prov-dm/) (Luc Moreau, Paolo Missier), [NIST ABAC](https://csrc.nist.gov/pubs/sp/800/162/upd2/final) (Vincent Hu, David Ferraiolo, Richard Kuhn и соавторы), [Kung, Robinson 1981](https://www.cs.cmu.edu/afs/cs.cmu.edu/academic/class/15712-s05/www/readings/kung81.pdf), optimistic concurrency. Ограничения проекта не являются утверждениями авторов.
+
+**Открытые ADR:** genesis, canonical digest, отдельный lifecycle port, policy fence между stores, retention, authoritative inventory. Формальная экспертиза ГОСТ Р 59795-2021 и ГОСТ 19.701-90 не завершена. Реализация и квалификация NOT_QUALIFIED.
+
 ## CMP-15 — Config Registry (MVP)
 **Трасса:** TZ-M09, TZ-M16 → TZ-T09, TZ-T16; ADR-FTH-006, ADR-FTH-009, ADR-FTH-010; источники: [JCS](https://www.rfc-editor.org/rfc/rfc8785.html#section-3), [PROV](https://www.w3.org/TR/prov-dm/#term-Derivation), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP15Request` / `CMP15Result`.
 
