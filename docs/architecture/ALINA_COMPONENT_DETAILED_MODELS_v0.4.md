@@ -1584,7 +1584,7 @@ flowchart TD
 **IDEF0/ICOM (табличная спецификация границы):**
 | Вход I | Управление C | Выход O | Механизм M |
 |---|---|---|---|
-| SubjectScope 02.02, resource_id/action от PEP, CMP-03/CMP-14 metadata | attribute schema, source authority, classification vocabulary, max lineage size, deadline | AttributeSnapshot в 02.04 и 02.05 | AttributeResolver, AttributeRepository |
+| SubjectScope 02.02, resource_id/action от PEP, CMP-03/CMP-14 metadata | attribute schema, source authority, classification vocabulary, max lineage size, deadline | AttributeSnapshot только в 02.04; в 02.05 — RuleOutcome после оценки политики | AttributeResolver, AttributeRepository |
 
 **2. Используемая информация.** 
 | Переменная | Тип | Источник и жизненный цикл |
@@ -1598,7 +1598,7 @@ flowchart TD
 | snapshot_revision | string | Авторитетное версионированное хранилище, снимок на запрос |
 Постоянные: enum ALLOW/DENY/INDETERMINATE; default deny; идентификатор ALG03. Условно-постоянные: attribute schema, source authority, classification vocabulary, max lineage size, deadline. Численные лимиты/TTL/deadline не утверждены, конфигурация неизменяема на попытку; отсутствие параметра блокирует работу. Данные nullable только при явном типе; неизвестное не преобразуется в разрешение.
 
-**3. Результаты решения.** AttributeSnapshot в 02.04 и 02.05. Ошибки — типизированные и без raw secrets.
+**3. Результаты решения.** AttributeSnapshot только в 02.04; в 02.05 — RuleOutcome после оценки политики. Ошибки — типизированные и без raw secrets.
 
 DFD:
 <details>
