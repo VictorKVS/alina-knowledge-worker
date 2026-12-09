@@ -1,5 +1,7 @@
 # ALINA — детальные модели 22 компонентов (тома 06–08)
 
+> **Контроль отображения Mermaid (FATHER):** каждая схема — отдельный fenced-блок `mermaid`, одна инструкция на строку. В подписях не использовать `;` (заменять запятой), сложные подписи узлов и связей заключать в кавычки; не применять HTML и директивы конфигурации. До коммита проверять все блоки парсером Mermaid и отдельно визуально проверять отображение в GitHub, включая раскрываемые секции. Ошибки синтаксиса блокируют приёмку; проверка парсера не заменяет визуальную проверку и ГОСТ.
+
 Редакция 0.4 · 08.12.2026 · **DESIGN BASELINE / REVIEW_REQUIRED**. Связано с [LLD](ALINA_PROGRAM_BLOCKS_AND_BUILD_PLAN_v0.1.md), [ТЗ](../04_TECHNICAL_SPECIFICATION.md), [HLD](FATHER_ALINA_L3_SEQUENCE_DFD_ER_DEPLOYMENT_v0.1.md), [ADR](FATHER_ALINA_ADR_DECISIONS_BUNDLE_v0.1.md), [информационной моделью](ALINA_KNOWLEDGE_BASE_SECURITY_ARCHITECTURE_v0.1.md), [машинным реестром](contracts/alina-component-models.json). Это детальное проектирование, не UML из реализованного кода. 18 MVP портов используют исходную схему; 4 FULL — отдельный кандидатный контракт, не изменение acceptance scope.
 
 ## Навигация по компонентам
@@ -254,7 +256,7 @@ flowchart TD
  V -->|Нет| R[Выбрать код отказа]
  V -->|Да| P{Permit получен?}
  P -->|Нет| R
- P -->|Да| N[n=0; deadline=start+Tmax]
+ P -->|Да| N[n=0, deadline=start+Tmax]
  N --> D{Deadline истёк?}
  D -->|Да| R
  D -->|Нет| C[Прочитать ограниченный фрагмент]
@@ -262,13 +264,13 @@ flowchart TD
  K -->|Да| R
  K -->|Нет| B{Размер больше Bmax-n?}
  B -->|Да| R
- B -->|Нет| A[Добавить фрагмент; увеличить n]
+ B -->|Нет| A[Добавить фрагмент, увеличить n]
  A --> E{Сообщение завершено?}
  E -->|Нет| D
  E -->|Да| Q{Deadline и длина допустимы?}
  Q -->|Нет| R
- Q -->|Да| O[/Конверт для 01.02; передать permit/]
- R --> F[Очистить буфер; освободить permit если получен]
+ Q -->|Да| O[/Конверт для 01.02, передать permit/]
+ R --> F[Очистить буфер, освободить permit если получен]
  F --> X[/Отказ для 01.06/]
  O --> T([Конец])
  X --> T
@@ -3679,9 +3681,9 @@ UI: реестр источников, карточка версии/проис�
 ```mermaid
 flowchart TD
   A["Source Registry"] -->|"SourceVersionRef"| C["CMP-04 Parser"]
-  C -->|"PDF enumerate page, text/scan OCR; TXT/MD normalize UTF-8"| X["SandboxParser"]
+  C -->|"PDF enumerate page, text/scan OCR, TXT/MD normalize UTF-8"| X["SandboxParser"]
   X -->|"bounded result"| C
-  C -->|"write blocks and coverage; report defects"| D[("RepresentationStore")]
+  C -->|"write blocks and coverage, report defects"| D[("RepresentationStore")]
   D -->|"source_id + edition_id + parser_revision"| C
   C -->|"ParseResult / TextParseResult or DomainError"| A
 ```
@@ -5075,7 +5077,7 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["Evidence Extractor"] -->|"GraphDelta"| C["CMP-06 Graph Builder"]
-  C -->|"upsert stable claim keys and typed edges; retain contradiction"| X["GraphProjection"]
+  C -->|"upsert stable claim keys and typed edges, retain contradiction"| X["GraphProjection"]
   X -->|"bounded result"| C
   C -->|"stage graph revision and count/digest"| D[("GraphStore")]
   D -->|"revision"| C
@@ -5294,7 +5296,7 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["Retrieval Planner"] -->|"RetrievalPlan"| C["CMP-09 Retriever"]
-  C -->|"search only authorized subgraph; validate nodes/edges/grounds; stable ranking"| X["SearchProjection"]
+  C -->|"search only authorized subgraph, validate nodes/edges/grounds, stable ranking"| X["SearchProjection"]
   X -->|"bounded result"| C
   C -->|"postcheck epoch and emit evidence, paths and token count"| D[("EvidenceContextStore")]
   D -->|"plan_id"| C
@@ -5367,9 +5369,9 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["API Gateway"] -->|"task + immutable config"| C["CMP-10 Agent Workflow"]
-  C -->|"bounded local retrieval/inference with allowlist; checkpoint each side effect"| X["ToolGateway"]
+  C -->|"bounded local retrieval/inference with allowlist, checkpoint each side effect"| X["ToolGateway"]
   X -->|"bounded result"| C
-  C -->|"schema validate, record draft and receipt; no authoritative release"| D[("RunStore")]
+  C -->|"schema validate, record draft and receipt, no authoritative release"| D[("RunStore")]
   D -->|"run_id"| C
   C -->|"DraftReport or DomainError"| A
 ```
@@ -5442,7 +5444,7 @@ flowchart TD
   A["Agent Requirement Owner"] -->|"requirement + published KB"| C["CMP-11 Prompt Designer"]
   C -->|"validate placeholders, output schema and tool policy"| X["TemplateValidator"]
   X -->|"bounded result"| C
-  C -->|"digest immutable CANDIDATE; submit for independent evaluation"| D[("PromptStore")]
+  C -->|"digest immutable CANDIDATE, submit for independent evaluation"| D[("PromptStore")]
   D -->|"prompt_id + version"| C
   C -->|"PromptTemplateVersion or DomainError"| A
 ```
@@ -5513,9 +5515,9 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["Agent Requirement Owner"] -->|"requirement + DEV corpus"| C["CMP-12 RAG Designer"]
-  C -->|"compare lexical/dense/hybrid/graph under same budgets; record all runs"| X["ExperimentRunner"]
+  C -->|"compare lexical/dense/hybrid/graph under same budgets, record all runs"| X["ExperimentRunner"]
   X -->|"bounded result"| C
-  C -->|"freeze candidate; hand off sealed TEST to CMP13"| D[("ProfileStore")]
+  C -->|"freeze candidate, hand off sealed TEST to CMP13"| D[("ProfileStore")]
   D -->|"profile_id + version"| C
   C -->|"RAGProfileVersion or DomainError"| A
 ```
@@ -5661,7 +5663,7 @@ flowchart TD
   A["Quality Validator"] -->|"KBCandidate + ReviewDecision"| C["CMP-14 KB Lifecycle"]
   C -->|"CAS active pointer with policy epoch and receipt/outbox in one transaction"| X["PublicationRepository"]
   X -->|"bounded result"| C
-  C -->|"expose only published version; revoke marks dependent reads denied"| D[("KBStore")]
+  C -->|"expose only published version, revoke marks dependent reads denied"| D[("KBStore")]
   D -->|"kb_id + version"| C
   C -->|"KBVersion or DomainError"| A
 ```
@@ -5732,9 +5734,9 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["Agent Designers"] -->|"KB + Prompt + RAG + Model + receipt"| C["CMP-15 Config Registry"]
-  C -->|"check compatibility; canonicalize and hash tuple"| X["ManifestVerifier"]
+  C -->|"check compatibility, canonicalize and hash tuple"| X["ManifestVerifier"]
   X -->|"bounded result"| C
-  C -->|"store approved binding only with approval; rollback rechecks current policy"| D[("ConfigStore")]
+  C -->|"store approved binding only with approval, rollback rechecks current policy"| D[("ConfigStore")]
   D -->|"agent_id + manifest_sha256"| C
   C -->|"AgentDesignManifest or DomainError"| A
 ```
@@ -5878,7 +5880,7 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["All protected components"] -->|"AuditEvent"| C["CMP-17 Audit Telemetry"]
-  C -->|"dedup event_id+digest; persist durable append"| X["AppendOnlySink"]
+  C -->|"dedup event_id+digest, persist durable append"| X["AppendOnlySink"]
   X -->|"bounded result"| C
   C -->|"return trace-correlated receipt only after durability"| D[("AuditStore")]
   D -->|"event_id"| C
@@ -5951,9 +5953,9 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["Build or Source Owner"] -->|"artifact + build metadata"| C["CMP-18 Provenance"]
-  C -->|"hash artifact and dependencies; bind SBOM/model/license metadata"| X["ManifestSigner"]
+  C -->|"hash artifact and dependencies, bind SBOM/model/license metadata"| X["ManifestSigner"]
   X -->|"bounded result"| C
-  C -->|"verify signature at release; record manifest and receipt"| D[("ProvenanceStore")]
+  C -->|"verify signature at release, record manifest and receipt"| D[("ProvenanceStore")]
   D -->|"artifact_id + artifact_sha256"| C
   C -->|"ProvenanceManifest or DomainError"| A
 ```
@@ -6026,7 +6028,7 @@ flowchart TD
   A["Profile Owner"] -->|"ProfileRequest"| C["CMP-19 Profile Factory"]
   C -->|"assemble traceable methods, limits and independent review"| X["MethodReviewer"]
   X -->|"bounded result"| C
-  C -->|"issue CANDIDATE or REVIEW_REQUIRED; never claim competence from model text"| D[("MethodStore")]
+  C -->|"issue CANDIDATE or REVIEW_REQUIRED, never claim competence from model text"| D[("MethodStore")]
   D -->|"profile_id + version"| C
   C -->|"MethodPackage or DomainError"| A
 ```
@@ -6097,7 +6099,7 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["Research Owner"] -->|"ExpertLabRequest"| C["CMP-20 Expert Lab"]
-  C -->|"collect separate opinions before aggregation; preserve dissent"| X["IndependentExperts"]
+  C -->|"collect separate opinions before aggregation, preserve dissent"| X["IndependentExperts"]
   X -->|"bounded result"| C
   C -->|"record opinion hashes, conflicts and separate review"| D[("OpinionStore")]
   D -->|"experiment_id"| C
@@ -6170,7 +6172,7 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["Research Owner"] -->|"BacktestRequest"| C["CMP-21 Backtesting"]
-  C -->|"rolling-origin train only earlier known records; score later observed truth"| X["TemporalEvaluator"]
+  C -->|"rolling-origin train only earlier known records, score later observed truth"| X["TemporalEvaluator"]
   X -->|"bounded result"| C
   C -->|"record predictions, split, baseline metrics and uncertainty"| D[("ExperimentStore")]
   D -->|"run_id"| C
@@ -6243,9 +6245,9 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A["Authorized Package Owner"] -->|"ExportRequest"| C["CMP-22 Knowledge Export"]
-  C -->|"allowlist files; manifest digests; scope minimization; sign exact payload"| X["PackageBuilder"]
+  C -->|"allowlist files, manifest digests, scope minimization, sign exact payload"| X["PackageBuilder"]
   X -->|"bounded result"| C
-  C -->|"recheck epoch; record delivery receipt, destination and expiry"| D[("ExportStore")]
+  C -->|"recheck epoch, record delivery receipt, destination and expiry"| D[("ExportStore")]
   D -->|"package_id"| C
   C -->|"ExportResult or DomainError"| A
 ```
