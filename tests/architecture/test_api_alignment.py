@@ -120,3 +120,39 @@ class Alignment(unittest.TestCase):
         self.assertTrue(v.is_valid(receipt))
         self.assertFalse(v.is_valid(dict(receipt,revocation_epoch=0)))
         self.assertFalse(v.is_valid(dict(receipt,status="PUBLISHED")))
+
+    def test_agent_commands(self):
+        for name,cmd in [
+            ("AgentQueryCommand",{"agent_id":"a","kb_id":"k","kb_version":"v","query":"q"}),
+            ("AgentDesignCommand",{"requirement_id":"r","kb_id":"k","kb_version":"v"})]:
+            v=validator(name)
+            self.assertTrue(v.is_valid(cmd))
+            for key in ("ctx","principal_id","tenant_id","purpose","trace_id","policy_revision","permitted_scope","budget","dev_split_sha256","status","evaluation_receipt_id","manifest_sha256"):
+                self.assertFalse(v.is_valid(dict(cmd,**{key:"forged"})))
+            for key in cmd:
+                self.assertFalse(v.is_valid({k:x for k,x in cmd.items() if k!=key}))
+        self.assertFalse(validator("AgentQueryCommand").is_valid({"agent_id":"a","kb_id":"k","kb_version":"v","query":"x"*16385}))
+    def test_agent_routes(self):
+        for path,command,status,receipt in [
+            ("/v1/agents/knowledge/query","AgentQueryCommand","200","ScopedRetrievalResponse"),
+            ("/v1/agents/designs","AgentDesignCommand","202","AgentDesignCandidateReceipt")]:
+            op=A["paths"][path]["post"]
+            self.assertEqual(op["requestBody"]["content"]["application/json"]["schema"]["$ref"],"#/components/schemas/"+command)
+            self.assertEqual(op["responses"][status]["content"]["application/json"]["schema"]["$ref"],"#/components/schemas/"+receipt)
+            self.assertTrue({"400","401","403","409","503"}<=set(op["responses"]))
+    def test_design_receipt_candidate_only(self):
+        d="a"*64
+        prompt={"prompt_id":"p","version":"v","sha256":d,"status":"CANDIDATE","output_schema_ref":"s","tool_policy_ref":"t"}
+        rag={"profile_id":"r","version":"v","kb_id":"k","kb_version":"v","retrieval_mode":"HYBRID","max_hops":1,"top_k":5,"max_context_tokens":100,"policy_revision":"rev","status":"CANDIDATE"}
+        receipt={"design_id":"d","prompt":prompt,"rag":rag,"status":"CANDIDATE"}
+        v=validator("AgentDesignCandidateReceipt")
+        self.assertTrue(v.is_valid(receipt))
+        self.assertFalse(v.is_valid(dict(receipt,status="APPROVED")))
+        self.assertFalse(v.is_valid(dict(receipt,prompt=dict(prompt,status="APPROVED"))))
+        self.assertFalse(v.is_valid(dict(receipt,rag=dict(rag,status="APPROVED"))))
+        self.assertFalse(v.is_valid(dict(receipt,evaluation_receipt_id="fake")))
+
+    def test_query_empty_found_rejected(self):
+        v=validator("ScopedRetrievalResponse")
+        self.assertFalse(v.is_valid({"trace_id":"t","status":"FOUND","evidence":[]}))
+        self.assertTrue(v.is_valid({"trace_id":"t","status":"NO_EVIDENCE","evidence":[]}))
