@@ -1,0 +1,84 @@
+{
+  "component": "CMP-02",
+  "status": "DESIGN_REVIEW_REQUIRED",
+  "schema": "cmp02-blocks.schema.json",
+  "canonical_schema": "alina-core-draft.schema.json",
+  "blocks": [
+    {
+      "id": "02.01",
+      "method": "verifyIdentity",
+      "input": "IdentityCheckInput",
+      "output": "VerifiedIdentity",
+      "receiver": "02.02",
+      "error": "PolicyFailure",
+      "invariants": "Validate trusted credential handle, issuer, audience, session expiry and keyset. Match server context; no raw credential in output."
+    },
+    {
+      "id": "02.02",
+      "method": "resolveRoles",
+      "input": "VerifiedIdentity",
+      "output": "SubjectScope",
+      "receiver": "02.03",
+      "error": "PolicyFailure",
+      "invariants": "Active tenant membership, role hierarchy bounds and separation of duties; role assignments from directory only."
+    },
+    {
+      "id": "02.03",
+      "method": "resolveAttributes",
+      "input": "SubjectScope",
+      "output": "AttributeSnapshot",
+      "receiver": "02.04 / 02.05",
+      "error": "PolicyFailure",
+      "invariants": "Authoritative typed attributes only; metadata not resource payload. Bind tenant, action, purpose and snapshot revision."
+    },
+    {
+      "id": "02.04",
+      "method": "evaluateRules",
+      "input": "AttributeSnapshot",
+      "output": "RuleOutcome",
+      "receiver": "02.05",
+      "error": "PolicyFailure",
+      "invariants": "Candidate deny-overrides; bounded deterministic evaluation, default deny; scope intersection, never union."
+    },
+    {
+      "id": "02.05",
+      "method": "gateLineage",
+      "input": "RuleOutcome",
+      "output": "ScopedOutcome",
+      "receiver": "02.06",
+      "error": "PolicyFailure",
+      "invariants": "Traverse all dependencies with visited set and bounded work; reject missing, cross-tenant, revoked or cyclic lineage. Scope cannot expand."
+    },
+    {
+      "id": "02.06",
+      "method": "checkFreshness",
+      "input": "ScopedOutcome",
+      "output": "FreshOutcome",
+      "receiver": "02.07",
+      "error": "PolicyFailure",
+      "invariants": "Compare current authoritative revision and epoch; no stale cache fallback. Separate PolicyRevocationSignal to PEP/CMP-07/09/14."
+    },
+    {
+      "id": "02.07",
+      "method": "assembleDecision",
+      "input": "FreshOutcome",
+      "output": "DecisionCandidate",
+      "receiver": "02.08",
+      "error": "PolicyFailure",
+      "invariants": "Check scope and binding, never publish candidate as authorization; earlier failures route to 02.08."
+    },
+    {
+      "id": "02.08",
+      "method": "auditAndReturn",
+      "input": "AuditDecisionInput",
+      "output": "CMP02Result",
+      "receiver": "PEP / CMP-17",
+      "error": "DomainError",
+      "invariants": "Persist minimized CMP-17 event; require durable receipt and final current epoch check before ALLOW; failure returns DomainError."
+    }
+  ],
+  "side_outputs": {
+    "02.06": "PolicyRevocationSignal",
+    "02.08": "CMP-17 audit event (canonical CMP17 port)"
+  }
+}
