@@ -89,29 +89,23 @@ flowchart TD
 
 ### POST /v1/policy/decisions
 
-Компонент: CMP-02; operationId: `evaluatePolicy`. Compute versioned policy decision for authenticated caller
+Компонент: CMP-02; operationId: `evaluatePolicy`. Evaluate own scoped access, not a transferable authorization token
 
 **Вход:**
 
-| Поле | Тип и ограничения | Обязательно |
-|---|---|---|
-| `principal_id` | string; minLength=1 | Да |
-| `tenant_id` | string; minLength=1 | Да |
-| `action` | string; minLength=1 | Да |
-| `resource_id` | string; minLength=1 | Да |
-| `purpose` | string; minLength=1 | Да |
-| `policy_revision` | string; minLength=1 | Да |
-| `kb_version` | string | Нет |
+Ссылка: [PolicyCheckCommand](#policycheckcommand)
 
 **Выходы:**
 
 | HTTP | Контракт | Описание |
 |---|---|---|
-| 200 | [PolicyDecision](#policydecision) | A decision; deny is an explicit decision, not HTTP 5xx |
+| 200 | [PolicyCheckReceipt](#policycheckreceipt) | Current audited ALLOW or DENY for the authenticated caller only |
+| 400 | [DomainError](#domainerror) | Redacted domain error, no raw command or credential |
 | 401 | Тело не задано | Authentication required |
-| 503 | Тело не задано | Policy cannot be evaluated; never allow unrestricted fallback |
+| 403 | [DomainError](#domainerror) | Redacted domain error, no raw command or credential |
+| 503 | [DomainError](#domainerror) | Redacted domain error, no raw command or credential |
 
-**Открыто:** транспортный binding к внутреннему порту, валидация серверных полей и lifecycle требуют согласования; не использовать DTO как доверенный контекст.
+**Граница:** публичная команда отделена от внутреннего ctx.
 
 ### POST /v1/kb/candidates
 
@@ -240,7 +234,7 @@ Path parameter: `version` — string; minLength=1; required=True
 | HTTP operationId | Внутренний порт / владелец | Преобразование | Необходимый контроль |
 |---|---|---|---|
 | admitJob | CMP-01 admit | action/resource_id/idempotency_key → CMP01Request, ctx и digest серверные | IAM, canonicalization, replay, audit |
-| evaluatePolicy | CMP-02 decide | action/resource_id → CMP02Request; identity и policy из IAM | клиентские principal/tenant/purpose/revision не доверенные; binding OPEN |
+| evaluatePolicy | CMP-02 decide | action/resource_id → CMP02Request; ctx из IAM; PolicyDecision → PolicyCheckReceipt | self-check, current epoch, audit; binding DESIGN |
 | createKBCandidate | CMP-14 lifecycle | candidate DTO → проверяемая запись кандидата; отдельного внутреннего порта create нет | серверная сборка digest и tenant; binding OPEN |
 | reviewKBVersion | CMP-14 lifecycle | path kb/version + review DTO → проверяемая квитанция | reviewer из IAM, independent mandate; binding OPEN |
 | publishKBVersion | CMP-14 publish | path → exact candidate/review/expected_active_version + ctx | CAS, review and audit; binding OPEN |
@@ -250,6 +244,48 @@ Path parameter: `version` — string; minLength=1; required=True
  
 Различия не маскируются: существующая HTTP схема сохраняется до согласования DTO, а перечисленные преобразования — требования к будущим адаптерам. 
  
+## 2.2. CMP-02 — точный транспортный контракт
+
+```mermaid
+sequenceDiagram
+ participant U as Authenticated caller
+ participant G as Gateway
+ participant P as CMP-02
+ participant A as CMP-17
+ U->>G: PolicyCheckCommand
+ G->>G: Validate IAM context and self-check mandate
+ G->>P: CMP02Request
+ P->>A: Persist scoped decision
+ A-->>P: AuditReceipt
+ P-->>G: CMP02Result
+ alt Current audited decision
+  G-->>U: 200 PolicyCheckReceipt
+ else Indeterminate or stale
+  G-->>U: 503 DomainError
+ end
+```
+
+| Поле внутреннего запроса | Источник | Правило |
+|---|---|---|
+| action | PolicyCheckCommand.action | Непустая строка, известность действия проверяет PDP |
+| resource_id | PolicyCheckCommand.resource_id | Точный серверный локатор в tenant, не произвольный URL |
+| ctx.principal_id | IAM | Только подтверждённая личность |
+| ctx.tenant_id | IAM membership | Не из тела запроса |
+| ctx.purpose | Серверный мандат | Не из тела запроса |
+| ctx.policy_revision | Policy snapshot | Текущая версия |
+| ctx.revocation_epoch | Policy snapshot | Текущий epoch |
+| ctx.trace_id | Gateway | Серверная корреляция |
+
+| Поле ответа | Источник | Ограничение |
+|---|---|---|
+| decision | CMP02Result.value.decision | ALLOW/DENY только после проверки текущего epoch, revision, principal, resource и audit |
+| trace_id | ctx.trace_id | Серверный trace |
+| audit_id | CMP02Result.value.audit_id | Подтверждённая долговечная квитанция |
+
+INDETERMINATE, отсутствие epoch, несовпадение scope/identity/resource, недоступность policy или аудита: 503 BLOCKED; нет успешного ответа. Нет мандата на проверку: 403 DENIED; неверный DTO: 400 INVALID; нет аутентификации: 401. Не раскрывать effective_scope, reason_code, наличие запрещённого объекта или идентичность другого субъекта. DENY для недоступного и несуществующего ресурса неразличим на внешней границе. ALLOW не заменяет авторизацию последующей операции. Точные лимиты и реальный адаптер остаются OPEN. Изменение draft API несовместимо с прежним телом, но не меняет внутренний CMP02Request; старые поля отклоняются, legacy fallback запрещён.
+
+Обоснование: NIST SP 800-162 (Vincent Hu, David Ferraiolo, Richard Kuhn и соавторы), https://csrc.nist.gov/pubs/sp/800/162/upd2/final — ABAC; минимальная проекция вместо выдачи внутренних policy деталей. ADR-FTH-004/009. Структурные тесты проверяют DTO и binding shape, runtime PDP и audit NOT_RUN.
+
 ## 3. Реестр всех 22 внутренних API
 
 | Компонент | Метод | Вход | Выход | Область |
@@ -2222,4 +2258,25 @@ object; additionalProperties=False / object; additionalProperties=False
 | `idempotency_key` | string; minLength=1 | Да |
 
 Public command only. ServerContext and request_sha256 are derived by gateway. Runtime limits are pinned configuration.
+
+
+### PolicyCheckCommand
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `action` | string; minLength=1 | Да |
+| `resource_id` | string; minLength=1 | Да |
+
+Caller supplies a requested action and resource reference only. Identity, tenant, purpose and policy snapshot come from the trusted server context. Unknown actions are denied by CMP-02.
+
+
+### PolicyCheckReceipt
+
+| Поле | Тип и ограничения | Обязательно |
+|---|---|---|
+| `decision` | any; enum: ALLOW, DENY | Да |
+| `trace_id` | string; minLength=1 | Да |
+| `audit_id` | string; minLength=1 | Да |
+
+Minimal public projection of a current, audited policy decision. Not an authorization token; every protected operation rechecks policy.
 
