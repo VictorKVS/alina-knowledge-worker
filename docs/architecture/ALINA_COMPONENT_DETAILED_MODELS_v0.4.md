@@ -27206,6 +27206,852 @@ sequenceDiagram
 - Отрицательный oracle: revoked scope, disallowed license or digest mismatch → BLOCKED; no raw graph export.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `ExportResult`, привязанный к `package_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту FULL-T22; runtime NOT_RUN.
 
+### CMP-22 — детализация 22.01–22.08 (09.12.2026)
+
+**FULL_PROPOSED / DESIGN / REVIEW_REQUIRED.** SYS-G15/G17/G19/G22 → FULL-T22; ADR-FTH-003/004/009. FULL не активируется в MVP. `ExportRequest`: ctx, package_id, manifest_sha256, review_receipt_id, recipient_id, export_scope, expires_at, members. `ExportResult`: package_id, manifest_sha256, payload_sha256, signature_ref, delivery_receipt_id, recipient_id, expires_at, status=DELIVERED. Внутренние состояния pending, reconciliation, blocked и review required не добавляются к публичному enum: до подтверждения доставки возвращается типизированная ошибка. Экспорт данных вне доверенного контура по умолчанию запрещён; отдельный мандат и согласованный канал обязательны.
+
+<details>
+<summary><strong>Структурная схема защищённого экспорта</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Authorized owner"] --> B["22.01 Mandate"]
+ B --> C["22.02 Manifest"]
+ C --> D["22.03 Rights"]
+ D --> E["22.04 Paths"]
+ E --> F["22.05 Package"]
+ F --> G["22.06 Signature"]
+ G --> H["22.07 Delivery"]
+ H --> I["22.08 Audit"]
+ I --> J["ExportResult"]
+```
+
+</details>
+
+#### CMP-22.01 — Авторизация запроса экспорта / ALINA-CMP22-ALG01
+
+| ICOM | Описание |
+|---|---|
+| Input | `ExportRequest` от Authorized owner |
+| Control | policy_revision, epoch, allowed_destination; FULL-T22; CMP-02 |
+| Output | `AuthorizedExport` в CMP-22.02; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, закрытое хранилище или ограниченная функция |
+| Переменные | `ctx`, `package_id`, `recipient_id`, `export_scope`, `expires_at` |
+| Константы / конфигурация | policy_revision, epoch, allowed_destination; версионируются CMP-15 |
+
+**Алгоритм:** Resolve trusted principal → Check separate export mandate → Validate recipient and expiry → Pin authorized request.
+
+**Обоснование:** Право чтения не означает право передачи; ABAC учитывает получателя, цель и среду. Отказ — DENIED; защищённые поля не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 22.01</strong></summary>
+
+```mermaid
+flowchart TD
+ A["Authorized owner"] -->|"ExportRequest"| B["CMP-22.01"]
+ P["Pinned policy"] --> B
+ B -->|"AuthorizedExport"| C["CMP-22.02"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExportStep01 {
+  +execute(input) StepResult
+ }
+ class ExportRequest {
+  +scopedIdentity
+ }
+ class AuthorizedExport {
+  +verifiedReference
+ }
+ ExportStep01 ..> ExportRequest : accepts
+ ExportStep01 ..> AuthorizedExport : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-22.01
+ participant P as Trusted adapter
+ A->>B: ExportRequest
+ B->>P: Resolve trusted principal
+ P-->>B: Bounded result
+ B->>B: Check separate export mandate
+ alt Validate recipient and expiry
+  B-->>A: AuthorizedExport
+ else failed
+  B-->>A: DENIED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve trusted principal"]
+ B --> C["Check separate export mandate"]
+ C --> D{"Validate recipient and expiry?"}
+ D -->|Yes| E["Pin authorized request"]
+ D -->|No| F["DENIED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_01(input, trusted_context):
+  require trusted export mandate for recipient and scope
+  require now < expires_at and destination allowlisted
+  return pinned request
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T22-01-1 | valid mandate | Корректный выход с точными идентификаторами; NOT_RUN |
+| T22-01-2 | read-only grant | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-01-3 | foreign tenant | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-01-4 | expired request | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-01-5 | unknown recipient | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-22.02 — Фиксация состава и зависимостей / ALINA-CMP22-ALG02
+
+| ICOM | Описание |
+|---|---|
+| Input | `AuthorizedExport` от CMP-22.01 |
+| Control | max_members, max_bytes, pinned revisions; FULL-T22; CMP-02 |
+| Output | `FrozenMembers` в CMP-22.03; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, закрытое хранилище или ограниченная функция |
+| Переменные | `members`, `manifest_sha256`, `artifact_id`, `sha256`, `size_bytes` |
+| Константы / конфигурация | max_members, max_bytes, pinned revisions; версионируются CMP-15 |
+
+**Алгоритм:** Resolve immutable artifacts → Traverse dependency closure → Check exact manifest and limits → Freeze export set.
+
+**Обоснование:** Полный граф происхождения CMP-18 вместо произвольного списка файлов; запрещены необъявленные зависимости. Отказ — BLOCKED; защищённые поля не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 22.02</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-22.01"] -->|"AuthorizedExport"| B["CMP-22.02"]
+ P["Pinned policy"] --> B
+ B -->|"FrozenMembers"| C["CMP-22.03"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExportStep02 {
+  +execute(input) StepResult
+ }
+ class AuthorizedExport {
+  +scopedIdentity
+ }
+ class FrozenMembers {
+  +verifiedReference
+ }
+ ExportStep02 ..> AuthorizedExport : accepts
+ ExportStep02 ..> FrozenMembers : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-22.02
+ participant P as Trusted adapter
+ A->>B: AuthorizedExport
+ B->>P: Resolve immutable artifacts
+ P-->>B: Bounded result
+ B->>B: Traverse dependency closure
+ alt Check exact manifest and limits
+  B-->>A: FrozenMembers
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve immutable artifacts"]
+ B --> C["Traverse dependency closure"]
+ C --> D{"Check exact manifest and limits?"}
+ D -->|Yes| E["Freeze export set"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_02(input, trusted_context):
+  resolve pinned artifacts and transitive dependencies
+  require all dependencies known and scoped
+  require canonical manifest digest equals request digest
+  return frozen members
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T22-02-1 | matching manifest | Корректный выход с точными идентификаторами; NOT_RUN |
+| T22-02-2 | missing dependency | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-02-3 | changed digest | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-02-4 | raw graph dump | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-02-5 | size limit | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-22.03 — Контроль лицензий и минимизация / ALINA-CMP22-ALG03
+
+| ICOM | Описание |
+|---|---|
+| Input | `FrozenMembers` от CMP-22.02 |
+| Control | license policy, DLP policy, export_scope; FULL-T22; CMP-02 |
+| Output | `PermittedProjection` в CMP-22.04; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, закрытое хранилище или ограниченная функция |
+| Переменные | `license_ref`, `scope`, `classification`, `recipient_id` |
+| Константы / конфигурация | license policy, DLP policy, export_scope; версионируются CMP-15 |
+
+**Алгоритм:** Resolve license decisions → Intersect authorized scopes → Check all content and metadata → Freeze permitted projection.
+
+**Обоснование:** Не изменять пакет молча: сокращение состава меняет digest и требует нового согласования. Никаких прав из текста лицензии без утверждённого решения. Отказ — REVIEW_REQUIRED; защищённые поля не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 22.03</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-22.02"] -->|"FrozenMembers"| B["CMP-22.03"]
+ P["Pinned policy"] --> B
+ B -->|"PermittedProjection"| C["CMP-22.04"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExportStep03 {
+  +execute(input) StepResult
+ }
+ class FrozenMembers {
+  +scopedIdentity
+ }
+ class PermittedProjection {
+  +verifiedReference
+ }
+ ExportStep03 ..> FrozenMembers : accepts
+ ExportStep03 ..> PermittedProjection : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-22.03
+ participant P as Trusted adapter
+ A->>B: FrozenMembers
+ B->>P: Resolve license decisions
+ P-->>B: Bounded result
+ B->>B: Intersect authorized scopes
+ alt Check all content and metadata
+  B-->>A: PermittedProjection
+ else failed
+  B-->>A: REVIEW_REQUIRED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve license decisions"]
+ B --> C["Intersect authorized scopes"]
+ C --> D{"Check all content and metadata?"}
+ D -->|Yes| E["Freeze permitted projection"]
+ D -->|No| F["REVIEW_REQUIRED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_03(input, trusted_context):
+  for each member and dependency verify recipient purpose and license
+  require requested scope subset of allowed intersection
+  check approved DLP and classification results
+  if reduction needed require new manifest and review
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T22-03-1 | all permitted | Корректный выход с точными идентификаторами; NOT_RUN |
+| T22-03-2 | unknown license | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-03-3 | scope expansion | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-03-4 | PII leakage | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-03-5 | dependency denied | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-22.04 — Проверка безопасных путей / ALINA-CMP22-ALG04
+
+| ICOM | Описание |
+|---|---|
+| Input | `PermittedProjection` от CMP-22.03 |
+| Control | portable path policy, max_path_length; FULL-T22; CMP-02 |
+| Output | `ValidatedPaths` в CMP-22.05; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, закрытое хранилище или ограниченная функция |
+| Переменные | `relative_path`, `normalized_path`, `collision_key`, `size_bytes` |
+| Константы / конфигурация | portable path policy, max_path_length; версионируются CMP-15 |
+
+**Алгоритм:** Validate canonical relative paths → Reject traversal and special files → Check collisions and budgets → Freeze safe names.
+
+**Обоснование:** Allowlist и открытие immutable объектов по ID вместо пользовательских путей; защита и при распаковке, без follow symlinks. Отказ — INVALID; защищённые поля не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 22.04</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-22.03"] -->|"PermittedProjection"| B["CMP-22.04"]
+ P["Pinned policy"] --> B
+ B -->|"ValidatedPaths"| C["CMP-22.05"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExportStep04 {
+  +execute(input) StepResult
+ }
+ class PermittedProjection {
+  +scopedIdentity
+ }
+ class ValidatedPaths {
+  +verifiedReference
+ }
+ ExportStep04 ..> PermittedProjection : accepts
+ ExportStep04 ..> ValidatedPaths : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-22.04
+ participant P as Trusted adapter
+ A->>B: PermittedProjection
+ B->>P: Validate canonical relative paths
+ P-->>B: Bounded result
+ B->>B: Reject traversal and special files
+ alt Check collisions and budgets
+  B-->>A: ValidatedPaths
+ else failed
+  B-->>A: INVALID
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Validate canonical relative paths"]
+ B --> C["Reject traversal and special files"]
+ C --> D{"Check collisions and budgets?"}
+ D -->|Yes| E["Freeze safe names"]
+ D -->|No| F["INVALID"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_04(input, trusted_context):
+  for each path reject absolute drive UNC backslash dot segments controls
+  require canonical Unicode policy and unique portable collision key
+  reject links devices and reserved names
+  return path allowlist
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T22-04-1 | safe path | Корректный выход с точными идентификаторами; NOT_RUN |
+| T22-04-2 | parent traversal | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-04-3 | absolute path | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-04-4 | case collision | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-04-5 | symlink | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-22.05 — Сборка пакета и контроль целостности / ALINA-CMP22-ALG05
+
+| ICOM | Описание |
+|---|---|
+| Input | `ValidatedPaths` от CMP-22.04 |
+| Control | SHA256, format revision, deterministic archive policy; FULL-T22; CMP-02 |
+| Output | `SealedPayload` в CMP-22.06; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, закрытое хранилище или ограниченная функция |
+| Переменные | `payload bytes`, `member digest`, `manifest_sha256`, `payload_sha256` |
+| Константы / конфигурация | SHA256, format revision, deterministic archive policy; версионируются CMP-15 |
+
+**Алгоритм:** Stream exact allowed bytes → Verify size and member hashes → Build manifest and package → Seal exact payload digest.
+
+**Обоснование:** BagIt как кандидат структуры манифеста; хеш каждого файла и точных байтов пакета. Временное закрытое хранилище, без публикации до gate. Отказ — BLOCKED; защищённые поля не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 22.05</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-22.04"] -->|"ValidatedPaths"| B["CMP-22.05"]
+ P["Pinned policy"] --> B
+ B -->|"SealedPayload"| C["CMP-22.06"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExportStep05 {
+  +execute(input) StepResult
+ }
+ class ValidatedPaths {
+  +scopedIdentity
+ }
+ class SealedPayload {
+  +verifiedReference
+ }
+ ExportStep05 ..> ValidatedPaths : accepts
+ ExportStep05 ..> SealedPayload : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-22.05
+ participant P as Trusted adapter
+ A->>B: ValidatedPaths
+ B->>P: Stream exact allowed bytes
+ P-->>B: Bounded result
+ B->>B: Verify size and member hashes
+ alt Build manifest and package
+  B-->>A: SealedPayload
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Stream exact allowed bytes"]
+ B --> C["Verify size and member hashes"]
+ C --> D{"Build manifest and package?"}
+ D -->|Yes| E["Seal exact payload digest"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_05(input, trusted_context):
+  for each approved object stream bytes and compare size and digest
+  write allowlisted data entries and manifest
+  verify archive inventory equals approved set plus specified metadata
+  seal SHA256 of exact package bytes
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T22-05-1 | matching bytes | Корректный выход с точными идентификаторами; NOT_RUN |
+| T22-05-2 | tampered file | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-05-3 | unexpected archive member | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-05-4 | size mismatch | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-05-5 | write failure | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-22.06 — Подпись и независимое согласование / ALINA-CMP22-ALG06
+
+| ICOM | Описание |
+|---|---|
+| Input | `SealedPayload` от CMP-22.05 |
+| Control | trusted signer, review policy, key status; FULL-T22; CMP-02 |
+| Output | `ApprovedPayload` в CMP-22.07; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, закрытое хранилище или ограниченная функция |
+| Переменные | `review_receipt_id`, `signature_ref`, `manifest_sha256`, `payload_sha256` |
+| Константы / конфигурация | trusted signer, review policy, key status; версионируются CMP-15 |
+
+**Алгоритм:** Resolve independent review → Bind manifest and destination → Sign exact sealed payload → Verify signature and review.
+
+**Обоснование:** Подпись связывает точные байты, получателя и область; review не подменяется LLM. Подпись не обеспечивает конфиденциальность; защищённый транспорт отдельно. Отказ — BLOCKED; защищённые поля не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 22.06</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-22.05"] -->|"SealedPayload"| B["CMP-22.06"]
+ P["Pinned policy"] --> B
+ B -->|"ApprovedPayload"| C["CMP-22.07"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExportStep06 {
+  +execute(input) StepResult
+ }
+ class SealedPayload {
+  +scopedIdentity
+ }
+ class ApprovedPayload {
+  +verifiedReference
+ }
+ ExportStep06 ..> SealedPayload : accepts
+ ExportStep06 ..> ApprovedPayload : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-22.06
+ participant P as Trusted adapter
+ A->>B: SealedPayload
+ B->>P: Resolve independent review
+ P-->>B: Bounded result
+ B->>B: Bind manifest and destination
+ alt Sign exact sealed payload
+  B-->>A: ApprovedPayload
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Resolve independent review"]
+ B --> C["Bind manifest and destination"]
+ C --> D{"Sign exact sealed payload?"}
+ D -->|Yes| E["Verify signature and review"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_06(input, trusted_context):
+  review=resolve trusted receipt for manifest recipient scope expiry
+  require independent current approval
+  sign framed tenant package manifest payload recipient scope expiry
+  verify signature and current key policy
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T22-06-1 | valid signature | Корректный выход с точными идентификаторами; NOT_RUN |
+| T22-06-2 | wrong review digest | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-06-3 | revoked key | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-06-4 | self approval | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-06-5 | signature mismatch | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+#### CMP-22.07 — Доставка с повторной проверкой / ALINA-CMP22-ALG07
+
+| ICOM | Описание |
+|---|---|
+| Input | `ApprovedPayload` от CMP-22.06 |
+| Control | approved delivery channel, expiry, retry policy; FULL-T22; CMP-02 |
+| Output | `DeliveryEvidence` в CMP-22.08; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, закрытое хранилище или ограниченная функция |
+| Переменные | `delivery_id`, `recipient_id`, `payload_sha256`, `epoch`, `expires_at` |
+| Константы / конфигурация | approved delivery channel, expiry, retry policy; версионируются CMP-15 |
+
+**Алгоритм:** Verify current grants → Reserve idempotent delivery intent → Transfer sealed bytes → Verify recipient acknowledgement.
+
+**Обоснование:** Не считать отправку доставкой; при неопределённом исходе reconciliation, без слепого повторения. Внешняя копия после доставки может не отзываться. Отказ — BLOCKED; защищённые поля не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 22.07</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-22.06"] -->|"ApprovedPayload"| B["CMP-22.07"]
+ P["Pinned policy"] --> B
+ B -->|"DeliveryEvidence"| C["CMP-22.08"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExportStep07 {
+  +execute(input) StepResult
+ }
+ class ApprovedPayload {
+  +scopedIdentity
+ }
+ class DeliveryEvidence {
+  +verifiedReference
+ }
+ ExportStep07 ..> ApprovedPayload : accepts
+ ExportStep07 ..> DeliveryEvidence : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-22.07
+ participant P as Trusted adapter
+ A->>B: ApprovedPayload
+ B->>P: Verify current grants
+ P-->>B: Bounded result
+ B->>B: Reserve idempotent delivery intent
+ alt Transfer sealed bytes
+  B-->>A: DeliveryEvidence
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Verify current grants"]
+ B --> C["Reserve idempotent delivery intent"]
+ C --> D{"Transfer sealed bytes?"}
+ D -->|Yes| E["Verify recipient acknowledgement"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_07(input, trusted_context):
+  require current grants licenses key and expiry
+  persist audited delivery intent before transfer
+  transfer only approved bytes via authenticated protected channel
+  verify durable recipient receipt bound to exact digest
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T22-07-1 | ack exact payload | Корректный выход с точными идентификаторами; NOT_RUN |
+| T22-07-2 | revoked grant | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-07-3 | wrong recipient | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-07-4 | expired before transfer | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-07-5 | lost acknowledgement | RECONCILIATION, нет повторной передачи без сверки; NOT_RUN |
+
+#### CMP-22.08 — Фиксация результата и аудит / ALINA-CMP22-ALG08
+
+| ICOM | Описание |
+|---|---|
+| Input | `DeliveryEvidence` от CMP-22.07 |
+| Control | unique package key, audit durability; FULL-T22; CMP-02 |
+| Output | `ExportResult` в CMP-01 / authorized owner; иначе типизированная ошибка |
+| Mechanism | Доверенный адаптер, закрытое хранилище или ограниченная функция |
+| Переменные | `package_id`, `payload_sha256`, `signature_ref`, `delivery_receipt_id`, `status` |
+| Константы / конфигурация | unique package key, audit durability; версионируются CMP-15 |
+
+**Алгоритм:** Match immutable delivery evidence → Persist audit receipt → Check current release policy → Return delivered result.
+
+**Обоснование:** DELIVERED только при подтверждённой доставке; при отказе после передачи фиксируется фактический инцидент, а не утверждение об отсутствии передачи. Отказ — BLOCKED; защищённые поля не раскрываются.
+
+<details>
+<summary><strong>DFD, UML и алгоритм 22.08</strong></summary>
+
+```mermaid
+flowchart TD
+ A["CMP-22.07"] -->|"DeliveryEvidence"| B["CMP-22.08"]
+ P["Pinned policy"] --> B
+ B -->|"ExportResult"| C["CMP-01 / authorized owner"]
+ B -->|"Typed error"| A
+```
+
+```mermaid
+classDiagram
+ class ExportStep08 {
+  +execute(input) StepResult
+ }
+ class DeliveryEvidence {
+  +scopedIdentity
+ }
+ class ExportResult {
+  +verifiedReference
+ }
+ ExportStep08 ..> DeliveryEvidence : accepts
+ ExportStep08 ..> ExportResult : returns
+```
+
+```mermaid
+sequenceDiagram
+ participant A as Caller
+ participant B as CMP-22.08
+ participant P as Trusted adapter
+ A->>B: DeliveryEvidence
+ B->>P: Match immutable delivery evidence
+ P-->>B: Bounded result
+ B->>B: Persist audit receipt
+ alt Check current release policy
+  B-->>A: ExportResult
+ else failed
+  B-->>A: BLOCKED
+ end
+```
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checking
+ Checking --> Accepted: predicates pass
+ Checking --> Blocked: predicates fail
+ Accepted --> [*]
+ Blocked --> [*]
+```
+
+```mermaid
+flowchart TD
+ A([Start]) --> B["Match immutable delivery evidence"]
+ B --> C["Persist audit receipt"]
+ C --> D{"Check current release policy?"}
+ D -->|Yes| E["Return delivered result"]
+ D -->|No| F["BLOCKED"]
+ E --> G([End])
+ F --> G
+```
+
+</details>
+
+**Псевдокод (проектный, не исполняемый):**
+
+```text
+step_08(input, trusted_context):
+  require verified delivery receipt for exact package
+  persist or match immutable result and durable audit
+  require current policy before disclosing result
+  return exact ExportResult with DELIVERED
+```
+
+| Oracle | Fixture | Ожидаемый результат |
+|---|---|---|
+| T22-08-1 | confirmed delivered | Корректный выход с точными идентификаторами; NOT_RUN |
+| T22-08-2 | same package retry | Та же запись без новой доставки; NOT_RUN |
+| T22-08-3 | changed digest same ID | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+| T22-08-4 | audit failure | Не выдавать успешный ответ, фактическую доставку не отрицать; NOT_RUN |
+| T22-08-5 | receipt mismatch | Некорректный выпуск запрещён, дефект фиксируется; NOT_RUN |
+
+<details>
+<summary><strong>ERD — экспорт, состав, подписи и доставка</strong></summary>
+
+```mermaid
+erDiagram
+ EXPORT_PACKAGE ||--o{ EXPORT_MEMBER : contains
+ ARTIFACT_VERSION ||--o{ EXPORT_MEMBER : references
+ EXPORT_PACKAGE ||--o{ REVIEW_RECEIPT : approved_by
+ EXPORT_PACKAGE ||--o{ SIGNATURE_RECORD : signed_by
+ EXPORT_PACKAGE ||--o{ DELIVERY_ATTEMPT : transfers
+ DELIVERY_ATTEMPT ||--o| DELIVERY_RECEIPT : confirms
+ EXPORT_PACKAGE ||--o{ AUDIT_RECEIPT : records
+```
+
+</details>
+
+**Информационная модель.** PK Export=(tenant,package_id); ExportMember=(export key,canonical_path), FK на immutable ArtifactVersion=(tenant,artifact_id,sha256); DeliveryAttempt=(export key,attempt_id), DeliveryReceipt=(tenant,receipt_id), подпись и review связаны с manifest digest и получателем. Уникальность delivery intent по package/recipient/payload digest. Manifest digest вычисляется по JCS упорядоченных записей членов с scope, license, size и точными digest, а также tenant/package/recipient/expiry; исключает собственный digest и подпись. Пакет подписывается detached signature, исключая саму подпись из payload, чтобы избежать самоссылки.
+
+**Расчёты и ограничения.** B=Σ size_bytes разрешённых файлов; package_bytes=B+metadata+archive overhead для несжатого пакета; при сжатии измерять фактический размер, не считать гарантированным коэффициент. Потоковое хеширование O(B), память O(chunk_size); проверка путей O(sum path lengths) при hash set. Обход зависимостей O(V+E), сортировка O(M log M). Ограничения на размер, число объектов, глубину, время и коэффициент распаковки фиксируются до эксплуатации. Не использовать произвольные пользовательские пути, ссылки, сетевые адреса; запрет абсолютных путей, parent segments, Unicode/case collisions и специальных файлов.
+
+**Доставка и отзыв.** Перед передачей обязательна долговечная запись намерения CMP-17 и проверка текущего epoch; получатель подтверждает digest в аутентифицированном канале. При timeout после отправки исход неопределён, reconciliation по идентичности доставки; не обещать exactly-once внешней передачи без поддержки контрагента. После подтверждения сохранять фактический receipt даже при последующем отзыве; выдачу новых данных блокировать. Expiry ограничивает новые доставки/доступ, но не удаляет уже полученную копию. В air-gapped контуре только согласованный механизм переноса и проверка при импорте; не включать автоматический внешний сетевой канал.
+
+**Веб-интерфейс Export Center.** Мастер выбора разрешённых артефактов и получателя, предварительный просмотр состава и объёма, лицензий, классификации, срока, независимого согласования; затем подпись и подтверждение передачи. Отдельные статусы «ожидает согласования», «подтверждена доставка», «неопределённый исход», «заблокировано». Закрытые зависимости не раскрываются. Адаптивная таблица, текстовые статусы, клавиатурное управление. Не выдавать raw graph, секреты, скрытые ACL или полный корпус без отдельного разрешения.
+
+**Источники:** [RFC 8493 BagIt §2.1.3](https://www.rfc-editor.org/rfc/rfc8493.html#section-2.1.3) — файловый манифест и контроль целостности, не авторизация; Vincent Hu, David Ferraiolo, Richard Kuhn и соавторы, [NIST SP 800-162](https://csrc.nist.gov/pubs/sp/800/162/upd2/final) — ABAC; Luc Moreau, Paolo Missier (ред.), [W3C PROV-DM](https://www.w3.org/TR/prov-dm/) — происхождение; [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785.html) — JCS. ГОСТ 19.701-90 и ГОСТ Р 59795-2021 — ориентиры оформления, отдельная формальная экспертиза не завершена. Криптографический профиль и правовая применимость требуют отдельного согласования.
+
+**Статус:** 8 блоков, 42 схемы, 40 проектных тестовых сценариев. FULL_PROPOSED, NOT_RUN, NOT_QUALIFIED; физическая доставка, подписи, DLP, CI и визуальный рендер не подтверждены.
+
+## Контроль комплектности детального проекта (09.12.2026)
+
+| Контроль | Фактический результат |
+|---|---|
+| Карточки компонентов | 22 из 22, описаны |
+| Функциональные блоки | 181 уникальный идентификатор |
+| Схемы Mermaid | 1036, грамматический разбор без ошибок в локальном parser-only окружении |
+| Область реализации | 18 MVP, 4 FULL_PROPOSED, без автоматического расширения ТЗ |
+| Графическая проверка ГОСТ и GitHub | REVIEW_REQUIRED, грамматика не заменяет визуальную экспертизу |
+| Исполняемые тесты и реализация всех схем | NOT_RUN / NOT_QUALIFIED; существующие частичные проверки не являются полной приёмкой |
+
+Комплект описаний 22/22 завершён. Статус документа DESIGN BASELINE / REVIEW_REQUIRED, не утверждённая эксплуатационная документация. Следующий контроль — согласованность контрактов, трассировка требований на исполняемые тесты и реализацию, интеграция HTTP и независимая квалификация; не присваивать PASS без evidence.
+
 ## Сводные ER-диаграммы (логическая кардинальность)
 Во всех связях ключ включает tenant_id; если указан version/revision, FK включает именно его. Никаких ссылок на «latest». Для объектов в graph/vector физические FK обеспечиваются проверкой перед записью и reconciler, не предположением о SQL-поддержке. Составные ключи и уникальность — в 22 индивидуальных карточках выше.
 ### ER-01: API/IAM/Intake/Parsing (CMP-01–04)
