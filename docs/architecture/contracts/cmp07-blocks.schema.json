@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmp07-blocks.schema.json",
+  "$defs": {
+    "AuthorizedIndexJob": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle",
+        "profile_revision",
+        "graph_digest"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP07Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profile_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "graph_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "IndexCorpusEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "fragment_sha256",
+        "source",
+        "canonical_handle",
+        "acl_scope"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fragment_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "source": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/SourceVersionRef"
+        },
+        "canonical_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "acl_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      }
+    },
+    "ResolvedCorpus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "job",
+        "entries",
+        "expected_count"
+      ],
+      "properties": {
+        "job": {
+          "$ref": "#/$defs/AuthorizedIndexJob"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IndexCorpusEntry"
+          },
+          "minItems": 1
+        },
+        "expected_count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "PinnedEmbeddingJob": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "corpus",
+        "weights_digest",
+        "tokenizer_digest",
+        "dimension",
+        "metric",
+        "dtype",
+        "max_tokens",
+        "batch_size"
+      ],
+      "properties": {
+        "corpus": {
+          "$ref": "#/$defs/ResolvedCorpus"
+        },
+        "weights_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "tokenizer_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "dimension": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "metric": {
+          "enum": [
+            "COSINE",
+            "DOT",
+            "L2"
+          ]
+        },
+        "dtype": {
+          "enum": [
+            "FLOAT32",
+            "FLOAT16"
+          ]
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "batch_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "RawIndexVector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "vector",
+        "token_count"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vector": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1
+        },
+        "token_count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "RawVectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "job",
+        "vectors"
+      ],
+      "properties": {
+        "job": {
+          "$ref": "#/$defs/PinnedEmbeddingJob"
+        },
+        "vectors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RawIndexVector"
+          }
+        }
+      }
+    },
+    "ValidatedIndexVector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "vector_key",
+        "vector_digest",
+        "norm",
+        "acl_scope"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vector_key": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "vector_digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "norm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "acl_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      }
+    },
+    "ValidatedVectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "raw",
+        "validated"
+      ],
+      "properties": {
+        "raw": {
+          "$ref": "#/$defs/RawVectors"
+        },
+        "validated": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ValidatedIndexVector"
+          }
+        }
+      }
+    },
+    "StagedIndex": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vectors",
+        "namespace",
+        "stage_handle",
+        "algorithm",
+        "index_params_revision"
+      ],
+      "properties": {
+        "vectors": {
+          "$ref": "#/$defs/ValidatedVectors"
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stage_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "algorithm": {
+          "enum": [
+            "EXACT",
+            "ANN"
+          ]
+        },
+        "index_params_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "VerifiedManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "staged",
+        "expected_keys",
+        "actual_keys",
+        "manifest",
+        "inventory_receipt"
+      ],
+      "properties": {
+        "staged": {
+          "$ref": "#/$defs/StagedIndex"
+        },
+        "expected_keys": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "actual_keys": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "manifest": {
+          "allOf": [
+            {
+              "$ref": "./alina-core-draft.schema.json#/$defs/IndexManifest"
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": "READY"
+                }
+              }
+            }
+          ]
+        },
+        "inventory_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
