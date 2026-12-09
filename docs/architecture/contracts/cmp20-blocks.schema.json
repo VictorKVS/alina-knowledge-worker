@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AuthorizedExperiment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "authorization_handle"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/CMP20Request"
+        },
+        "authorization_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "HypothesisRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hypothesis_id",
+        "revision",
+        "digest"
+      ],
+      "properties": {
+        "hypothesis_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "FrozenExperimentContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "hypotheses",
+        "context_sha256",
+        "snapshot_handle"
+      ],
+      "properties": {
+        "authorized": {
+          "$ref": "#/$defs/AuthorizedExperiment"
+        },
+        "hypotheses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HypothesisRevision"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "context_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "snapshot_handle": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ExpertAssignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expert",
+        "hypothesis_id",
+        "assignment_handle",
+        "correlation_risk_ref"
+      ],
+      "properties": {
+        "expert": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ExpertMandate"
+        },
+        "hypothesis_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assignment_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "correlation_risk_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "IndependentAssignments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot",
+        "assignments",
+        "independence_receipt"
+      ],
+      "properties": {
+        "snapshot": {
+          "$ref": "#/$defs/FrozenExperimentContext"
+        },
+        "assignments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExpertAssignment"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "independence_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "SealedExpertOpinions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assigned",
+        "opinions",
+        "seal_receipt"
+      ],
+      "properties": {
+        "assigned": {
+          "$ref": "#/$defs/IndependentAssignments"
+        },
+        "opinions": {
+          "type": "array",
+          "items": {
+            "$ref": "./alina-core-draft.schema.json#/$defs/ExpertOpinion"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "seal_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ArgumentAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "opinion",
+        "warrant_ref",
+        "counterargument_ref",
+        "review_receipt"
+      ],
+      "properties": {
+        "opinion": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/ExpertOpinion"
+        },
+        "warrant_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "counterargument_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "review_receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "VerifiedExpertOpinions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sealed",
+        "assessments"
+      ],
+      "properties": {
+        "sealed": {
+          "$ref": "#/$defs/SealedExpertOpinions"
+        },
+        "assessments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArgumentAssessment"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        }
+      }
+    },
+    "HypothesisStanceSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hypothesis_id",
+        "support",
+        "refute",
+        "unknown",
+        "missing",
+        "dissent_refs"
+      ],
+      "properties": {
+        "hypothesis_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "support": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "refute": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dissent_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "ExpertSynthesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verified",
+        "summaries"
+      ],
+      "properties": {
+        "verified": {
+          "$ref": "#/$defs/VerifiedExpertOpinions"
+        },
+        "summaries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HypothesisStanceSummary"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "ReviewedExpertCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "synthesis",
+        "candidate_sha256",
+        "review_receipt",
+        "review_status"
+      ],
+      "properties": {
+        "synthesis": {
+          "$ref": "#/$defs/ExpertSynthesis"
+        },
+        "candidate_sha256": {
+          "$ref": "./alina-core-draft.schema.json#/$defs/Sha256"
+        },
+        "review_receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "review_status": {
+          "enum": [
+            "ACCEPTED",
+            "REVIEW_REQUIRED"
+          ]
+        }
+      }
+    }
+  }
+}
