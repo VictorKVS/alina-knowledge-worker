@@ -48,13 +48,13 @@ for path,ops in a['paths'].items():
    if '$ref' in r:r=a['components']['responses'][r['$ref'].split('/')[-1]]
    v=r.get('content',{}).get('application/json',{}).get('schema')
    out.append(f'| {status} | {desc(v) if v else "Тело не задано"} | {r.get("description","").replace("|","&#124;")} |\n')
-  out.append('\n'+('**Граница:** публичная команда отделена от внутреннего ctx.\n\n' if path=='/v1/jobs' else '**Открыто:** транспортный binding к внутреннему порту, валидация серверных полей и lifecycle требуют согласования; не использовать DTO как доверенный контекст.\n\n'))
+  out.append('\n'+('**Граница:** публичная команда отделена от внутреннего ctx.\n\n' if path in ('/v1/jobs','/v1/policy/decisions') else '**Открыто:** транспортный binding к внутреннему порту, валидация серверных полей и lifecycle требуют согласования; не использовать DTO как доверенный контекст.\n\n'))
 out.append('''## 2.1. Матрица транспортных преобразований (проектная)
  
 | HTTP operationId | Внутренний порт / владелец | Преобразование | Необходимый контроль |
 |---|---|---|---|
 | admitJob | CMP-01 admit | action/resource_id/idempotency_key → CMP01Request, ctx и digest серверные | IAM, canonicalization, replay, audit |
-| evaluatePolicy | CMP-02 decide | action/resource_id → CMP02Request; identity и policy из IAM | клиентские principal/tenant/purpose/revision не доверенные; binding OPEN |
+| evaluatePolicy | CMP-02 decide | action/resource_id → CMP02Request; ctx из IAM; PolicyDecision → PolicyCheckReceipt | self-check, current epoch, audit; binding DESIGN |
 | createKBCandidate | CMP-14 lifecycle | candidate DTO → проверяемая запись кандидата; отдельного внутреннего порта create нет | серверная сборка digest и tenant; binding OPEN |
 | reviewKBVersion | CMP-14 lifecycle | path kb/version + review DTO → проверяемая квитанция | reviewer из IAM, independent mandate; binding OPEN |
 | publishKBVersion | CMP-14 publish | path → exact candidate/review/expected_active_version + ctx | CAS, review and audit; binding OPEN |
@@ -64,6 +64,49 @@ out.append('''## 2.1. Матрица транспортных преобразо
  
 Различия не маскируются: существующая HTTP схема сохраняется до согласования DTO, а перечисленные преобразования — требования к будущим адаптерам. 
  
+''')
+out.append('''## 2.2. CMP-02 — точный транспортный контракт
+
+```mermaid
+sequenceDiagram
+ participant U as Authenticated caller
+ participant G as Gateway
+ participant P as CMP-02
+ participant A as CMP-17
+ U->>G: PolicyCheckCommand
+ G->>G: Validate IAM context and self-check mandate
+ G->>P: CMP02Request
+ P->>A: Persist scoped decision
+ A-->>P: AuditReceipt
+ P-->>G: CMP02Result
+ alt Current audited decision
+  G-->>U: 200 PolicyCheckReceipt
+ else Indeterminate or stale
+  G-->>U: 503 DomainError
+ end
+```
+
+| Поле внутреннего запроса | Источник | Правило |
+|---|---|---|
+| action | PolicyCheckCommand.action | Непустая строка, известность действия проверяет PDP |
+| resource_id | PolicyCheckCommand.resource_id | Точный серверный локатор в tenant, не произвольный URL |
+| ctx.principal_id | IAM | Только подтверждённая личность |
+| ctx.tenant_id | IAM membership | Не из тела запроса |
+| ctx.purpose | Серверный мандат | Не из тела запроса |
+| ctx.policy_revision | Policy snapshot | Текущая версия |
+| ctx.revocation_epoch | Policy snapshot | Текущий epoch |
+| ctx.trace_id | Gateway | Серверная корреляция |
+
+| Поле ответа | Источник | Ограничение |
+|---|---|---|
+| decision | CMP02Result.value.decision | ALLOW/DENY только после проверки текущего epoch, revision, principal, resource и audit |
+| trace_id | ctx.trace_id | Серверный trace |
+| audit_id | CMP02Result.value.audit_id | Подтверждённая долговечная квитанция |
+
+INDETERMINATE, отсутствие epoch, несовпадение scope/identity/resource, недоступность policy или аудита: 503 BLOCKED; нет успешного ответа. Нет мандата на проверку: 403 DENIED; неверный DTO: 400 INVALID; нет аутентификации: 401. Не раскрывать effective_scope, reason_code, наличие запрещённого объекта или идентичность другого субъекта. DENY для недоступного и несуществующего ресурса неразличим на внешней границе. ALLOW не заменяет авторизацию последующей операции. Точные лимиты и реальный адаптер остаются OPEN. Изменение draft API несовместимо с прежним телом, но не меняет внутренний CMP02Request; старые поля отклоняются, legacy fallback запрещён.
+
+Обоснование: NIST SP 800-162 (Vincent Hu, David Ferraiolo, Richard Kuhn и соавторы), https://csrc.nist.gov/pubs/sp/800/162/upd2/final — ABAC; минимальная проекция вместо выдачи внутренних policy деталей. ADR-FTH-004/009. Структурные тесты проверяют DTO и binding shape, runtime PDP и audit NOT_RUN.
+
 ''')
 out.append('## 3. Реестр всех 22 внутренних API\n\n| Компонент | Метод | Вход | Выход | Область |\n|---|---|---|---|---|\n')
 for x in ports:out.append(f'| [{x["component"]}](#{x["component"].lower()}) | `{x["method"]}` | {link(x["request"])} | {link(x["result"])} | {m[x["component"]]["scope"]} |\n')
