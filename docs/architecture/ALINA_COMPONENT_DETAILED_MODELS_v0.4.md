@@ -12167,6 +12167,1702 @@ sequenceDiagram
 - Отрицательный oracle: cancel/timeout/revoke → BLOCKED; no invented evidence.
 - Положительный oracle: при валидном входе, текущем мандате и успешной обязательной квитанции возвращается `DraftReport`, привязанный к `run_id`; при повторе не допускаются дубли с изменённым digest. Проверить фактические результаты и отсутствие побочных эффектов по тесту TZ-T08, TZ-T11, TZ-T14, TZ-T16; runtime NOT_RUN.
 
+### CMP-10 — детализация 10.01–10.10 (09.12.2026)
+
+**Статус:** DESIGN / REVIEW_REQUIRED. TZ-M08/M11/M14/M16 → TZ-T08/T11/T14/T16, ADR-FTH-010/011. CMP-10 — ограниченный оркестратор локального агента. Он возвращает DraftReport, не утверждённое экспертное заключение. Модель не управляет мандатом, сетью, файловой системой, SQL или публикацией. Все зависимости закреплены manifest и входят в обязательную повторную проверку.
+
+<details>
+<summary><strong>Структурная схема</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP-01: Task"] --> B["10.01 Admission"]
+ B --> C["10.02 Manifest"]
+ C --> D["10.03 Memory"]
+ D --> E["10.04 Controller"]
+ E --> F["10.05 ToolGateway"]
+ F --> G["10.06 ContextGuard"]
+ G --> H["10.07 Local inference"]
+ H --> I["10.08 ClaimGate"]
+ I --> J["10.09 ReviewStop"]
+ J --> K["10.10 Commit"]
+ K --> L["DraftReport"]
+ B & C & D & E & F & G & H & I & J & K --> X["DomainError"]
+```
+
+</details>
+
+
+**Общие условия:** внутренние DTO несут tenant, principal, purpose, run_id, pinned manifest, policy revision, revocation epoch, deadline, trace_id. Временное состояние изолировано по run. Бюджет RetrievalBudget (top_k 1–10, hops 0–2, context 1–2048, timeout 1–180000 ms) ограничивает retrieval, общий run использует тот же или более строгий deadline. DraftReport ограничивает tool_calls 0–10 и retry_count 0–2, прочие шаги и model tokens требуют утверждённого профиля. Guardrails проверяются до и после действия. Запрещены произвольный unbounded agent loop, внешние API и доверие к содержимому retrieved documents.
+
+<details>
+<summary><strong>Автомат жизненного цикла run</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Admitted
+ Admitted --> Pinned: config approved
+ Pinned --> MemoryReady: memory checked
+ MemoryReady --> Planned: checkpoint
+ Planned --> Retrieving: allowlisted read
+ Retrieving --> ContextReady: evidence checked
+ ContextReady --> Generating: budget available
+ Generating --> Validating: structured output
+ Generating --> ContextReady: bounded transient retry
+ Retrieving --> Planned: bounded transient retry
+ Validating --> Reviewing: semantic gates
+ Reviewing --> Committing: draft disposition
+ Committing --> ReadyDraft: durable receipt
+ Committing --> ReviewRequired: durable review receipt
+ Admitted --> Blocked: admission failure
+ Pinned --> Blocked: dependency failure
+ MemoryReady --> Blocked: memory failure
+ Planned --> Cancelled: cancel
+ Retrieving --> Blocked: revoke or timeout
+ Generating --> Blocked: revoke or timeout
+ Validating --> Blocked: invalid draft
+ Reviewing --> Cancelled: cancel
+ Committing --> Blocked: fence failure
+ ReadyDraft --> [*]
+ ReviewRequired --> [*]
+ Cancelled --> [*]
+ Blocked --> [*]
+```
+
+</details>
+
+
+**Глобальный переход:** из любого нетерминального состояния cancellation, deadline или revoke запрещают следующий side effect. При revoke возвращать DENIED без содержимого. Повтор только из явно разрешённой точки и при сохранённом budget; при terminal новый run требует нового допуска. Никакого скрытого продолжения после возврата результата.
+
+#### CMP-10.01 — Авторизация запуска и мандат агента / ALINA-CMP10-ALG01
+
+**1. Назначение:** Авторизация запуска и мандат агента. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| CMP10Request | Policy, approved manifest, scoped state, budget, deadline | AuthorizedRun → 10.02 | CMP-02 Policy, AgentBindingStore |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| ctx | ServerContext | серверный контекст |
+| task | string | задача |
+| agent_id | string | агент |
+| binding | AgentBinding | мандат |
+| expires_at | instant | срок |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения RunAdmissionGate. **Постоянные:** ALG01, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** AuthorizedRun → 10.02. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["CMP10Request"] --> B["RunAdmissionGate"]
+ B -->|"Проверка"| C["CMP-02 Policy, AgentBindingStore"]
+ C -->|"Scoped result"| B
+ B -->|"AuthorizedRun"| D["10.02"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class RunAdmissionGate {
+  +execute(CMP10Request input) TypedResult
+ }
+ class CMP10Request {
+  +validate() bool
+ }
+ class AuthorizedRun {
+  +validate() bool
+ }
+ RunAdmissionGate ..> CMP10Request
+ RunAdmissionGate ..> AuthorizedRun
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as RunAdmissionGate
+ participant C as CMP-02 Policy, AgentBindingStore
+ participant D as 10.02
+ A->>B: CMP10Request
+ B->>C: Проверить DTO и длину задачи
+ C-->>B: scoped result
+ B->>B: Разрешить мандат по agent principal tenant purpose
+ B->>B: Сверить policy epoch и scope
+ alt checks pass
+  B-->>D: AuthorizedRun
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема соблюдена
+ Received --> Rejected: input failure
+ Checked --> Processed: Мандат действителен
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Разрешение актуально
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow = valid ∧ binding_match ∧ current_policy ∧ nonempty_scope ∧ not_expired. O(Q+S) для задачи и scope.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DTO и длину задачи"]
+ A --> Q{"Схема соблюдена?"}
+ Q -->|Да| B["Разрешить мандат по agent principal tenant purpose"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Мандат действителен?"}
+ W -->|Да| C["Сверить policy epoch и scope"]
+ W -->|Нет| X
+ C --> R{"Разрешение актуально?"}
+ R -->|Да| O["AuthorizedRun"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Проверить DTO и длину задачи
+require(Схема соблюдена)
+Разрешить мандат по agent principal tenant purpose
+require(Мандат действителен)
+Сверить policy epoch и scope
+require(Разрешение актуально)
+return validate_output(AuthorizedRun)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** AgentBinding не поступает в CMP10Request, его разрешает доверенное хранилище. Модель не выдаёт сама себе полномочия. Запрещены cross-tenant memory и внешние инструменты.
+
+**7. Источник:** NIST SP 800-162 §2; OWASP LLM06:2025. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-01-T1 | чужой tenant → DENIED | NOT_RUN |
+| AGT-01-T2 | истёкший binding → DENIED | NOT_RUN |
+| AGT-01-T3 | задача >16384 → INVALID | NOT_RUN |
+| AGT-01-T4 | пустой effective scope → DENIED | NOT_RUN |
+| AGT-01-T5 | валидные данные → AuthorizedRun | NOT_RUN |
+
+#### CMP-10.02 — Фиксация конфигурации и зависимостей / ALINA-CMP10-ALG02
+
+**1. Назначение:** Фиксация конфигурации и зависимостей. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| AuthorizedRun | Policy, approved manifest, scoped state, budget, deadline | PinnedRun → 10.03 | CMP-15 Config Registry, CMP-14 KB, CMP-13 receipts |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| config | AgentDesignManifest | конфигурация |
+| manifest_sha256 | hex64 | целостность |
+| evaluation_receipt_id | string | оценка |
+| model_revision | string | локальная модель |
+| prompt_version | DTO | шаблон |
+| rag_profile_version | DTO | профиль |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения ManifestGate. **Постоянные:** ALG02, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** PinnedRun → 10.03. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["AuthorizedRun"] --> B["ManifestGate"]
+ B -->|"Проверка"| C["CMP-15 Config Registry, CMP-14 KB, CMP-13 receipts"]
+ C -->|"Scoped result"| B
+ B -->|"PinnedRun"| D["10.03"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ManifestGate {
+  +execute(AuthorizedRun input) TypedResult
+ }
+ class AuthorizedRun {
+  +validate() bool
+ }
+ class PinnedRun {
+  +validate() bool
+ }
+ ManifestGate ..> AuthorizedRun
+ ManifestGate ..> PinnedRun
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ManifestGate
+ participant C as CMP-15 Config Registry, CMP-14 KB, CMP-13 receipts
+ participant D as 10.03
+ A->>B: AuthorizedRun
+ B->>C: Получить каноничный утверждённый manifest
+ C-->>B: scoped result
+ B->>B: Проверить KB, prompt, RAG profile, модель и receipt
+ B->>B: Сверить policy revision и привязку мандата
+ alt checks pass
+  B-->>D: PinnedRun
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: APPROVED и digest совпадают
+ Received --> Rejected: input failure
+ Checked --> Processed: Все зависимости утверждены и совместимы
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет отзыва
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** allow_config=approved∧digest_ok∧receipt_valid∧published_KB∧approved_prompt∧approved_profile∧compatible_model. O(M+S) metadata checks.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Получить каноничный утверждённый manifest"]
+ A --> Q{"APPROVED и digest совпадают?"}
+ Q -->|Да| B["Проверить KB, prompt, RAG profile, модель и receipt"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Все зависимости утверждены и совместимы?"}
+ W -->|Да| C["Сверить policy revision и привязку мандата"]
+ W -->|Нет| X
+ C --> R{"Нет отзыва?"}
+ R -->|Да| O["PinnedRun"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Получить каноничный утверждённый manifest
+require(APPROVED и digest совпадают)
+Проверить KB, prompt, RAG profile, модель и receipt
+require(Все зависимости утверждены и совместимы)
+Сверить policy revision и привязку мандата
+require(Нет отзыва)
+return validate_output(PinnedRun)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** RAGProfileVersion имеет status необязательным в схеме, но gate требует явный APPROVED. Пределы профиля шире MVP бюджета, сужать по RetrievalBudget. Оценка не эквивалентна квалификации.
+
+**7. Источник:** NIST AI 600-1 MEASURE 2.9; PROV-DM. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-02-T1 | CANDIDATE → BLOCKED | NOT_RUN |
+| AGT-02-T2 | нет status у RAG → BLOCKED | NOT_RUN |
+| AGT-02-T3 | несовместимая KB → CONFLICT | NOT_RUN |
+| AGT-02-T4 | отозванная модель → DENIED | NOT_RUN |
+| AGT-02-T5 | утверждённый manifest → PinnedRun | NOT_RUN |
+
+#### CMP-10.03 — Разрешение и изоляция памяти сессии / ALINA-CMP10-ALG03
+
+**1. Назначение:** Разрешение и изоляция памяти сессии. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| PinnedRun | Policy, approved manifest, scoped state, budget, deadline | ScopedMemory → 10.04 | SessionStore, CMP-02 Policy |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| session_id | string | сессия |
+| content_sha256 | hex64 | ссылка на содержимое |
+| scope | string[] | допуск |
+| expires_at | instant | TTL |
+| kind | enum | UNVERIFIED_CONTEXT |
+| memory_tokens | uint | расход |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения SessionMemoryGate. **Постоянные:** ALG03, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** ScopedMemory → 10.04. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["PinnedRun"] --> B["SessionMemoryGate"]
+ B -->|"Проверка"| C["SessionStore, CMP-02 Policy"]
+ C -->|"Scoped result"| B
+ B -->|"ScopedMemory"| D["10.04"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class SessionMemoryGate {
+  +execute(PinnedRun input) TypedResult
+ }
+ class PinnedRun {
+  +validate() bool
+ }
+ class ScopedMemory {
+  +validate() bool
+ }
+ SessionMemoryGate ..> PinnedRun
+ SessionMemoryGate ..> ScopedMemory
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as SessionMemoryGate
+ participant C as SessionStore, CMP-02 Policy
+ participant D as 10.04
+ A->>B: PinnedRun
+ B->>C: Разрешить запись памяти в закрытом хранилище
+ C-->>B: scoped result
+ B->>B: Проверить digest и текущую область доступа
+ B->>B: Пометить память как непроверенный контекст
+ alt checks pass
+  B-->>D: ScopedMemory
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Tenant principal purpose и TTL совпадают
+ Received --> Rejected: input failure
+ Checked --> Processed: Содержимое разрешено
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Бюджет и маркировка соблюдены
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** M_valid={m: tenant/principal/purpose match ∧ current_scope ∧ TTL ∧ hash_match}; tokens(M)≤budget_memory. O(M+B).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить запись памяти в закрытом хранилище"]
+ A --> Q{"Tenant principal purpose и TTL совпадают?"}
+ Q -->|Да| B["Проверить digest и текущую область доступа"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Содержимое разрешено?"}
+ W -->|Да| C["Пометить память как непроверенный контекст"]
+ W -->|Нет| X
+ C --> R{"Бюджет и маркировка соблюдены?"}
+ R -->|Да| O["ScopedMemory"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Разрешить запись памяти в закрытом хранилище
+require(Tenant principal purpose и TTL совпадают)
+Проверить digest и текущую область доступа
+require(Содержимое разрешено)
+Пометить память как непроверенный контекст
+require(Бюджет и маркировка соблюдены)
+return validate_output(ScopedMemory)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** SessionMemory DTO не содержит самого текста, разрешать content по immutable ref. Память не EvidenceLink и не доказательство. Не переносить информацию между сессиями без отдельного мандата.
+
+**7. Источник:** OWASP LLM01:2026; NIST AI 600-1 §2.2. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-03-T1 | чужая сессия → DENIED | NOT_RUN |
+| AGT-03-T2 | истекший TTL → DENIED | NOT_RUN |
+| AGT-03-T3 | подмена digest → CONFLICT | NOT_RUN |
+| AGT-03-T4 | memory содержит injection → не исполнять | NOT_RUN |
+| AGT-03-T5 | валидная запись → UNVERIFIED_CONTEXT | NOT_RUN |
+
+#### CMP-10.04 — Планирование и ограниченный автомат состояний / ALINA-CMP10-ALG04
+
+**1. Назначение:** Планирование и ограниченный автомат состояний. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ScopedMemory | Policy, approved manifest, scoped state, budget, deadline | ExecutableRun → 10.05 | RunStore, StateMachine |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| run_id | string | попытка |
+| state | enum | внутреннее состояние |
+| steps | uint | счётчик |
+| tool_calls | uint | 0..10 |
+| retry_count | uint | 0..2 |
+| deadline | instant | срок |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения WorkflowController. **Постоянные:** ALG04, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** ExecutableRun → 10.05. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ScopedMemory"] --> B["WorkflowController"]
+ B -->|"Проверка"| C["RunStore, StateMachine"]
+ C -->|"Scoped result"| B
+ B -->|"ExecutableRun"| D["10.05"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class WorkflowController {
+  +execute(ScopedMemory input) TypedResult
+ }
+ class ScopedMemory {
+  +validate() bool
+ }
+ class ExecutableRun {
+  +validate() bool
+ }
+ WorkflowController ..> ScopedMemory
+ WorkflowController ..> ExecutableRun
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as WorkflowController
+ participant C as RunStore, StateMachine
+ participant D as 10.05
+ A->>B: ScopedMemory
+ B->>C: Создать run и начальный checkpoint
+ C-->>B: scoped result
+ B->>B: Вычислить эффективный бюджет и допустимые переходы
+ B->>B: Сформировать детерминированную очередь действий
+ alt checks pass
+  B-->>D: ExecutableRun
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Run записан
+ Received --> Rejected: input failure
+ Checked --> Processed: Пределы определены
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет произвольных переходов
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** B_eff=min(request,profile,policy) покомпонентно; tool_calls≤10, retry_count≤2, steps≤profile_max, remaining=max(0,deadline−now). O(steps).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Создать run и начальный checkpoint"]
+ A --> Q{"Run записан?"}
+ Q -->|Да| B["Вычислить эффективный бюджет и допустимые переходы"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Пределы определены?"}
+ W -->|Да| C["Сформировать детерминированную очередь действий"]
+ W -->|Нет| X
+ C --> R{"Нет произвольных переходов?"}
+ R -->|Да| O["ExecutableRun"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Создать run и начальный checkpoint
+require(Run записан)
+Вычислить эффективный бюджет и допустимые переходы
+require(Пределы определены)
+Сформировать детерминированную очередь действий
+require(Нет произвольных переходов)
+return validate_output(ExecutableRun)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** ReAct рассматривается как подход к чередованию поиска и генерации, но не свободный агентный цикл. MVP — контроллер конечных состояний, модель предлагает действия, сервер решает. max_steps и model tokens OPEN, профиль обязателен.
+
+**7. Источник:** David Harel 1987; Yao et al. 2022 §2. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-04-T1 | переход вне таблицы → BLOCKED | NOT_RUN |
+| AGT-04-T2 | 11-й tool call → BLOCKED | NOT_RUN |
+| AGT-04-T3 | третий retry → BLOCKED | NOT_RUN |
+| AGT-04-T4 | нет max_steps → BLOCKED | NOT_RUN |
+| AGT-04-T5 | допустимая очередь → ExecutableRun | NOT_RUN |
+
+#### CMP-10.05 — Контроль и исполнение разрешённых инструментов / ALINA-CMP10-ALG05
+
+**1. Назначение:** Контроль и исполнение разрешённых инструментов. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ExecutableRun | Policy, approved manifest, scoped state, budget, deadline | RetrievedContext → 10.06 | CMP-08 Planner, CMP-09 Retriever, CMP-02 |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| tool_id | string | allowlist |
+| argument_digest | hex64 | аргументы |
+| operation_key | string | идемпотентность |
+| plan | RetrievalPlan | план |
+| evidence_context | EvidenceContext | результат |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения ToolGateway. **Постоянные:** ALG05, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** RetrievedContext → 10.06. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ExecutableRun"] --> B["ToolGateway"]
+ B -->|"Проверка"| C["CMP-08 Planner, CMP-09 Retriever, CMP-02"]
+ C -->|"Scoped result"| B
+ B -->|"RetrievedContext"| D["10.06"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ToolGateway {
+  +execute(ExecutableRun input) TypedResult
+ }
+ class ExecutableRun {
+  +validate() bool
+ }
+ class RetrievedContext {
+  +validate() bool
+ }
+ ToolGateway ..> ExecutableRun
+ ToolGateway ..> RetrievedContext
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ToolGateway
+ participant C as CMP-08 Planner, CMP-09 Retriever, CMP-02
+ participant D as 10.06
+ A->>B: ExecutableRun
+ B->>C: Проверить tool policy и аргументы
+ C-->>B: scoped result
+ B->>B: Записать intent и вызвать CMP-08/09 в общем бюджете
+ B->>B: Проверить результаты и сохранить checkpoint
+ alt checks pass
+  B-->>D: RetrievedContext
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Инструмент и scope разрешены
+ Received --> Rejected: input failure
+ Checked --> Processed: Ответ и receipt валидны
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Мандат актуален
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** ∀call: allow(tool,args,scope) ∧ budget_remaining ∧ checkpoint_intent; tool_calls считает попытки вызова, включая failed/retry. T=ΣT_call.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить tool policy и аргументы"]
+ A --> Q{"Инструмент и scope разрешены?"}
+ Q -->|Да| B["Записать intent и вызвать CMP-08/09 в общем бюджете"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Ответ и receipt валидны?"}
+ W -->|Да| C["Проверить результаты и сохранить checkpoint"]
+ W -->|Нет| X
+ C --> R{"Мандат актуален?"}
+ R -->|Да| O["RetrievedContext"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Проверить tool policy и аргументы
+require(Инструмент и scope разрешены)
+Записать intent и вызвать CMP-08/09 в общем бюджете
+require(Ответ и receipt валидны)
+Проверить результаты и сохранить checkpoint
+require(Мандат актуален)
+return validate_output(RetrievedContext)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** Только локальные типизированные операции чтения из KB. Не исполнять shell, URL, произвольный SQL или tool name из текста. Модель не управляет credentials. CMP-08 mode должен соответствовать утверждённому профилю, иначе BLOCKED.
+
+**7. Источник:** Yao et al. 2022 §2; OWASP LLM06:2025. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-05-T1 | неизвестный tool → DENIED | NOT_RUN |
+| AGT-05-T2 | URL в аргументе → INVALID при schema mismatch | NOT_RUN |
+| AGT-05-T3 | отзыв во время вызова → DENIED | NOT_RUN |
+| AGT-05-T4 | timeout → TIMEOUT | NOT_RUN |
+| AGT-05-T5 | валидный EvidenceContext → RetrievedContext | NOT_RUN |
+
+#### CMP-10.06 — Формирование доверенного контекста и Guardrails / ALINA-CMP10-ALG06
+
+**1. Назначение:** Формирование доверенного контекста и Guardrails. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| RetrievedContext | Policy, approved manifest, scoped state, budget, deadline | BoundedPrompt → 10.07 | PromptStore, evidence resolver, local tokenizer |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| task | string | цель |
+| template_sha256 | hex64 | шаблон |
+| evidence | EvidenceLink[] | основания |
+| memory | record[] | непроверенный контекст |
+| input_tokens | uint | длина |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения PromptContextGate. **Постоянные:** ALG06, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** BoundedPrompt → 10.07. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["RetrievedContext"] --> B["PromptContextGate"]
+ B -->|"Проверка"| C["PromptStore, evidence resolver, local tokenizer"]
+ C -->|"Scoped result"| B
+ B -->|"BoundedPrompt"| D["10.07"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class PromptContextGate {
+  +execute(RetrievedContext input) TypedResult
+ }
+ class RetrievedContext {
+  +validate() bool
+ }
+ class BoundedPrompt {
+  +validate() bool
+ }
+ PromptContextGate ..> RetrievedContext
+ PromptContextGate ..> BoundedPrompt
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as PromptContextGate
+ participant C as PromptStore, evidence resolver, local tokenizer
+ participant D as 10.07
+ A->>B: RetrievedContext
+ B->>C: Разрешить точный утверждённый prompt и schema
+ C-->>B: scoped result
+ B->>B: Материализовать повторно разрешённые evidence links
+ B->>B: Разделить системные инструкции и недоверенные данные
+ alt checks pass
+  B-->>D: BoundedPrompt
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Digest и template совпадают
+ Received --> Rejected: input failure
+ Checked --> Processed: Основания и epoch актуальны
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Контекст и лимиты соблюдены
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** tokens(serialized_prompt) + reserved_output ≤ model_window; evidence_tokens≤2048 и ≤effective budget. O(B) plus tokenizer.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Разрешить точный утверждённый prompt и schema"]
+ A --> Q{"Digest и template совпадают?"}
+ Q -->|Да| B["Материализовать повторно разрешённые evidence links"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Основания и epoch актуальны?"}
+ W -->|Да| C["Разделить системные инструкции и недоверенные данные"]
+ W -->|Нет| X
+ C --> R{"Контекст и лимиты соблюдены?"}
+ R -->|Да| O["BoundedPrompt"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Разрешить точный утверждённый prompt и schema
+require(Digest и template совпадают)
+Материализовать повторно разрешённые evidence links
+require(Основания и epoch актуальны)
+Разделить системные инструкции и недоверенные данные
+require(Контекст и лимиты соблюдены)
+return validate_output(BoundedPrompt)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** Делимитеры только защита в глубину, не гарантия против injection. Tool control вне LLM. Не передавать секреты и не превращать память в основание. При NO_EVIDENCE ограничить ответ UNKNOWN или REVIEW_REQUIRED.
+
+**7. Источник:** OWASP LLM01:2026; NIST AI 600-1 §2.2. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-06-T1 | подмена template → CONFLICT | NOT_RUN |
+| AGT-06-T2 | скрытый evidence → DENIED | NOT_RUN |
+| AGT-06-T3 | injection из PDF → не меняет policy | NOT_RUN |
+| AGT-06-T4 | переполнение окна → BLOCKED | NOT_RUN |
+| AGT-06-T5 | валидная сборка → BoundedPrompt | NOT_RUN |
+
+#### CMP-10.07 — Локальный вывод модели и ограничение цикла / ALINA-CMP10-ALG07
+
+**1. Назначение:** Локальный вывод модели и ограничение цикла. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| BoundedPrompt | Policy, approved manifest, scoped state, budget, deadline | DraftProposals → 10.08 | LocalLLM, constrained decoder |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| model_revision | string | версия |
+| input_tokens | uint | расход |
+| output_tokens | uint | расход |
+| max_output_tokens | uint | профиль |
+| proposal | internal DTO | кандидаты |
+| stop_reason | enum | причина |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения LocalInferenceGate. **Постоянные:** ALG07, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** DraftProposals → 10.08. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["BoundedPrompt"] --> B["LocalInferenceGate"]
+ B -->|"Проверка"| C["LocalLLM, constrained decoder"]
+ C -->|"Scoped result"| B
+ B -->|"DraftProposals"| D["10.08"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class LocalInferenceGate {
+  +execute(BoundedPrompt input) TypedResult
+ }
+ class BoundedPrompt {
+  +validate() bool
+ }
+ class DraftProposals {
+  +validate() bool
+ }
+ LocalInferenceGate ..> BoundedPrompt
+ LocalInferenceGate ..> DraftProposals
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as LocalInferenceGate
+ participant C as LocalLLM, constrained decoder
+ participant D as 10.08
+ A->>B: BoundedPrompt
+ B->>C: Проверить закреплённую модель и доступный бюджет
+ C-->>B: scoped result
+ B->>B: Выполнить local inference с ограничением токенов
+ B->>B: Проверить строгий формат кандидатов
+ alt checks pass
+  B-->>D: DraftProposals
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Модель и ресурсы готовы
+ Received --> Rejected: input failure
+ Checked --> Processed: Вывод завершён в бюджете
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Формат корректен
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** T_run=Σ(T_tokenize+T_prefill+T_decode+T_tool); sum(input+output tokens)≤profile_limit; steps≤max_steps. Не заявлять SLO до измерений.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить закреплённую модель и доступный бюджет"]
+ A --> Q{"Модель и ресурсы готовы?"}
+ Q -->|Да| B["Выполнить local inference с ограничением токенов"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Вывод завершён в бюджете?"}
+ W -->|Да| C["Проверить строгий формат кандидатов"]
+ W -->|Нет| X
+ C --> R{"Формат корректен?"}
+ R -->|Да| O["DraftProposals"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Проверить закреплённую модель и доступный бюджет
+require(Модель и ресурсы готовы)
+Выполнить local inference с ограничением токенов
+require(Вывод завершён в бюджете)
+Проверить строгий формат кандидатов
+require(Формат корректен)
+return validate_output(DraftProposals)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** Модель формирует только draft proposals, не меняет конфиг и не исполняет инструменты. Retry только для заранее разрешённого transient failure, не для отказа безопасности. Любой truncation помечается неполным.
+
+**7. Источник:** Yao et al. 2022; NIST AI 600-1 §2.2. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-07-T1 | модель не совпадает → CONFLICT | NOT_RUN |
+| AGT-07-T2 | timeout → TIMEOUT | NOT_RUN |
+| AGT-07-T3 | лишнее поле → INVALID | NOT_RUN |
+| AGT-07-T4 | выдуманный tool → BLOCKED | NOT_RUN |
+| AGT-07-T5 | валидный JSON → DraftProposals | NOT_RUN |
+
+#### CMP-10.08 — Проверка утверждений и доказательств / ALINA-CMP10-ALG08
+
+**1. Назначение:** Проверка утверждений и доказательств. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| DraftProposals | Policy, approved manifest, scoped state, budget, deadline | ValidatedDraft → 10.09 | CMP-05 ClaimStore, CMP-04 SourceStore, CMP-13 |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| claim_id | string | ключ |
+| statement | string | утверждение |
+| kind | enum | OBSERVATION INTERPRETATION UNKNOWN |
+| evidence | EvidenceLink[] | основания |
+| status | enum | черновой статус |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения ReportClaimGate. **Постоянные:** ALG08, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** ValidatedDraft → 10.09. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["DraftProposals"] --> B["ReportClaimGate"]
+ B -->|"Проверка"| C["CMP-05 ClaimStore, CMP-04 SourceStore, CMP-13"]
+ C -->|"Scoped result"| B
+ B -->|"ValidatedDraft"| D["10.09"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ReportClaimGate {
+  +execute(DraftProposals input) TypedResult
+ }
+ class DraftProposals {
+  +validate() bool
+ }
+ class ValidatedDraft {
+  +validate() bool
+ }
+ ReportClaimGate ..> DraftProposals
+ ReportClaimGate ..> ValidatedDraft
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ReportClaimGate
+ participant C as CMP-05 ClaimStore, CMP-04 SourceStore, CMP-13
+ participant D as 10.09
+ A->>B: DraftProposals
+ B->>C: Проверить строго ReportClaim schema
+ C-->>B: scoped result
+ B->>B: Сверить evidence с разрешённым контекстом и источниками
+ B->>B: Проверить смысл, отрицание и границы доказательства
+ alt checks pass
+  B-->>D: ValidatedDraft
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Тип и обязательные evidence соблюдены
+ Received --> Rejected: input failure
+ Checked --> Processed: Все ссылки принадлежат допустимому набору
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Нет неподкреплённых выводов
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** OBSERVATION∨INTERPRETATION ⇒ |E|≥1; E_claim⊆E_authorized; UNKNOWN без evidence допустим только с прозрачным статусом. O(P+G+B) plus semantic check.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить строго ReportClaim schema"]
+ A --> Q{"Тип и обязательные evidence соблюдены?"}
+ Q -->|Да| B["Сверить evidence с разрешённым контекстом и источниками"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Все ссылки принадлежат допустимому набору?"}
+ W -->|Да| C["Проверить смысл, отрицание и границы доказательства"]
+ W -->|Нет| X
+ C --> R{"Нет неподкреплённых выводов?"}
+ R -->|Да| O["ValidatedDraft"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Проверить строго ReportClaim schema
+require(Тип и обязательные evidence соблюдены)
+Сверить evidence с разрешённым контекстом и источниками
+require(Все ссылки принадлежат допустимому набору)
+Проверить смысл, отрицание и границы доказательства
+require(Нет неподкреплённых выводов)
+return validate_output(ValidatedDraft)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** Цитата подтверждает наличие текста, не истинность. Нельзя автоматически VERIFIED. При сомнении REVIEW_REQUIRED или исключение неподкреплённого тезиса с записью причины. CMP-13 independent qualification не заменяется этим gate.
+
+**7. Источник:** NIST AI 600-1 §2.2; PROV-DM §5.2. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-08-T1 | OBSERVATION без ссылки → INVALID | NOT_RUN |
+| AGT-08-T2 | фальшивый locator → REVIEW_REQUIRED | NOT_RUN |
+| AGT-08-T3 | evidence вне context → DENIED | NOT_RUN |
+| AGT-08-T4 | интерпретация без основания → INVALID | NOT_RUN |
+| AGT-08-T5 | валидный тезис → draft only | NOT_RUN |
+
+#### CMP-10.09 — Экспертная проверка и управление остановкой / ALINA-CMP10-ALG09
+
+**1. Назначение:** Экспертная проверка и управление остановкой. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ValidatedDraft | Policy, approved manifest, scoped state, budget, deadline | ReviewDisposition → 10.10 | RunStore, CMP-13, authorized reviewer |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| review_reason | string | причина |
+| cancelled | bool | сигнал |
+| epoch | uint | отзыв |
+| retry_count | uint | расход |
+| draft_status | enum | статус |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения ReviewStopGate. **Постоянные:** ALG09, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** ReviewDisposition → 10.10. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ValidatedDraft"] --> B["ReviewStopGate"]
+ B -->|"Проверка"| C["RunStore, CMP-13, authorized reviewer"]
+ C -->|"Scoped result"| B
+ B -->|"ReviewDisposition"| D["10.10"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class ReviewStopGate {
+  +execute(ValidatedDraft input) TypedResult
+ }
+ class ValidatedDraft {
+  +validate() bool
+ }
+ class ReviewDisposition {
+  +validate() bool
+ }
+ ReviewStopGate ..> ValidatedDraft
+ ReviewStopGate ..> ReviewDisposition
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as ReviewStopGate
+ participant C as RunStore, CMP-13, authorized reviewer
+ participant D as 10.10
+ A->>B: ValidatedDraft
+ B->>C: Проверить cancel, revoke и deadline
+ C-->>B: scoped result
+ B->>B: Определить необходимость экспертной проверки
+ B->>B: Зафиксировать disposition без авторитетной публикации
+ alt checks pass
+  B-->>D: ReviewDisposition
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Run не остановлен
+ Received --> Rejected: input failure
+ Checked --> Processed: Нет нерешённых критичных дефектов
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Статус черновика корректен
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** READY_DRAFT ⇒ valid ∧ grounded ∧ authorized ∧ complete; REVIEW_REQUIRED при unresolved quality; BLOCKED/CANCELLED/FAILED terminal. O(P+G).
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить cancel, revoke и deadline"]
+ A --> Q{"Run не остановлен?"}
+ Q -->|Да| B["Определить необходимость экспертной проверки"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Нет нерешённых критичных дефектов?"}
+ W -->|Да| C["Зафиксировать disposition без авторитетной публикации"]
+ W -->|Нет| X
+ C --> R{"Статус черновика корректен?"}
+ R -->|Да| O["ReviewDisposition"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Проверить cancel, revoke и deadline
+require(Run не остановлен)
+Определить необходимость экспертной проверки
+require(Нет нерешённых критичных дефектов)
+Зафиксировать disposition без авторитетной публикации
+require(Статус черновика корректен)
+return validate_output(ReviewDisposition)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** Human-in-the-loop не выдаёт VERIFIED автоматически, внешнее утверждение отдельно. CMP10Result синхронный, нет resume API: ожидание эксперта не блокирует безгранично. REVIEW_REQUIRED возвращает только допустимый draft, resume/approval отдельный контракт.
+
+**7. Источник:** NIST AI 600-1 MEASURE 2.9; Harel 1987. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-09-T1 | отзыв → DENIED без данных | NOT_RUN |
+| AGT-09-T2 | cancel → CANCELLED либо typed BLOCKED согласно disposition | NOT_RUN |
+| AGT-09-T3 | неразрешённое качество → REVIEW_REQUIRED | NOT_RUN |
+| AGT-09-T4 | повтор после terminal → не возобновлять | NOT_RUN |
+| AGT-09-T5 | валидный draft → READY_DRAFT | NOT_RUN |
+
+#### CMP-10.10 — Транзакционная фиксация черновика и аудит / ALINA-CMP10-ALG10
+
+**1. Назначение:** Транзакционная фиксация черновика и аудит. Владелец CMP-10, трасса TZ-M08/M11/M14/M16, TZ-T08/T11/T14/T16, ADR-FTH-010/011.
+
+| I — вход | C — управление | O — выход | M — механизм |
+|---|---|---|---|
+| ReviewDisposition | Policy, approved manifest, scoped state, budget, deadline | CMP10Result → CMP-01 API Gateway | RunStore, CMP-17 Audit, CMP-02 Policy |
+
+**2. Информационное обеспечение**
+
+| Переменная | Тип | Назначение |
+|---|---|---|
+| run_id | string | ID |
+| config_sha256 | hex64 | manifest |
+| trace_id | string | трасса |
+| audit_id | string | квитанция |
+| tool_calls | uint | попытки |
+| retry_count | uint | повторы |
+
+**Источники:** вход предыдущих подблоков, решения CMP-02, canonical manifest CMP-15, KB CMP-14, evidence CMP-09, prompt/profile CMP-11/12, оценочные квитанции CMP-13; локальные значения DraftCommitGate. **Постоянные:** ALG10, schema enum, tool/retry bounds. **Условно-постоянные:** manifest, policy revision, профиль, ограничения. **Оперативные:** значения таблицы только в пределах tenant и run. Вход не мутировать.
+
+**3. Выход:** CMP10Result → CMP-01 API Gateway. Ошибка → DomainError либо разрешённый terminal draft без авторитетной публикации. Аудит без текста и секретов.
+
+<details>
+<summary><strong>DFD</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ A["ReviewDisposition"] --> B["DraftCommitGate"]
+ B -->|"Проверка"| C["RunStore, CMP-17 Audit, CMP-02 Policy"]
+ C -->|"Scoped result"| B
+ B -->|"CMP10Result"| D["CMP-01 API Gateway"]
+ B -->|"DomainError"| E["Caller"]
+```
+
+</details>
+
+<details>
+<summary><strong>UML Class</strong> — раскрыть схему</summary>
+
+```mermaid
+classDiagram
+ class DraftCommitGate {
+  +execute(ReviewDisposition input) TypedResult
+ }
+ class ReviewDisposition {
+  +validate() bool
+ }
+ class CMP10Result {
+  +validate() bool
+ }
+ DraftCommitGate ..> ReviewDisposition
+ DraftCommitGate ..> CMP10Result
+```
+
+</details>
+
+<details>
+<summary><strong>UML Sequence</strong> — раскрыть схему</summary>
+
+```mermaid
+sequenceDiagram
+ participant A as Previous gate
+ participant B as DraftCommitGate
+ participant C as RunStore, CMP-17 Audit, CMP-02 Policy
+ participant D as CMP-01 API Gateway
+ A->>B: ReviewDisposition
+ B->>C: Проверить DraftReport и счётчики
+ C-->>B: scoped result
+ B->>B: Перепроверить текущий мандат и зависимости
+ B->>B: Атомарно сохранить состояние и audit receipt
+ alt checks pass
+  B-->>D: CMP10Result
+ else check fails
+  B-->>A: typed error or safe disposition
+ end
+```
+
+</details>
+
+<details>
+<summary><strong>UML State</strong> — раскрыть схему</summary>
+
+```mermaid
+stateDiagram-v2
+ [*] --> Received
+ Received --> Checked: Схема и binding согласованы
+ Received --> Rejected: input failure
+ Checked --> Processed: Epoch и права актуальны
+ Checked --> Rejected: operation failure
+ Processed --> Ready: Запись подтверждена
+ Processed --> Rejected: gate failure
+ Ready --> [*]
+ Rejected --> [*]
+```
+
+</details>
+
+**4. Математическое обоснование:** release = valid_draft ∧ current_policy ∧ deps_valid ∧ receipt; atomic(run,terminal_state,receipt). O(P+G) validation.
+
+**5. Алгоритм решения**
+
+<details>
+<summary><strong>Блок-схема алгоритма</strong> — раскрыть схему</summary>
+
+```mermaid
+flowchart TD
+ S([Начало]) --> A["Проверить DraftReport и счётчики"]
+ A --> Q{"Схема и binding согласованы?"}
+ Q -->|Да| B["Перепроверить текущий мандат и зависимости"]
+ Q -->|Нет| X["Typed error or review"]
+ B --> W{"Epoch и права актуальны?"}
+ W -->|Да| C["Атомарно сохранить состояние и audit receipt"]
+ W -->|Нет| X
+ C --> R{"Запись подтверждена?"}
+ R -->|Да| O["CMP10Result"]
+ R -->|Нет| X
+ O & X --> T([Конец])
+```
+
+</details>
+
+
+Псевдокод (проектный):
+
+```text
+snapshot := validate(input, tenant, policy, deadline)
+check_cancel_revoke_budget(snapshot)
+Проверить DraftReport и счётчики
+require(Схема и binding согласованы)
+Перепроверить текущий мандат и зависимости
+require(Epoch и права актуальны)
+Атомарно сохранить состояние и audit receipt
+require(Запись подтверждена)
+return validate_output(CMP10Result)
+on failure: discard staging; record safe terminal disposition
+```
+
+**6. Выбор и альтернативы:** Не выпускать авторитетный отчёт: READY_DRAFT только черновик. Checkpoint before action and after result, recovery проверяет operation receipt, не повторяет неизвестный side effect вслепую. Раздельные stores требуют ADR outbox fence.
+
+**7. Источник:** Harel 1987; PROV-DM; NIST AI 600-1. См. библиографию ниже. Численные ограничения проекта не являются утверждениями авторов.
+
+**8. Контракт тестирования**
+
+| ID | Проверка и ожидаемый результат | Состояние |
+|---|---|---|
+| AGT-10-T1 | сбой аудита → BLOCKED | NOT_RUN |
+| AGT-10-T2 | отзыв перед release → DENIED | NOT_RUN |
+| AGT-10-T3 | счётчик >10 → INVALID | NOT_RUN |
+| AGT-10-T4 | повтор commit → одна квитанция | NOT_RUN |
+| AGT-10-T5 | валидный draft → CMP10Result ok true | NOT_RUN |
+
+### CMP-10 — информационная модель, исполнение и интерфейсы
+
+<details>
+<summary><strong>ERD — Run, checkpoints, инструменты и контекст</strong> — раскрыть схему</summary>
+
+```mermaid
+erDiagram
+ DESIGN_MANIFEST ||--o{ AGENT_RUN : pins
+ AGENT_RUN ||--o{ RUN_CHECKPOINT : records
+ AGENT_RUN ||--o{ TOOL_ATTEMPT : invokes
+ AGENT_RUN ||--o{ RUN_MEMORY : uses
+ AGENT_RUN ||--o| DRAFT_RECEIPT : commits
+ DESIGN_MANIFEST {
+ string tenant_id PK
+ string manifest_sha256 PK
+ string agent_id
+ }
+ AGENT_RUN {
+ string tenant_id PK
+ string run_id PK
+ string manifest_sha256 FK
+ string principal_id
+ string state
+ int tool_calls
+ int retry_count
+ }
+ RUN_CHECKPOINT {
+ string tenant_id PK
+ string run_id PK
+ int step_no PK
+ string state_digest
+ }
+ TOOL_ATTEMPT {
+ string tenant_id PK
+ string run_id PK
+ string operation_key PK
+ int attempt_no PK
+ string receipt_id
+ }
+ RUN_MEMORY {
+ string tenant_id PK
+ string run_id PK
+ string session_id PK
+ string content_sha256 PK
+ }
+ DRAFT_RECEIPT {
+ string tenant_id PK
+ string run_id PK
+ string audit_id
+ string draft_digest
+ }
+```
+
+</details>
+
+
+| Порт | Вход | Выход | Правило |
+|---|---|---|---|
+| execute | CMP10Request | CMP10Result | ctx, task, config, budget, memory обязательны |
+| config | AgentDesignManifest | pinned run | APPROVED + published KB + approved prompt/profile + valid receipt |
+| memory | SessionMemory[] | scoped context | UNVERIFIED_CONTEXT, tenant/principal/purpose/scope/TTL/digest |
+| draft | DraftReport | caller | run_id, config_sha256, trace_id, policy_revision, epoch, claims, status, audit_id, tool_calls, retry_count |
+| error | DomainError | caller | typed code, trace_id |
+
+**Таблица переходов и инварианты исполнения**
+
+| Событие | Действие | Следующее состояние |
+|---|---|---|
+| Валидный мандат и manifest | Записать run / checkpoint | Planned |
+| Разрешённый read tool | Резервировать attempt, сохранить intent, execute, сверить receipt | ContextReady |
+| Transient failure | Только при остатке retry и tool/step/time budget, тот же operation key | Planned или ContextReady |
+| Security deny / revoke | Отменить дальнейшие действия, безопасный audit без protected data | Blocked |
+| Cancel / timeout | Stop token, bounded cleanup, не продолжать после terminal | Cancelled / Blocked |
+| Valid draft with unresolved quality | Записать только допустимые claims и review reason | ReviewRequired |
+| Valid draft and current fence | Durable draft receipt | ReadyDraft |
+
+**Псевдокод контроллера:**
+
+```text
+while state not in TERMINAL:
+    check_cancel_revoke_deadline()
+    require(steps < max_steps)
+    transition = table[state, event]
+    require(transition.allowed)
+    persist_intent(run_id, step, operation_key)
+    reserve_attempt_and_budget_before_dispatch()
+    outcome = execute_bounded_transition(transition)
+    persist_checkpoint_and_receipt(outcome)
+    steps += 1
+    if transient(outcome) and retry_budget_remaining():
+        retry_count += 1
+        event = RETRY
+    else:
+        event = classify(outcome)
+    state = next_state(state, event)
+return release_only_after_current_policy_and_durable_receipt()
+```
+
+При recovery прочитать authoritative checkpoint и operation receipt, проверить актуальность мандата и остатка бюджета. Если неизвестен исход обязательной операции, не повторять слепо. MVP не добавляет публичный resume endpoint; восстановление ограничивается внутренней проверкой и завершением либо безопасной ошибкой. Параллельные workers требуют lease/fencing token, запрет двойного выполнения без CAS.
+
+**Критерии качества:** unsafe_tool_calls=0, cross_tenant_leaks=0, ungrounded authoritative claims=0 в отрицательном наборе. Draft grounding rate = supported claims / assessed claims, при 0 N/A. Измерять latency p50/p95, tokens, tool_calls, retries, timeout/cancel rate, долю review required. Независимая разметка проверяет смысл, цитаты, отрицание и полноту ответа. Пороги качества и лимиты compute OPEN. 50 тестовых оракулов NOT_RUN.
+
+**Библиография:**
+- David Harel. *Statecharts: A Visual Formalism for Complex Systems*, Science of Computer Programming 8(3), 1987, pp. 231–274, [DOI](https://doi.org/10.1016/0167-6423(87)90035-9). Формальные состояния и события, не готовая реализация workflow.
+- Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan, Yuan Cao. *ReAct: Synergizing Reasoning and Acting in Language Models*, 2022/ICLR 2023, [arXiv:2210.03629](https://arxiv.org/abs/2210.03629), §2. Чередование действий и вывода, рассматриваемая альтернатива свободному циклу.
+- OWASP GenAI Security Project, [LLM01:2026 Prompt Injection](https://genai.owasp.org/llm2026/llm012026-prompt-injection/) и [LLM06:2025 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/). Минимизация полномочий, защита от управляющих инструкций в данных.
+- NIST AI 600-1, *Generative Artificial Intelligence Profile*, 2024, [§2.2 и MEASURE 2.9](https://doi.org/10.6028/NIST.AI.600-1).
+- Vincent Hu и соавторы, [NIST SP 800-162](https://csrc.nist.gov/pubs/sp/800/162/upd2/final), §2–3. Полный состав авторов см. CMP-08.
+- Luc Moreau, Paolo Missier (ред.), [W3C PROV-DM](https://www.w3.org/TR/prov-dm/), §5.1–5.2.
+
+**Открытые решения:** state table и terminal error mapping, exact tool allowlist, immutable memory content reference, profile budgets max_steps/model tokens, CAS/lease/outbox policy fence, связь RAG profile mode с CMP-08, экспертный review API (вне текущего CMP10Request), защищённый аудит. Формальное соответствие ГОСТ Р 59795-2021 и ГОСТ 19.701-90 не подтверждено независимой экспертизой.
+
+**Итог:** 10 подблоков, 50 проектных тестовых оракулов. Реализация, исполняемые тесты, CI, квалификация NOT_RUN / NOT_QUALIFIED.
+
 ## CMP-11 — Prompt Designer (MVP)
 **Трасса:** TZ-M09 → TZ-T09, TZ-T14; ADR-FTH-006; источники: [OWASP](https://genai.owasp.org/llmrisk/llm01-prompt-injection/), [NIST](https://doi.org/10.6028/NIST.AI.600-1). Контракт: `CMP11Request` / `CMP11Result`.
 
