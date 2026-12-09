@@ -169,12 +169,12 @@ paths:
       tags: [Agents]
       operationId: scopedAgentKnowledgeQuery
       summary: Agent-scoped retrieval; never allow direct DB access
-      x-father-cmp: CMP-08/09
+      x-father-cmp: CMP-16/08/09
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/ScopedRetrievalRequest'}
+            schema: {$ref: '#/components/schemas/AgentQueryCommand'}
       responses:
         '200':
           description: Policy-filtered evidence with versioned provenance or empty
@@ -184,6 +184,8 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '503': {$ref: '#/components/responses/FailClosed'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
   /v1/agents/designs:
     post:
       tags: [Agents]
@@ -194,15 +196,18 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/AgentDesignManifest'}
+            schema: {$ref: '#/components/schemas/AgentDesignCommand'}
       responses:
         '202':
           description: Candidate design; not approved for agent runtime
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/AgentDesignManifest'}
+              schema: {$ref: '#/components/schemas/AgentDesignCandidateReceipt'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '400': {$ref: '#/components/responses/AdmissionError'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '503': {$ref: '#/components/responses/FailClosed'}
 components:
   securitySchemes:
     BearerAuth:
@@ -223,6 +228,12 @@ components:
     Unauthenticated: {description: Authentication required}
     FailClosed: {description: Policy cannot be evaluated; never allow unrestricted fallback}
   schemas:
+    AgentDesignCandidateReceipt:
+      $ref: './alina-core-draft.schema.json#/$defs/AgentDesignCandidateReceipt'
+    AgentDesignCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/AgentDesignCommand'
+    AgentQueryCommand:
+      $ref: './alina-core-draft.schema.json#/$defs/AgentQueryCommand'
     KBRevocationReceipt:
       $ref: './alina-core-draft.schema.json#/$defs/KBRevocationReceipt'
     KBRevokeCommand:
