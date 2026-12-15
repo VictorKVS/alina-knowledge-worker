@@ -1,0 +1,126 @@
+{
+  "as_of": "2026-12-15",
+  "qualification": "NOT_PERFORMED",
+  "m1": {
+    "source": "freeze_report.json",
+    "source_sha256": "2bbfbe319075644838730ab91d74e340a09aff4e67df67f983e4445fdd51a643",
+    "scope": "FUNCTIONAL_M1_BASELINE_ONLY",
+    "tests": {
+      "run_id": "e2e2ef2c070549d9",
+      "passed": 14,
+      "total": 14,
+      "sha256": "003d7875079bd106fd246d8a90ade663ed83650bc13392a90b7dcfd3eb52cbe8"
+    },
+    "cmp04": {
+      "passed": 15,
+      "total": 15,
+      "sha256": "aeb75cdf912eb03716cc0b1a9eeb0eab831f72b817877bae7035d668efebeb00"
+    },
+    "cmp13": {
+      "passed": 65,
+      "total": 65,
+      "sha256": "1e8de1dec3b37f4589210d89a934c4b81980d0298d1951cf794b1580857189f4",
+      "scope": {
+        "corpus": "SYNTHETIC_E2E",
+        "grafana": "EXISTING_LIVE_EXPORTER_TITLE_CHECK_ONLY",
+        "isolated_prometheus_scrape": "NOT_TESTED",
+        "source_revocation": "TRANSACTION_ROLLBACK_ONLY",
+        "general_semantic_accuracy": "NOT_QUALIFIED"
+      }
+    },
+    "public_question_seconds": 0.8
+  },
+  "studio_v08": {
+    "source": "studio_v08_experiments_report.json",
+    "source_sha256": "195fb9670106bfdcb4f0e95657c559d66c159fe1adf6dac9c7c09e68d3cfd0c9",
+    "reported_status": "STARTED",
+    "passed": 33,
+    "total": 33,
+    "scope": "SYNTHETIC_FIXTURES_AND_LOCAL_HTTP",
+    "experiment_evidence": "SHA256_MATCHED",
+    "stage_help": 29,
+    "project_components": 22,
+    "screenshot_hash_matches": 8,
+    "screenshot_hash_total": 9,
+    "excluded_screenshot": "presentation_desktop.png"
+  },
+  "dev_prompt": {
+    "source": "prompt_refinement_report.json",
+    "sha256": "1dd8c216524bafe0f629e415ca46c3b2f3b491f4d23a503acd5fdf65af6a0dc0",
+    "model": "qwen3:8b",
+    "scope": "DEV_ONLY_PROMPT_EXPERIMENT",
+    "cases": 4,
+    "baseline_exact": 0,
+    "r1_exact": 8,
+    "targets": 9,
+    "categories": {
+      "algorithms": [
+        0,
+        3,
+        3
+      ],
+      "meanings": [
+        0,
+        2,
+        3
+      ],
+      "relations": [
+        0,
+        3,
+        3
+      ],
+      "abstention": [
+        0,
+        1,
+        1
+      ]
+    },
+    "fresh_holdout_required": true,
+    "r1_deployed": false
+  },
+  "source_artifact_notes": "M1 counts are recorded in freeze report, not rerun here; V08 report keeps status STARTED but contains 33 passing test records. Web copies transformed from verified originals. No raw outputs or credentials published.",
+  "screenshots": [
+    {
+      "original": "experiment_desktop.png",
+      "original_sha256": "b92c86ea323e0a4589ebd0c5f9d067008a665e51374ca3d0fe3ac60e0504ad30",
+      "web_copy": "assets/experiment_desktop.webp",
+      "web_copy_sha256": "571b584182ab85e44c579bc38b2b816eb7065258b74d673bbc7ce8220cebba84",
+      "scope": "PINNED_EXPERIMENT_REPORTS_RENDER"
+    },
+    {
+      "original": "experiment_mobile.png",
+      "original_sha256": "cdd832a4b49514da48a407d7d764381902e9cee9e6bb8c92d4c1ab4472368393",
+      "web_copy": "assets/experiment_mobile.webp",
+      "web_copy_sha256": "a751bab4c9038ba7a66fc1bfe53c532ef71573ec96a44b492e57e1e2ac4a4541",
+      "scope": "PINNED_EXPERIMENT_REPORTS_RENDER"
+    },
+    {
+      "original": "help_desktop.png",
+      "original_sha256": "d86159029d38932614c83de77794338b101b1c5bde5fdf16aae6b4896c6e4957",
+      "web_copy": "assets/help_desktop.webp",
+      "web_copy_sha256": "353ca6be5ae1dfe17dc0e49f3f49ff166dd82b2fb7270061eb88dcf48ec0b333",
+      "scope": "SYNTHETIC_BROWSER_FIXTURE"
+    },
+    {
+      "original": "help_mobile.png",
+      "original_sha256": "5cf5042834aa2597371edd11128481d7efc0f69708d9816af5ab2684068651cd",
+      "web_copy": "assets/help_mobile.webp",
+      "web_copy_sha256": "5bb381f091c14ef2893910dd9e5c567940643f69d6acf4ea0a2415091384e04e",
+      "scope": "SYNTHETIC_BROWSER_FIXTURE"
+    },
+    {
+      "original": "presentation_agent.png",
+      "original_sha256": "26fe78c3f507941f6cc9b4d9848c4d08a0d5b93a28e0195e7a0ac567ae1c3363",
+      "web_copy": "assets/presentation_agent.webp",
+      "web_copy_sha256": "fc9f321a9276319cf859ac03586957c0002478a4a6eee279c7a6258d962f332b",
+      "scope": "SYNTHETIC_BROWSER_FIXTURE"
+    },
+    {
+      "original": "presentation_mobile.png",
+      "original_sha256": "849de605034c51f874c5328a6cdae92b91f44741a5346cf3c81537ffca88a496",
+      "web_copy": "assets/presentation_mobile.webp",
+      "web_copy_sha256": "9c5545a83ef8159f1b0f2b80c4df7c7ac256c31c527d7cdfb3398e47124735ff",
+      "scope": "SYNTHETIC_BROWSER_FIXTURE"
+    }
+  ]
+}
