@@ -214,6 +214,23 @@ REPRODUCIBILITY
 
 ---
 
+## Agent improvement — measured M1 result (2026-12-15)
+
+ALINA is designed not only to prepare knowledge for an agent, but also to **improve its task performance through evidence-linked context and controlled feedback**. In the local ALINA–FATHER CODEX binary-search experiment (Python), the generation model is replaceable; knowledge, instructions, retrieval and feedback can be evaluated independently.
+
+| Measurement | Before / control | With ALINA context or feedback |
+|---|---:|---:|
+| R3: 1.5B coder, extended tests, A vs. C | 4/8 | **8/8** |
+| R3: mean indexed reads, selected fully passing pairs | baseline by model | **36.9–44.6% fewer** in C |
+| R4: successful checks / planned, control vs. diagnostic retry | 51/108 (47.2%) | **74/108 (68.5%)** |
+| R4: fully passing programs, control vs. diagnostic retry | 1/6 | **2/6** |
+
+R4 recorded **+23 successful checks (+21.3 percentage points)** versus the control retry. The reports also record unchanged results, regressions and gate rejections. These are exploratory, task-specific observations on a synthetic document and fixed tests, not independent holdout qualification or a universal causal claim. The feedback rules and initial specialist prompt were engineer-authored, no model weights were changed, and knowledge was not automatically approved. Indexed reads are not wall-clock speed.
+
+Read the detailed [engineering report in Russian — ALINA agent improvement, R3/R4](docs/research/ALINA_AGENT_IMPROVEMENT_RU.md) for the experimental design, denominators, limitations, report SHA-256 digests and proposed integration requirements.
+
+---
+
 ## Current runtime
 
 The repository already contains a working local document-processing layer.

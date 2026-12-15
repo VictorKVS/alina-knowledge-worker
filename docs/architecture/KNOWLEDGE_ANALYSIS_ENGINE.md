@@ -231,6 +231,24 @@ KNOWLEDGE STATE
 SPECIALIST
 ```
 
+## 11. Agent performance feedback and improvement
+
+Beyond knowledge handoff, the target architecture includes a controlled feedback loop:
+
+```text
+VERSIONED KNOWLEDGE / PROMPT / RETRIEVAL PROFILE
+  → SPECIALIST EXECUTION
+  → INDEPENDENT TESTS AND TELEMETRY
+  → DIAGNOSIS
+  → PROPOSED CORRECTION
+  → CONTROLLED RETRY + BASELINE COMPARISON
+  → HUMAN APPROVAL OR ROLLBACK
+```
+
+This is a lifecycle requirement for FATHER integration, not an assertion that all components are implemented. Keep task contracts, model versions, knowledge versions, policies, trace IDs, evaluation outputs and source digests associated with each run. Separate retrieval failures, unsupported answers, implementation defects, policy violations, and runtime failures. Do not equate feedback with training or automatically promote a correction. Require a predeclared test plan, independent evaluation and regression checks for any qualified release.
+
+The local ALINA–CODEX M1 experiment (binary search, R3/R4) observed improved test outcomes and fewer indexed accesses in selected valid implementations. In R4, diagnostic retry passed 74/108 planned checks versus 51/108 for the control retry (+21.3 percentage points). Diagnosis was rule-based; the study was post hoc, with no independent holdout. See [ALINA agent improvement — engineering report (RU)](../research/ALINA_AGENT_IMPROVEMENT_RU.md) for the evidence and limitations.
+
 ## Design objective
 
 The core value is not parsing alone. It is the combination:
