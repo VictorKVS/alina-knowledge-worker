@@ -122,5 +122,63 @@
       "web_copy_sha256": "9c5545a83ef8159f1b0f2b80c4df7c7ac256c31c527d7cdfb3398e47124735ff",
       "scope": "SYNTHETIC_BROWSER_FIXTURE"
     }
-  ]
+  ],
+  "observability": {
+    "as_of": "2026-12-12",
+    "qualification": "NOT_PERFORMED",
+    "visual_review": {
+      "stage": "DEMO-08.4.9",
+      "status": "FAILED",
+      "missing_titles": 2,
+      "source": "grafana_review.json"
+    },
+    "panel_review": {
+      "stage": "DEMO-08.4.10",
+      "status": "REVIEW_REQUIRED",
+      "graphics_present": 7,
+      "no_data": 3,
+      "total": 10,
+      "source": "panel_report.json"
+    },
+    "monitoring": {
+      "stage": "DEMO-08.4.11",
+      "status": "PASS",
+      "passed": 10,
+      "total": 10,
+      "scope": "LIVE_HTTP_DENIAL_CORRELATION",
+      "http_statuses": [
+        401,
+        401,
+        401
+      ],
+      "baseline_exporter": 0,
+      "baseline_prometheus": 0,
+      "exporter_delta": 3,
+      "prometheus_delta": 3,
+      "source": "monitoring_report.json"
+    },
+    "limitation": "These are different tests, not comparable panel coverage scores. P95 and agent load not measured."
+  },
+  "father_integration": {
+    "status": "TARGET_ARCHITECTURE_NOT_FULLY_TESTED",
+    "scope": "Planning only",
+    "flow": [
+      "ALINA: knowledge and agent draft",
+      "FATHER Agent Fabric/UAG: controlled execution",
+      "specialized agent: tasks",
+      "POLYGON: testing and feedback"
+    ],
+    "human_review_required": true,
+    "measured_effect": "NOT_PERFORMED",
+    "planned_metrics": [
+      "answer accuracy and completeness",
+      "abstention and unsupported claims",
+      "task success",
+      "latency P95",
+      "errors and recovery",
+      "cross-role leakage and ACL violations",
+      "CPU RAM VRAM and trace coverage",
+      "agent preparation and maintenance effort"
+    ]
+  }
 }
