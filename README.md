@@ -1,392 +1,153 @@
-# ALINA — Evidence-First Knowledge Analyst
+<div align="center">
 
-> **From documents to structured, verifiable expertise.**  
-> ALINA is an experimental knowledge-analysis system for turning heterogeneous sources into structured knowledge, evidence-linked graphs, domain-specific analysis profiles, and eventually qualified digital specialists.
+# ALINA · Knowledge Studio
 
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Platform](https://img.shields.io/badge/Primary%20runtime-Windows-0078D6?logo=windows&logoColor=white)](#current-runtime)
-[![Status](https://img.shields.io/badge/status-active%20R%26D-7C3AED)](#project-status)
-[![Architecture](https://img.shields.io/badge/architecture-evidence--first-0F766E)](docs/architecture/KNOWLEDGE_ANALYSIS_ENGINE.md)
-[![Pages](https://img.shields.io/badge/demo-GitHub%20Pages-222?logo=github)](https://victorkvs.github.io/alina-knowledge-worker/)
+**Защищённая платформа анализа корпоративных знаний на основе GraphRAG**
 
----
+От документа к проверяемым знаниям, специализированному AI-агенту и измеримому улучшению его работы.
 
-## Why ALINA exists
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Windows](https://img.shields.io/badge/Runtime-Windows-0078D6)](docs/START_RU.md)
+[![M1](https://img.shields.io/badge/M1-functional%20baseline-15803D)](docs/research/ALINA_M1_DEFENSE_RU.md)
+[![Research](https://img.shields.io/badge/Qualification-not%20performed-CA8A04)](docs/research/ALINA_M1_DEFENSE_RU.md)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Demo-181717?logo=github)](https://victorkvs.github.io/alina-knowledge-worker/)
 
-Most AI knowledge systems still follow a simplified pattern:
+[**Открыть сайт проекта**](https://victorkvs.github.io/alina-knowledge-worker/) · [**Запустить систему**](docs/START_RU.md) · [**Презентация PDF**](docs/presentation/ALINA_M1_DEFENSE_RU.pdf) · [**Инженерный отчёт**](docs/research/ALINA_AGENT_IMPROVEMENT_RU.md)
 
-```text
-documents → chunks → embeddings → RAG → answer
-```
+![ALINA Knowledge Studio — реальный скриншот локального интерфейса](docs/media/alina-studio-m1.jpg)
 
-ALINA explores a deeper model:
+*Демонстрационный интерфейс ALINA Knowledge Studio. Скриншот ранее работающей версии; не свидетельство промышленной квалификации.*
 
-```text
-SOURCE
-  ↓
-IDENTIFY
-  ↓
-CLASSIFY
-  ↓
-DOMAIN / GENRE / SUBDOMAIN
-  ↓
-SELECT ANALYSIS PROFILE
-  ↓
-A0–A5 ANALYSIS DEPTH
-  ↓
-DECOMPOSE INTO KNOWLEDGE ATOMS
-  ↓
-ENTITIES + EVENTS + CLAIMS + RELATIONS + EVIDENCE
-  ↓
-KNOWLEDGE GRAPH + RETRIEVAL
-  ↓
-CRITIC / VERIFICATION
-  ↓
-DOMAIN EXPERT
-```
-
-The goal is not merely to retrieve passages. The goal is to preserve **what a source says, what kind of knowledge it contains, how claims are connected, how reliable they are, and which expert workflow should process them**.
+</div>
 
 ---
 
-## Core idea: one engine, many analysis profiles
+## 01 · Что такое ALINA
 
-ALINA should not analyze a novel, a scientific paper, a regulation, a threat report and source code with the same algorithm.
+ALINA помогает аналитику, архитектору и разработчику превращать документы и описания процессов в структурированные кандидаты знаний. Главная идея: **агент должен получать не только текстовые фрагменты, но и проверяемые знания, правила работы, ограничения и критерии испытаний**.
 
-The architecture separates a universal knowledge pipeline from domain-specific profiles:
-
-```text
-UNIVERSAL KNOWLEDGE ENGINE
-        +
-ANALYSIS PROFILE
-        =
-SPECIALIZED ANALYST
-```
-
-Examples:
-
-```text
-general engine + fiction.detective
-general engine + fiction.science_fiction
-general engine + science.paper
-general engine + security.regulation
-general engine + security.threat_report
-general engine + code.repository
-```
-
-A source may activate several profiles at once. A military science-fiction novel can combine narrative, science-fiction, military and political-analysis modules instead of being forced into one label.
-
-See:
-- [Knowledge Analysis Engine](docs/architecture/KNOWLEDGE_ANALYSIS_ENGINE.md)
-- [Source & Profile Matrix](docs/architecture/SOURCE_PROFILE_MATRIX.md)
-- [Engineering Principles](docs/principles/PRINCIPLES.md)
-
----
-
-## Analysis depth: A0 → A5
-
-ALINA uses a staged model so expensive reasoning is applied only where needed.
-
-| Level | Purpose | Typical output |
+| Вход | Что делает ALINA | Выход |
 |---|---|---|
-| **A0 — Identify** | What is this source? | type, author, date, language, version |
-| **A1 — Extract** | What is explicitly present? | entities, terms, events, requirements |
-| **A2 — Structure** | How is it connected? | relations, timelines, graph edges |
-| **A3 — Semantics** | What does it mean? | interpretation, motives, implications |
-| **A4 — Expert analysis** | What follows in this domain? | risks, contradictions, causal chains |
-| **A5 — Synthesis** | What new conclusion can be justified? | scenarios, recommendations, prediction |
+| Текст, документ, описание процесса | Идентификация, извлечение и проверка происхождения | Кандидаты знаний: алгоритмы, смыслы, связи |
+| Предметное знание и задача агента | Подготовка контекста и профиля | Проект базы знаний, промпта, RAG и испытаний |
+| Результаты исполнения | Анализ ошибок, сравнение с контролем | Предложение коррекции и повторная проверка |
 
-This is intentionally different from sending every page directly to the largest LLM.
+Эксперт утверждает знания и изменения. LLM заменяема; её ответы и сгенерированный код не считаются доверенными.
 
----
+## 02 · Как работает система
 
-## Knowledge is typed, not just chunked
-
-A useful knowledge base needs more than text fragments.
-
-ALINA's target knowledge model includes:
-
-```text
-ENTITY
-EVENT
-FACT
-CLAIM
-RULE
-REQUIREMENT
-RELATION
-CAUSE
-HYPOTHESIS
-OPINION
-PROCEDURE
-METHOD
-RISK
-CONTROL
-EVIDENCE
-PREDICTION
+```mermaid
+flowchart TD
+    A["Документ / задача"] --> B["Извлечение: алгоритмы, смыслы, связи"]
+    B --> C["Проверка цитат, происхождения и SHA-256"]
+    C --> D{"Эксперт принимает знание?"}
+    D -- "Нет" --> E["Отказ / доработка"]
+    D -- "Да" --> F["Пакет агента: знания, промпт, контекст"]
+    F --> G["Агент выполняет задачу"]
+    G --> H["Испытания и контроль качества"]
+    H --> I["Диагностика ALINA"]
+    I --> E
+    I --> J["Контролируемый повтор"]
+    J --> H
 ```
 
-Every important knowledge node should retain provenance:
+**Архитектурный контур проекта:** Python/API, LangGraph, локальная Ollama; PostgreSQL для метаданных и ACL, Qdrant для векторного поиска, Neo4j для связей; OpenTelemetry, Jaeger, Prometheus и Grafana для наблюдаемости. В эксперименте CODEX использовался локальный BM25, а не весь GraphRAG-стек.
 
-```text
-source
-source fragment
-source class
-confidence
-authority
-freshness
-applicability
-relations
-evidence
-```
+Подробности: [ядро анализа](docs/architecture/KNOWLEDGE_ANALYSIS_ENGINE.md) · [матрица источников](docs/architecture/SOURCE_PROFILE_MATRIX.md) · [инженерные принципы](docs/principles/PRINCIPLES.md) · [инженерный альбом](https://github.com/VictorKVS/alina-knowledge-worker/tree/docs/alina-architecture-album-v0.1/docs/architecture/album) (отдельная проектная ветвь).
 
-The system should be able to explain **why** a conclusion exists, not only produce it.
+## 03 · Что уже подтверждено
 
----
+| Контур испытаний | Подтверждённый результат | Область |
+|---|---:|---|
+| Сквозной M1 | **14/14 PASS** | Синтетический сценарий |
+| CMP-04 — обработка документов | **15/15 PASS** | PDF, OCR en-US, происхождение |
+| CMP-13 — grounding / HTTP | **65/65 PASS** | Сценарная проверка |
+| Studio V04 | **25/25 PASS** | Браузер и локальная LLM |
+| Studio V04 — ядро | **26/26 PASS** | Регрессия |
+| Studio V04 — доказательства | **11/11 SHA-256** | Сверка артефактов |
+| Studio V09 | **21/21 PASS** | Контролируемые проверки UI и обратной связи |
+| Studio V10 / Auto Lab | **Приёмка предстоит** | Реальный новый прогон |
 
-## Domain examples
+Наборы тестов могут пересекаться: их нельзя складывать. M1 и V04 зафиксированы как функциональные baseline. Независимая квалификация, нагрузочная проверка и полностью интегрированный релиз V10 не заявляются.
 
-### Fiction & narrative analysis
+## 04 · Эксперимент ALINA × CODEX
 
-A common narrative core:
+Задача: реализация бинарного поиска первого вхождения в Python. Пять локальных моделей, три условия:
 
-```text
-CHARACTERS
-EVENTS
-LOCATIONS
-OBJECTS
-TIMELINE
-RELATIONS
-CAUSES
-CONSEQUENCES
-MOTIVES
-BELIEFS
-SECRETS
-CONFLICTS
-CLUES
-PLOT THREADS
-```
+| A · исходный | B · промпт | C · промпт + контекст |
+|---|---|---|
+| Только задача | Задача и инженерная инструкция | Та же инструкция и BM25 top-3 по отобранным знаниям |
 
-Then genre-specific modules add their own logic.
+### Результат R4 — контролируемый повтор
 
-**Detective:** suspects, clues, alibis, lies, motive, probability of guilt.  
-**Science fiction:** technology, scientific assumptions, constraints, plausibility, second-order effects.  
-**Drama:** relationships, emotional state, conflict, moral dilemmas, turning points.  
-**Military fiction:** forces, objectives, logistics, command decisions, tactics and consequences.
-
-### Information security
-
-The same engine can process a very different knowledge schema:
-
-```text
-LAW / STANDARD / REQUIREMENT
-        ↓
-APPLICABILITY
-        ↓
-SYSTEM / ASSET / INFORMATION
-        ↓
-THREAT / ATTACK SCENARIO
-        ↓
-RISK
-        ↓
-CONTROL
-        ↓
-IMPLEMENTATION
-        ↓
-VERIFICATION / EVIDENCE
-```
-
-This allows a future ALINA Security expert to reason across regulatory requirements, technical controls, threat intelligence and implementation evidence instead of treating them as unrelated document folders.
-
-### Scientific literature
-
-```text
-RESEARCH QUESTION
-HYPOTHESIS
-METHOD
-DATA
-EXPERIMENT
-RESULT
-LIMITATION
-CLAIM
-CITATION
-REPRODUCIBILITY
-```
-
----
-
-## Agent improvement — measured M1 result (2026-12-15)
-
-ALINA is designed not only to prepare knowledge for an agent, but also to **improve its task performance through evidence-linked context and controlled feedback**. In the local ALINA–FATHER CODEX binary-search experiment (Python), the generation model is replaceable; knowledge, instructions, retrieval and feedback can be evaluated independently.
-
-| Measurement | Before / control | With ALINA context or feedback |
+| Измерение | Контроль | Обратная связь ALINA |
 |---|---:|---:|
-| R3: 1.5B coder, extended tests, A vs. C | 4/8 | **8/8** |
-| R3: mean indexed reads, selected fully passing pairs | baseline by model | **36.9–44.6% fewer** in C |
-| R4: successful checks / planned, control vs. diagnostic retry | 51/108 (47.2%) | **74/108 (68.5%)** |
-| R4: fully passing programs, control vs. diagnostic retry | 1/6 | **2/6** |
+| Успешные проверки / запланированные | 51/108 (47,2%) | **74/108 (68,5%)** |
+| Полностью успешные программы | 1/6 | **2/6** |
 
-R4 recorded **+23 successful checks (+21.3 percentage points)** versus the control retry. The reports also record unchanged results, regressions and gate rejections. These are exploratory, task-specific observations on a synthetic document and fixed tests, not independent holdout qualification or a universal causal claim. The feedback rules and initial specialist prompt were engineer-authored, no model weights were changed, and knowledge was not automatically approved. Indexed reads are not wall-clock speed.
+**+23 проверки / +21,3 процентного пункта** относительно контрольного повтора.
 
-Read the detailed [engineering report in Russian — ALINA agent improvement, R3/R4](docs/research/ALINA_AGENT_IMPROVEMENT_RU.md) for the experimental design, denominators, limitations, report SHA-256 digests and proposed integration requirements.
+В R3 в выбранных полностью успешных парах число индексных обращений снизилось на **36,9–44,6%**. Это не время выполнения. Эксперимент ограничен одной синтетической задачей; R4 — отобранные постфактум проблемные кандидаты. Нет независимого holdout или доказательства универсального причинного эффекта. Улучшения не автоматизируют утверждение знаний; веса моделей не менялись.
 
----
+[Подробная методика, таблицы, SHA-256 и ограничения](docs/research/ALINA_AGENT_IMPROVEMENT_RU.md).
 
-## Current runtime
+## 05 · Запуск — выберите свой сценарий
 
-The repository already contains a working local document-processing layer.
+| Сценарий | Что потребуется | Результат |
+|---|---|---|
+| [Открыть публичный сайт](https://victorkvs.github.io/alina-knowledge-worker/) | Браузер | Статическая демонстрация |
+| [Запустить базовый обработчик из GitHub](docs/START_RU.md#2-запуск-базового-обработчика-из-репозитория) | Windows, Git, Python 3.11+ | Локальный индекс, очередь, обработка документов, порт 8768 |
+| [Запустить Studio V10 на подготовленном стенде](docs/START_RU.md#3-запуск-alina-knowledge-studio-v10-на-подготовленном-стенде) | Существующий ALINA_DEMO, точные исходники и отчёты, Ollama | UI знаний и доказательных отчётов, порт 18779 |
+| [Выполнить Auto Lab](docs/START_RU.md#4-реальные-автоматические-испытания-alina--codex) | Существующий FATHER CODEX, закреплённый учебный пакет, Docker и пять моделей | Новый эксперимент и контрольные суммы |
 
-Current capabilities include:
-
-- local background document processing;
-- SQLite + FTS5 storage;
-- provenance-preserving text fragments;
-- queue state and resumable processing;
-- TXT / MD / JSON / YAML ingestion;
-- PDF chunked processing with saved position;
-- Windows OCR fallback for scans;
-- EPUB / FB2 / RTF / DOC handling;
-- local web dashboard;
-- structured process definitions and execution states;
-- Windows-oriented installation and supervision scripts;
-- test suite and CI support.
-
-Important: **the current runtime is not yet the complete ALINA analytical architecture described above**. The repository distinguishes implemented ingestion/runtime capabilities from the research architecture under active development.
-
----
-
-## Project status
-
-```text
-DOCUMENT INGESTION           ████████████████████  implemented
-LOCAL INDEX / PROVENANCE     ████████████████████  implemented
-PROCESS ENGINE               ████████████████████  implemented
-
-SOURCE CLASSIFICATION        ███████░░░░░░░░░░░░░  design / R&D
-ANALYSIS PROFILE REGISTRY    ███████░░░░░░░░░░░░░  design / R&D
-A0–A5 DEPTH ROUTING          ██████░░░░░░░░░░░░░░  design / R&D
-KNOWLEDGE GRAPH              ██████░░░░░░░░░░░░░░  design / R&D
-WEIGHT ENGINE                █████░░░░░░░░░░░░░░░  design / R&D
-DOMAIN EXPERT QUALIFICATION  ████░░░░░░░░░░░░░░░░  design / R&D
-```
-
-These percentages are roadmap indicators, not benchmark claims.
-
----
-
-## Relation to FATHER
-
-ALINA is designed as a specialist layer that can be produced and qualified by the broader **FATHER expert factory** architecture.
-
-The separation is deliberate:
-
-```text
-SPECIALIST
-  ├── role
-  ├── competency pack
-  ├── knowledge graph
-  ├── workflows
-  ├── tools
-  ├── tests
-  ├── evidence
-  └── BRAIN SLOT
-```
-
-The LLM is a replaceable brain, not the specialist itself. A future model can replace the current model only after passing the specialist's qualification suite.
-
----
-
-## Research notes & articles
-
-### Architecture
-- [Knowledge Analysis Engine](docs/architecture/KNOWLEDGE_ANALYSIS_ENGINE.md)
-- [Source & Analysis Profile Matrix](docs/architecture/SOURCE_PROFILE_MATRIX.md)
-
-### Principles
-- [ALINA Engineering Principles](docs/principles/PRINCIPLES.md)
-
-### Research
-- [World Landscape: parsers, GraphRAG, domain knowledge and expert systems](docs/research/WORLD_LANDSCAPE.md)
-
-### Articles
-- [From RAG to Verified Digital Expert](docs/articles/01_FROM_RAG_TO_VERIFIED_EXPERT.md)
-
-### Media
-- [Media Kit & Social Positioning](docs/media/MEDIA_KIT.md)
-
----
-
-## Public demo
-
-Prepared demo:
-
-**https://victorkvs.github.io/alina-knowledge-worker/**
-
-The public Pages demo is a presentation layer. The local document-processing service remains local by design and should not be exposed directly to the Internet without separate authentication and deployment hardening.
-
----
-
-## Local start
-
-Requires Python 3.11+ on Windows.
+Минимальный запуск опубликованного обработчика:
 
 ```powershell
+git clone https://github.com/VictorKVS/alina-knowledge-worker.git
+Set-Location alina-knowledge-worker
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item config.example.json config.json
 .\.venv\Scripts\python.exe alina.py --serve
 ```
 
-Open:
+Открыть [127.0.0.1:8768](http://127.0.0.1:8768/). Это **базовый обработчик документов**, не полный Studio V10. Расширенный стенд испытывался отдельно; его точные локальные зависимости описаны в руководстве, не следует ожидать их появления после одного `git clone`.
 
-```text
-http://127.0.0.1:8768
-```
+[Полная инструкция по запуску и демонстрации](docs/START_RU.md).
 
-Install as a background Windows process:
+## 06 · Материалы для защиты
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
-```
+| Материал | Содержание |
+|---|---|
+| [Презентация ALINA M1 (PDF, 12 слайдов)](docs/presentation/ALINA_M1_DEFENSE_RU.pdf) | Архитектура, скриншоты, испытания, R3/R4, FATHER |
+| [Паспорт демонстрации и доклад](docs/research/ALINA_M1_DEFENSE_RU.md) | Сценарий выступления 7–10 минут, вопросы комиссии, ограничения |
+| [Исследование улучшения агента](docs/research/ALINA_AGENT_IMPROVEMENT_RU.md) | Методика, контроль, результаты, хэши |
+| [Инструкция по запуску](docs/START_RU.md) | Установка, два контура, запуск реальных испытаний и диагностика |
+| [English project overview](docs/ALINA_PROJECT_OVERVIEW_EN.md) | Сохранённое расширенное англоязычное описание принципов проекта |
 
-Run tests:
+Презентация от 15 декабря 2026 г. содержит только уже подтверждённые результаты. PDF — воспроизведение 12 слайдов, не редактируемый PowerPoint. SHA-256: `e7884016c580dc28f0b64fcfc0f4ebbe5071dd75ed109a53e27adbe93ac092a4`.
 
-```powershell
-.\.venv\Scripts\python.exe -B -m unittest discover -s . -p "test_*.py" -v
-```
+## 07 · Перспектива FATHER
 
----
+ALINA — специализированный аналитический слой проектируемой экосистемы FATHER. Его цель — поставлять агентам версионируемые знания, профили, требования и испытания. Результат работы агента возвращается для анализа; новое решение сравнивается с контрольным вариантом перед утверждением экспертом.
 
-## Research direction
+## 08 · Структура репозитория и статус
 
-The long-term target is:
+- `alina.py`, `study.py`, `process_engine.py` — опубликованный базовый локальный обработчик.
+- `docs/architecture/` — архитектурные решения.
+- `docs/research/` — исследования и паспорта испытаний.
+- `docs/presentation/` — презентация для защиты.
+- `docs/START_RU.md` — руководство по запуску.
+- [GitHub Pages](https://victorkvs.github.io/alina-knowledge-worker/) — публичная статическая страница.
 
-```text
-ANY SOURCE
-  ↓
-understand what it is
-  ↓
-choose the correct analytical method
-  ↓
-decompose it into typed knowledge
-  ↓
-preserve evidence and uncertainty
-  ↓
-connect knowledge into a graph
-  ↓
-apply domain-specific reasoning
-  ↓
-qualify the specialist on real tasks
-```
-
-**ALINA is not intended to be another chat interface over a folder of PDFs.  
-It is an attempt to engineer verifiable digital expertise.**
+Проект предназначен для локального использования и исследований. В демонстрации контроль доступа проверялся на конкретных синтетических фактах, а корреляция браузерных запросов с Grafana пока не доказана. Не заявляется промышленная квалификация для КИИ/ГИС, соответствие нормативным требованиям или независимая оценка безопасности. Перед коммерческим использованием необходима отдельная проверка лицензий и условий компонентов.
 
 ---
 
-## License / usage
+<div align="center">
 
-This repository is currently an active research and engineering project. Before commercial reuse or redistribution, review the repository's licensing status and the licenses of any external components integrated in future versions.
+**ALINA · Виктор Куличенко · OTUS AI Architect · 15.12.2026**
 
----
+*From documents to structured, verifiable expertise.*
 
-Maintained by **VictorKVS**.
+</div>
