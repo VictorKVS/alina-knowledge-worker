@@ -725,3 +725,20 @@ flowchart TD
 - [Оригинальный HTML](index.html).
 - [Визуальный HTML-альбом BPMN/DMN](FORMAL_MODELS_ALBUM.html).
 - [Инженерный дневник](DEVELOPMENT_DIARY.md).
+
+## Дополнение 24.12.2026 — ALN-UR-DOC-001
+
+**[Открыть новый инженерный пакет чтения документов](document-reader/README.md)**: полная декомпозиция BP-01.01–06 в 18 блоков, 13 P0, 5 P1/P2. Изменение проектное, не утверждённая новая редакция BPMN/DMN, НЕ_РЕАЛИЗОВАНО. Старые схемы и evidence сохраняются.
+ 
+- [Бизнес-схема](document-reader/01_BUSINESS_PROCESS.md) → [SA контракты](document-reader/03_SYSTEM_ANALYSIS.md) → [компоненты и последовательность](document-reader/04_ARCHITECTURE.md).
+- [Паспорта компонентов](document-reader/README.md#реестр-блоков), [RTM](document-reader/RTM.csv), [ADR](document-reader/06_DECISIONS.md), [испытания](document-reader/07_EVALUATION.md), [дневник](document-reader/09_DIARY.md). 
+
+Дополнительное представление: 
+```mermaid
+flowchart LR
+  A["BP-01.01–03 · безопасный приём и план"] --> B["BP-01.04 · TXT / PDF / DOCX и OCR"]
+  B --> C["DR-10–13 · структура, provenance, проверка и просмотр"]
+  C --> D["BP-01.05/06 · перевод и визуальные объекты"]
+  D --> E["BP-01.07 · кандидат знаний"]
+```
+Связь с исходными формальными моделями сохраняется; новая редакция формальных XML требует отдельного review.

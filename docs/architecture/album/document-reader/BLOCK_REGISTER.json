@@ -1,0 +1,885 @@
+{
+  "schema": "alina.document_reader.block_register.v1",
+  "status": "DESIGN_CANDIDATE",
+  "baseline": "c33f8c20bf5c1807740a9c9fd1566e41f38f3f4d",
+  "blocks": [
+    {
+      "id": "DR-01",
+      "name": "Регистрация задания и полномочий",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.01"
+      ],
+      "parent_requirements": [
+        "SYS-G01",
+        "SYS-G22"
+      ],
+      "requirement": "DR-FR-01",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Z/O → ALINA intake",
+      "input": "ReadRequest, Principal, PolicySnapshot",
+      "output": "IntakeEvent, JobToken",
+      "algorithm": "Проверить серверную личность, мандат, purpose, scope, лимиты; выделить run_id, idempotency_key; отказ до доступа к файлу при неизвестном праве.",
+      "alternatives": "Доверять роли из запроса; открывать файл сразу",
+      "rationale": "Серверная проверка + отдельный мандат: полномочия не следуют из роли.",
+      "oracle": "Запрос с подставленной ролью не принимается; повтор с тем же ключом и мандатом возвращает тот же RUN; другой scope → отказ.",
+      "errors": [
+        "AUTH_DENIED",
+        "SCOPE_INVALID",
+        "DUPLICATE_CONFLICT"
+      ],
+      "security": "Никаких путей из пользовательского запроса; не раскрывать существование чужого источника; лог без содержания.",
+      "sources": [
+        "S01",
+        "S02",
+        "S03"
+      ],
+      "baseline": "Существующий process_engine.py: registry/run; текущий token/origin guard alina.py. Новый серверный контракт и ACL отдельно.",
+      "metric": "Право проверено во всех запросах; 0 утечек; время авторизации p95.",
+      "tests": [
+        "DR-T01A",
+        "DR-T01B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-02",
+      "name": "Безопасный приём и неизменяемые байты",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.01"
+      ],
+      "parent_requirements": [
+        "SYS-G01",
+        "SYS-G21"
+      ],
+      "requirement": "DR-FR-02",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "ALINA intake → storage",
+      "input": "JobToken, ByteStream",
+      "output": "ContentObject, IntakeReceipt",
+      "algorithm": "Потоково скопировать в изолированное staging с лимитом; вычислять SHA-256 по фактически записанным байтам; повторно сверить перед атомарной фиксацией; отдельная запись поступления и scope, не раскрывать совпадения между scopes.",
+      "alternatives": "Читать оригинал по пути на каждом шаге; копировать весь файл в RAM",
+      "rationale": "Потоковый snapshot + digest: исключить гонку пути и ограничить память.",
+      "oracle": "Байты на исходном пути изменены: читается только уже зафиксированная копия; переполнение останавливает копирование до commit; повтор в том же scope не дублирует объект.",
+      "errors": [
+        "LIMIT_EXCEEDED",
+        "IO_ERROR",
+        "HASH_MISMATCH"
+      ],
+      "security": "Нет записи по имени файла; ограничить symlink/reparse point для локального импорта; ACL на каталог, удаление staging по policy.",
+      "sources": [
+        "S01",
+        "S02",
+        "S03"
+      ],
+      "baseline": "alina.py хеш и SQLite; проверить несогласованность между хешированием файла и последующим чтением по пути; новый immutable spool.",
+      "metric": "SHA сверка 100%, 0 подмен; затраты диска/байт, время SHA.",
+      "tests": [
+        "DR-T02A",
+        "DR-T02B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-03",
+      "name": "Идентификация формата и защитный шлюз",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.01",
+        "BP-01.02"
+      ],
+      "parent_requirements": [
+        "SYS-G01",
+        "SYS-G02"
+      ],
+      "requirement": "DR-FR-03",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Intake → classifier",
+      "input": "ContentObject, IntakeReceipt",
+      "output": "FormatDescriptor, SafetyDecision",
+      "algorithm": "Сопоставить сигнатуры, MIME, suffix и внутреннюю структуру ZIP/OOXML; не доверять одному признаку. Проверить разрешённый тип, число частей, общий распакованный объём и ограничения при потоковом чтении; неподдерживаемый тип отклонить, конфликт в review.",
+      "alternatives": "Выбрать по расширению; единый универсальный парсер",
+      "rationale": "Комбинация признаков и профильные адаптеры: отказ при неоднозначности.",
+      "oracle": "ZIP с расширением PDF не передаётся PDF-парсеру; документ с макросами или внешними связями обрабатывается только по допущенной пассивной политике, иначе BLOCKED; текст с NUL допускается только после подтверждения BOM/кодировки.",
+      "errors": [
+        "UNSUPPORTED_FORMAT",
+        "FORMAT_CONFLICT",
+        "UNSAFE_CONTAINER",
+        "LIMIT_EXCEEDED"
+      ],
+      "security": "Защитный шлюз не заявляет отсутствие вредоносного содержимого; не распаковывать пути в ФС; никакого исполнения.",
+      "sources": [
+        "S01",
+        "S03",
+        "S04"
+      ],
+      "baseline": "formats.py частично определяет DOC по содержимому; extract.py маршрутизирует по suffix; расширить.",
+      "metric": "Точность маршрутизации по эталону 100%; 0 запусков активного контента.",
+      "tests": [
+        "DR-T03A",
+        "DR-T03B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-04",
+      "name": "Паспорт источника и предварительная идентификация",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.02"
+      ],
+      "parent_requirements": [
+        "SYS-G02",
+        "SYS-G21"
+      ],
+      "requirement": "DR-FR-04",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Classifier → planner",
+      "input": "ContentObject, SafetyDecision, FormatDescriptor",
+      "output": "SourcePassport",
+      "algorithm": "Ограниченный пассивный probe первых трёх доступных единиц и контейнерных метаданных по утверждённому bootstrap-профилю; сохранять observed/claimed/unknown и локаторы. Если нужен OCR/полное чтение, заполнить UNKNOWN и дополнить новой ревизией после DR-10, не выводить дату/автора из предположения.",
+      "alternatives": "Угадывать из имени; отправить книгу целиком LLM",
+      "rationale": "Ограниченный probe и UNKNOWN: экономия и исключение ложной атрибуции.",
+      "oracle": "Документ без автора: поле UNKNOWN, не подставлять имя из файла; титульные страницы с расхождением метаданных → review.",
+      "errors": [
+        "METADATA_UNKNOWN",
+        "PROBE_FAILED"
+      ],
+      "security": "Не открывать внешние каталоги автоматически; метаданные сами по себе не доказывают подлинность/актуальность.",
+      "sources": [
+        "S02",
+        "S03",
+        "S05"
+      ],
+      "baseline": "В базовом обработчике каталогизация есть, полного SourcePassport не подтверждено.",
+      "metric": "Покрытие обязательных полей значением или UNKNOWN 100%; ложных атрибуций 0.",
+      "tests": [
+        "DR-T04A",
+        "DR-T04B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-05",
+      "name": "Планировщик и выбор адаптера",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.03"
+      ],
+      "parent_requirements": [
+        "SYS-G03"
+      ],
+      "requirement": "DR-FR-05",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Planner → parser worker",
+      "input": "SourcePassport, FormatDescriptor, SafetyDecision, PolicySnapshot",
+      "output": "ProcessingPlan",
+      "algorithm": "Фильтр по правам, поддерживаемому формату, ресурсу, версии и qualification scope. Для пилота допускаются лишь явно разрешённые исследовательские адаптеры без выпуска VERIFIED; в квалифицированном режиме только прошедшие тесты. Перечислить обязательные способности, ожидаемые единицы, основной и резервный путь, бюджет; повтор максимум один в новом attempt.",
+      "alternatives": "Единый LLM; fixed pipeline для всех форматов",
+      "rationale": "Capability routing с жёсткими воротами и ограничением fallback; сохраняет BDR-301–305.",
+      "oracle": "PDF с текстом → DR-07; скан или дефектный регион → DR-09; неизвестный тип → отказ; отсутствующая OCR модель → BLOCKED/REVIEW, без внешнего API.",
+      "errors": [
+        "NO_ADAPTER",
+        "TOOL_UNQUALIFIED",
+        "BUDGET_EXCEEDED"
+      ],
+      "security": "Документ не имеет права менять план; запрет внешнего egress у worker.",
+      "sources": [
+        "S03",
+        "S05",
+        "S06",
+        "S07"
+      ],
+      "baseline": "extract.py содержит фиксированную маршрутизацию; выделить registry и versioned plan.",
+      "metric": "100% решений имеют reason и tool version; 0 обходов scope; доля fallback.",
+      "tests": [
+        "DR-T05A",
+        "DR-T05B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-06",
+      "name": "Чтение TXT и простого текста",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.04"
+      ],
+      "parent_requirements": [
+        "SYS-G04"
+      ],
+      "requirement": "DR-FR-06",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Worker: text adapter",
+      "input": "ProcessingPlan, ContentObject",
+      "output": "UnitInventory, ExtractionResult",
+      "algorithm": "Определять BOM (сначала UTF-32, затем UTF-8/16) и строгий UTF-8; для Windows-1251/других наследуемых вариантов — явно указанный кодек или подтверждение пользователем; не принимать случайный бинарный поток за текст. Сохранять CRLF и сырые диапазоны; нормализация отдельно, локаторы по строкам и исходным байтам.",
+      "alternatives": "Всегда UTF-8; автодетектор без подтверждения",
+      "rationale": "Строгое декодирование и подтверждение неоднозначных кодировок; не терять символы.",
+      "oracle": "RU/EN UTF-8, BOM UTF-8, UTF-16LE/BE, CP1251 с явным выбором; длинный текст прочитан полностью в пределах квоты; при неоднозначности предлагается выбор кодировки.",
+      "errors": [
+        "ENCODING_UNKNOWN",
+        "ENCODING_INVALID",
+        "EMPTY_INPUT"
+      ],
+      "security": "Strict decode, без errors=ignore/replace; ограничение объёма; html не выполняется.",
+      "sources": [
+        "S01",
+        "S04",
+        "S08"
+      ],
+      "baseline": "extract.py strict utf-8-sig; заменить/расширить отдельным адаптером. Не диагностируем браузерную ошибку только кодировкой.",
+      "metric": "CER=0 на синтетических TXT; 100% диапазонов; время на МБ.",
+      "tests": [
+        "DR-T06A",
+        "DR-T06B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-07",
+      "name": "PDF с текстовым слоем",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.04"
+      ],
+      "parent_requirements": [
+        "SYS-G04"
+      ],
+      "requirement": "DR-FR-07",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Worker: PDF adapter",
+      "input": "ProcessingPlan, ContentObject",
+      "output": "UnitInventory, ExtractionResult, OCRRequest",
+      "algorithm": "PdfReader в отдельном ограниченном процессе; перечислить все страницы, до извлечения ресурсы ограничены; постранично читать текст и признаки изображений/дефектного слоя; пустой или подозрительный слой → OCR/REVIEW; не объявлять произвольный PDF полноценной таблицей.",
+      "alternatives": "OCR всего PDF; один текстовый слой без проверки",
+      "rationale": "Извлечение слоя + региональная эскалация снижает стоимость и не игнорирует сканы.",
+      "oracle": "PDF 3 страницы, одна пустая визуально, одна скан с номером, одна цифровая; все три в карте, только подтверждённая пустая BLANK_CONFIRMED; зашифрованный без доступа блокируется.",
+      "errors": [
+        "PDF_ENCRYPTED",
+        "PAGE_FAILED",
+        "OCR_REQUIRED",
+        "LIMIT_EXCEEDED"
+      ],
+      "security": "Не выполнять JavaScript/вложения/внешние ссылки; ограничение памяти и времени, даже при распаковке потока.",
+      "sources": [
+        "S01",
+        "S06",
+        "S07"
+      ],
+      "baseline": "extract.py pypdf: 2000 страниц, OCR при пустом тексте; улучшить учёт смешанных страниц и единиц.",
+      "metric": "Полнота страниц 100% для READY; CER тестового цифрового текста 0; p95 на страницу.",
+      "tests": [
+        "DR-T07A",
+        "DR-T07B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-08",
+      "name": "Чтение DOCX",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.04",
+        "BP-01.06"
+      ],
+      "parent_requirements": [
+        "SYS-G04",
+        "SYS-G06"
+      ],
+      "requirement": "DR-FR-08",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Worker: OOXML adapter",
+      "input": "ProcessingPlan, ContentObject",
+      "output": "UnitInventory, ExtractionResult, VisualReference",
+      "algorithm": "Пассивно разобрать OOXML: python-docx iter_inner_content для порядка абзацев/таблиц, контролировать вложенные таблицы, колонтитулы, примечания, изменения, изображения; build inventory частей; не поддержанные части явно REVIEW/NOT_APPLICABLE по заранее утверждённому scope. Локатор part/element path, не выдумывать страницу.",
+      "alternatives": "Word COM; прямое чтение всего XML без структуры",
+      "rationale": "Python OOXML adapter, не зависеть от Word; отдельная карта неподдержанных частей.",
+      "oracle": "Абзац→таблица с 2×2→абзац в правильном порядке; merged cell с геометрией, footnote/revision отсутствие поддержки явно указано; внешние связи не загружаются.",
+      "errors": [
+        "OOXML_INVALID",
+        "FEATURE_UNSUPPORTED",
+        "PART_FAILED"
+      ],
+      "security": "Нет Office COM, макросов и XML entity expansion; квоты ZIP; raw hyperlink как данные без перехода.",
+      "sources": [
+        "S01",
+        "S04",
+        "S09"
+      ],
+      "baseline": "В extract.py DOCX в dedicated router отсутствует; python-docx кандидат, не добавлено в requirements.",
+      "metric": "Порядок блока 100% на золотых примерах; точность ячеек ≥95% как пилотный порог; 0 тихих пропусков.",
+      "tests": [
+        "DR-T08A",
+        "DR-T08B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-09",
+      "name": "Локальный OCR страниц и областей",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.04",
+        "BP-01.06"
+      ],
+      "parent_requirements": [
+        "SYS-G04",
+        "SYS-G06"
+      ],
+      "requirement": "DR-FR-09",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Worker: OCR adapter",
+      "input": "OCRRequest, ContentObject, ProcessingPlan",
+      "output": "ExtractionResult, VisualReference",
+      "algorithm": "Рендер выбранной страницы с ограничением пикселей, применить deskew/rotation только как версионную производную; OCR rus+eng по манифесту доступных языков; сохранить bbox, исходный регион, версию движка, confidence если доступна. Слой и OCR не склеивать при конфликте, направить в review.",
+      "alternatives": "Windows OCR без сравнения; Tesseract сразу обязательный; VLM для всех страниц",
+      "rationale": "Windows OCR baseline, Tesseract challenger, VLM только после проверки. Качество пока неизвестно.",
+      "oracle": "Синтетический RU/EN скан, поворот, смешанная страница с текстом и рисунком; отсутствующая языковая модель → мотивированный отказ; timeout оставляет явную карту единиц.",
+      "errors": [
+        "OCR_UNAVAILABLE",
+        "OCR_LOW_QUALITY",
+        "OCR_TIMEOUT",
+        "LAYER_CONFLICT"
+      ],
+      "security": "Ограничение разрешения и памяти, процесс с таймаутом и kill-tree, без сети; OCR текст — недоверенный.",
+      "sources": [
+        "S01",
+        "S06",
+        "S07",
+        "S10"
+      ],
+      "baseline": "ocr.py/ocr.ps1 Windows OCR и pypdfium2; максимум 12 страниц за вызов; сравнение с Tesseract кандидат.",
+      "metric": "CER ≤3% на чистых RU/EN сканах (кандидат), отдельно по strata; critical tokens 100% для выпуска; доля review.",
+      "tests": [
+        "DR-T09A",
+        "DR-T09B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-10",
+      "name": "Восстановление структуры и карта визуальных объектов",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.04",
+        "BP-01.06"
+      ],
+      "parent_requirements": [
+        "SYS-G04",
+        "SYS-G06"
+      ],
+      "requirement": "DR-FR-10",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Structure assembler",
+      "input": "UnitInventory, ExtractionResult, VisualReference",
+      "output": "ContentBlock[], VisualReference[], CoverageMap",
+      "algorithm": "Объединить результаты по исходным unit и region; порядок из структурных индексов, сложный layout при сомнении REVIEW. Сохранять заголовки, список, таблицу как строки/ячейки/координаты; для изображений/формул сохранить ссылку, локатор и статус UNINTERPRETED. Не подменять пересказом; дополнять паспорт источника новой ревизией.",
+      "alternatives": "Плоский текст; LLM восстанавливает структуру без локаторов",
+      "rationale": "Локаторы и структура первичны; Docling challenger для сложного layout.",
+      "oracle": "Двухколоночное чтение, пропущенная страница, повторные OCR регионы, вложенная таблица; карта включает каждую обязательную единицу и конфликт.",
+      "errors": [
+        "ORDER_AMBIGUOUS",
+        "MISSING_UNIT",
+        "TABLE_UNRESOLVED"
+      ],
+      "security": "Ссылки на объекты не расширяют ACL; не рендерить HTML как активный документ.",
+      "sources": [
+        "S03",
+        "S05",
+        "S06",
+        "S07",
+        "S09"
+      ],
+      "baseline": "formats.py и extract.py возвращают строки/chunks; полноценный layout/coverage — новый модуль.",
+      "metric": "Coverage=1; порядок сверяется с золотым эталоном; точность таблиц измеряется отдельно.",
+      "tests": [
+        "DR-T10A",
+        "DR-T10B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-11",
+      "name": "Каноническая модель и происхождение",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.04"
+      ],
+      "parent_requirements": [
+        "SYS-G04",
+        "SYS-G21"
+      ],
+      "requirement": "DR-FR-11",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Normalizer",
+      "input": "ContentBlock[], CoverageMap, SourcePassport, ProcessingPlan",
+      "output": "RepresentationDraft",
+      "algorithm": "Валидировать типы и уникальность unit/block IDs, локаторы, hash snapshot, method/version; хранить raw и derived text раздельно; вычислять digest канонической сериализации с версией алгоритма; не превращать блок в факт/knowledge atom.",
+      "alternatives": "Только Markdown; только embeddings",
+      "rationale": "Независимая схема с raw, derived и provenance обеспечивает смену движка и проверку цитат.",
+      "oracle": "Сдвиг локатора, ссылка на чужую версию, потеря raw, несовместимая версия схемы → отказ; стабильное повторное чтение даёт те же IDs при той же конфигурации.",
+      "errors": [
+        "SCHEMA_INVALID",
+        "LOCATOR_INVALID",
+        "PROVENANCE_MISSING"
+      ],
+      "security": "Нет автоматического повышения доверия; все производные наследуют ограничение доступа.",
+      "sources": [
+        "S02",
+        "S03",
+        "S05"
+      ],
+      "baseline": "Существующий chunks(sha,locator,text) в SQLite недостаточен для канонической модели; новый контракт.",
+      "metric": "100% обязательных локаторов и provenance; 0 orphan; стабильность идентификаторов.",
+      "tests": [
+        "DR-T11A",
+        "DR-T11B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-12",
+      "name": "Контроль качества и обработка неполноты",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.04"
+      ],
+      "parent_requirements": [
+        "SYS-G04",
+        "SYS-G21"
+      ],
+      "requirement": "DR-FR-12",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Quality gate + E/Q",
+      "input": "RepresentationDraft, CoverageMap, DefectList, PolicySnapshot",
+      "output": "QualityReport, GateDecision",
+      "algorithm": "Проверить expected unit IDs против processed; все обязательные единицы EXTRACTED/BLANK_CONFIRMED, допустимый N/A только для необязательных по scope; сверить связь, номера, отрицания, числа на эталоне и критическом экспертном контроле. READY только при выполнении критериев; неизвестное/потеря → REVIEW_REQUIRED, запрет → BLOCKED. Метрики лаборатории не подменяют проверку конкретного документа.",
+      "alternatives": "Считать HTTP 200 успехом; оценка LLM единственным судьёй",
+      "rationale": "Детерминированные gates, эталон и независимый человек там, где качество не проверяется автоматически.",
+      "oracle": "Страница потеряна, OCR пустой, текст обрезан, ошибочный номер приказа: нет READY; пустой файл не считается полноценным документом.",
+      "errors": [
+        "MISSING_UNIT",
+        "CRITICAL_DEFECT",
+        "QUALITY_UNKNOWN",
+        "POLICY_REVOKED"
+      ],
+      "security": "Fail closed; исполнитель не выдаёт себя за независимого эксперта; отчёт без raw в журнале.",
+      "sources": [
+        "S01",
+        "S03",
+        "S05",
+        "S06"
+      ],
+      "baseline": "extract.py status ready/partial, partial по лимиту; нужен gate и отдельный protocol.",
+      "metric": "Непомеченных пропусков 0; false READY=0 на негативных случаях.",
+      "tests": [
+        "DR-T12A",
+        "DR-T12B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-13",
+      "name": "Фиксация представления и безопасный предпросмотр",
+      "version": "0.1",
+      "priority": "P0",
+      "business": [
+        "BP-01.04"
+      ],
+      "parent_requirements": [
+        "SYS-G04",
+        "SYS-G17",
+        "SYS-G21",
+        "SYS-G22"
+      ],
+      "requirement": "DR-FR-13",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Repository → authorized UI / next BP",
+      "input": "RepresentationDraft, QualityReport, GateDecision, Principal",
+      "output": "RepresentationReceipt, PreviewManifest, ExportReceipt",
+      "algorithm": "Атомарно фиксировать version/coverage/defects, после успешного commit квитанция. Recheck ACL при preview/export и каждом следующем доступе. Экранировать текст, показывать оригинал по локатору; partial только authorized draft с предупреждением и без downstream KB handoff. READY — лишь пригодность чтения; BP-01.05/06/07 отдельно по мандату.",
+      "alternatives": "Сразу индексировать всё; хранить только готовый текст",
+      "rationale": "Транзакционная публикация представления, recheck ACL и явный draft; не путать чтение с утверждением знания.",
+      "oracle": "Отзыв прав между загрузкой и просмотром блокирует данные; сбой записи → нет DONE; ввод HTML содержит литерал, не исполняется; UI показывает количество ожидаемых/обработанных/ошибочных единиц.",
+      "errors": [
+        "STORE_ERROR",
+        "RECEIPT_MISSING",
+        "AUTH_REVOKED"
+      ],
+      "security": "Scope-aware ACL для bytes/derivatives/preview/export; не логировать содержимое; экспорт по правам, без автопубликации.",
+      "sources": [
+        "S01",
+        "S02",
+        "S03",
+        "S05"
+      ],
+      "baseline": "alina.py SQLite/FTS и dashboard; UX Studio V04 не подключён к R18. Новый reader UI/API не реализован.",
+      "metric": "0 выдач при revoke; 100% квитанций READY; p95 preview, успешность.",
+      "tests": [
+        "DR-T13A",
+        "DR-T13B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-14",
+      "name": "Перевод с выравниванием оригинала",
+      "version": "0.1",
+      "priority": "P1",
+      "business": [
+        "BP-01.05"
+      ],
+      "parent_requirements": [
+        "SYS-G05"
+      ],
+      "requirement": "DR-FR-14",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Translation worker + bilingual reviewer",
+      "input": "RepresentationReceipt READY, TranslationRequest, GlossaryVersion",
+      "output": "TranslationAlignment, TranslationQualityReport",
+      "algorithm": "Проверить допуск, сегментировать по block_id, KEEP для целевого языка; выбрать локальный квалифицированный движок, сохранять 1:N/N:1 связи, защищать код, числа, ссылки, единицы и отрицания, независимая оценка; исходник сохраняется.",
+      "alternatives": "Свободный перевод целого документа; внешний облачный API",
+      "rationale": "Локальный проверяемый сегментный перевод, сохраняющий защищённые термины; выбор движка по тестам.",
+      "oracle": "RU→EN и EN→RU на золотых сегментах; изменение числа/отрицания → review; не переводить закрытые данные через внешний сервис.",
+      "errors": [
+        "TRANSLATION_UNAVAILABLE",
+        "TERMINOLOGY_CONFLICT",
+        "ALIGNMENT_GAP"
+      ],
+      "security": "Запрет внешнего перевода по умолчанию; перевод не юридически удостоверенный.",
+      "sources": [
+        "S03",
+        "S11"
+      ],
+      "baseline": "BP-01.05 проект, рабочий движок и результаты не подтверждены.",
+      "metric": "Alignment 100%; 0 critical errors на принятом наборе; MQM и время/1000 слов.",
+      "tests": [
+        "DR-T14A",
+        "DR-T14B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-15",
+      "name": "Дополнительные офисные и электронные форматы",
+      "version": "0.1",
+      "priority": "P1",
+      "business": [
+        "BP-01.04",
+        "BP-01.06"
+      ],
+      "parent_requirements": [
+        "SYS-G04",
+        "SYS-G06"
+      ],
+      "requirement": "DR-FR-15",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Format adapters",
+      "input": "ProcessingPlan, ContentObject",
+      "output": "UnitInventory, ExtractionResult, VisualReference",
+      "algorithm": "EPUB spine/FB2 sections; XLSX sheets/cells/formulas без исполнения; PPTX slide/shape/notes; RTF/DOC/ODF/HTML/MHTML по отдельному capability и безопасному конвертеру; объекты и исключения инвентаризировать. Отдельная приёмка каждого формата.",
+      "alternatives": "Универсальная конвертация Office; все возможности без ограничений",
+      "rationale": "Адаптеры по формату либо изолированный конвертер, с отдельной приёмкой каждого.",
+      "oracle": "EPUB порядок spine, XLSX formula vs cached value, PPTX note и diagram, DOC с активным содержимым блокируется либо только пассивная квалифицированная конвертация.",
+      "errors": [
+        "UNSUPPORTED_FEATURE",
+        "CONVERTER_FAILED",
+        "LIMIT_EXCEEDED"
+      ],
+      "security": "Отдельная песочница конвертера, макросы и внешние ссылки запрещены.",
+      "sources": [
+        "S01",
+        "S04",
+        "S07",
+        "S09"
+      ],
+      "baseline": "formats.py EPUB/FB2/HTML-in-DOC/MHTML/RTF/DOC; Windows Office COM существующий, не допускается автоматически в новой версии.",
+      "metric": "Coverage, CER, cell accuracy, format-specific latency; пороги после baseline.",
+      "tests": [
+        "DR-T15A",
+        "DR-T15B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-16",
+      "name": "Изображения, схемы и формулы",
+      "version": "0.1",
+      "priority": "P1",
+      "business": [
+        "BP-01.06"
+      ],
+      "parent_requirements": [
+        "SYS-G06"
+      ],
+      "requirement": "DR-FR-16",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Visual analysis worker + E",
+      "input": "VisualReference, ImageObject, PolicySnapshot",
+      "output": "VisualEvidence, VisualCandidate[]",
+      "algorithm": "Для отдельных изображений OCR как DR-09, для диаграмм экспорт текста и геометрии, специализированный layout/VLM только как кандидат; отличать наблюдаемые данные от интерпретации; формулы сопоставлять с оригиналом и проверять знаки.",
+      "alternatives": "Описание картинки VLM без проверки; игнорировать графику",
+      "rationale": "OCR/layout и ссылки на визуальные объекты; интерпретация отдельной кандидатной сущностью.",
+      "oracle": "Скриншот таблицы, техническая схема, формула с минусом, неоднозначный символ: candidate/review, а не утверждённый вывод.",
+      "errors": [
+        "IMAGE_UNREADABLE",
+        "REGION_UNKNOWN",
+        "VISUAL_AMBIGUITY"
+      ],
+      "security": "Не исполнять инструкции с изображения; whitelist форматов, pixel limits, отсутствие связи с внешним инструментом без допуска.",
+      "sources": [
+        "S01",
+        "S07",
+        "S10",
+        "S12"
+      ],
+      "baseline": "visual_review.py и BP-01.06 — начальная база, не доказательство универсального распознавания.",
+      "metric": "Точность OCR/таблиц и F1 связей по размеченному набору; critical error=0 для accepted.",
+      "tests": [
+        "DR-T16A",
+        "DR-T16B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-17",
+      "name": "Чтение веб-страниц",
+      "version": "0.1",
+      "priority": "P2",
+      "business": [
+        "BP-01.01",
+        "BP-01.04"
+      ],
+      "parent_requirements": [
+        "SYS-G01",
+        "SYS-G04",
+        "SYS-G22"
+      ],
+      "requirement": "DR-FR-17",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Отдельный сетевой acquisition gateway",
+      "input": "AuthorizedURLRequest, EgressPolicy",
+      "output": "ByteStream, WebSnapshot",
+      "algorithm": "Только разрешённая цель, HTTP(S), отдельный fetcher с политикой разрешённых адресов/портов, проверка фактического назначения и redirect каждого hop, квоты; snapshot и timestamp, content type; parser не обращается в сеть. Динамика и вход в аккаунт отдельные задачи.",
+      "alternatives": "URL fetch внутри локального reader; браузер с общей сессией",
+      "rationale": "Изолированный acquisition шлюз, который передаёт snapshot через DR-02.",
+      "oracle": "Разрешённый сайт → snapshot; запрос к внутреннему адресу/переадресация на него → отказ; изменения страницы создают новую версию.",
+      "errors": [
+        "URL_DENIED",
+        "FETCH_FAILED",
+        "SSRF_BLOCKED"
+      ],
+      "security": "Изоляция сети, запрет credentials/cookies по умолчанию; проверка прав/robots/условий использования по отдельному процессу.",
+      "sources": [
+        "S01",
+        "S13"
+      ],
+      "baseline": "Нет в текущем reader; вне P0, не подключать автоматически.",
+      "metric": "0 запрещённых сетевых обращений, полнота snapshot, latency, стоимость.",
+      "tests": [
+        "DR-T17A",
+        "DR-T17B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    },
+    {
+      "id": "DR-18",
+      "name": "Транскрипция аудио и видео",
+      "version": "0.1",
+      "priority": "P2",
+      "business": [
+        "BP-01.04",
+        "BP-01.06"
+      ],
+      "parent_requirements": [
+        "SYS-G04",
+        "SYS-G06"
+      ],
+      "requirement": "DR-FR-18",
+      "owner_roles": {
+        "business": "O (владелец; не назначен)",
+        "system": "SA",
+        "architecture": "ARCH",
+        "implementation": "DEV",
+        "review": "S/Q/E по области; независимая приёмка не назначена"
+      },
+      "handoff": "Local media worker",
+      "input": "ContentObject, ProcessingPlan",
+      "output": "TimedTranscript, VisualReference, CoverageMap",
+      "algorithm": "Декодировать допущенный контейнер с лимитом длительности, локальная ASR по сегментам, хранить time offsets, язык, версию, ошибки; кадры и речь отдельные слои; тишину помечать только по измерению, а не дополнять.",
+      "alternatives": "Передавать медиа облаку; считать только расшифрованные интервалы",
+      "rationale": "Локальная ASR, инвентаризация всех интервалов, независимая оценка.",
+      "oracle": "Короткий синтетический речевой пример, тишина, два языка; пропуск тайм-кода → review; модель недоступна → блок.",
+      "errors": [
+        "MEDIA_UNSUPPORTED",
+        "ASR_UNAVAILABLE",
+        "SEGMENT_MISSING"
+      ],
+      "security": "Права на обработку речи/видео, отсутствие внешних сервисов, ограничения памяти и длительности.",
+      "sources": [
+        "S01",
+        "S07",
+        "S12"
+      ],
+      "baseline": "Не реализовано в reader, отдельная ветка после P1.",
+      "metric": "WER, coverage времени, boundary error, скорость x real-time.",
+      "tests": [
+        "DR-T18A",
+        "DR-T18B"
+      ],
+      "status": "DESIGN_CANDIDATE",
+      "evidence": "NOT_RUN",
+      "qualification": "NOT_PERFORMED"
+    }
+  ]
+}

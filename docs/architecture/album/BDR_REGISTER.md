@@ -78,3 +78,6 @@
 [^SRC09]: <https://protect.gost.ru/gost/details/2899faee-25e2-4cd1-9f30-e7e01a4b9b8d>. См. библиографические сведения и локатор в строке ссылки.
 [^SRC10]: <https://protect.gost.ru/gost/details/5876f733-ee91-431a-8cb6-9e02ea2436ac>. См. библиографические сведения и локатор в строке ссылки.
 [^SRC11]: <https://protect.gost.ru/gost/details/1966963f-cd78-4bc6-810a-283043c75988>. См. библиографические сведения и локатор в строке ссылки.
+
+## DR BDR — дополнение 24.12.2026
+[DR-BDR-01…04](document-reader/01_BUSINESS_PROCESS.md#бизнес-решения) уточняют существующие BDR-301–305, 401–405, BP-01.05/06. Технические решения отделены как [ADR-DR](document-reader/06_DECISIONS.md), статус PROPOSED; новые доказательства выполнения отсутствуют.

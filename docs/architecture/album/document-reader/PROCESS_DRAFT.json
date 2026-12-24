@@ -1,0 +1,178 @@
+{
+  "schema": "father.agent_work_process.v1",
+  "id": "PROC-ALINA-DOC-READ-001",
+  "version": "0.1-design",
+  "title": "ALINA — безопасное чтение документа",
+  "domain": "document_reader",
+  "agent_role": "ALINA-LIBRARIAN",
+  "purpose": "Восстановить разрешённый источник в проверяемое представление, без утверждения знаний.",
+  "design_status": "NOT_REGISTERED_NOT_EXECUTABLE",
+  "steps": [
+    {
+      "id": "read_intake",
+      "order": 0,
+      "title": "Приём и допуск",
+      "mode": "GUARD",
+      "required": true,
+      "actions": [
+        "authorize",
+        "snapshot",
+        "identify",
+        "guard"
+      ],
+      "outputs": [
+        "IntakeReceipt",
+        "FormatDescriptor",
+        "SafetyDecision"
+      ],
+      "completion": "Только при выполнении оракула соответствующих паспортов DR-01 DR-02 DR-03 и фиксации evidence; иначе объяснённый BLOCKED/REVIEW_REQUIRED.",
+      "blocks": [
+        "DR-01",
+        "DR-02",
+        "DR-03"
+      ]
+    },
+    {
+      "id": "read_passport",
+      "order": 1,
+      "title": "Предварительный паспорт",
+      "mode": "ANALYSIS",
+      "required": true,
+      "actions": [
+        "probe",
+        "unknown fields"
+      ],
+      "outputs": [
+        "SourcePassport"
+      ],
+      "completion": "Только при выполнении оракула соответствующих паспортов DR-04 и фиксации evidence; иначе объяснённый BLOCKED/REVIEW_REQUIRED.",
+      "blocks": [
+        "DR-04"
+      ]
+    },
+    {
+      "id": "read_plan",
+      "order": 2,
+      "title": "Маршрут",
+      "mode": "DESIGN",
+      "required": true,
+      "actions": [
+        "choose",
+        "restrict",
+        "budget"
+      ],
+      "outputs": [
+        "ProcessingPlan"
+      ],
+      "completion": "Только при выполнении оракула соответствующих паспортов DR-05 и фиксации evidence; иначе объяснённый BLOCKED/REVIEW_REQUIRED.",
+      "blocks": [
+        "DR-05"
+      ]
+    },
+    {
+      "id": "read_extract",
+      "order": 3,
+      "title": "Прочитать допустимым адаптером и OCR при необходимости",
+      "mode": "RUN",
+      "required": true,
+      "actions": [
+        "inventory units",
+        "extract",
+        "OCR if required"
+      ],
+      "outputs": [
+        "UnitInventory",
+        "ExtractionResult"
+      ],
+      "completion": "Только при выполнении оракула соответствующих паспортов DR-06 DR-07 DR-08 DR-09 и фиксации evidence; иначе объяснённый BLOCKED/REVIEW_REQUIRED.",
+      "blocks": [
+        "DR-06",
+        "DR-07",
+        "DR-08",
+        "DR-09"
+      ]
+    },
+    {
+      "id": "read_structure",
+      "order": 4,
+      "title": "Восстановить структуру",
+      "mode": "RUN",
+      "required": true,
+      "actions": [
+        "assemble",
+        "coverage",
+        "update passport"
+      ],
+      "outputs": [
+        "CoverageMap",
+        "ContentBlock"
+      ],
+      "completion": "Только при выполнении оракула соответствующих паспортов DR-10 и фиксации evidence; иначе объяснённый BLOCKED/REVIEW_REQUIRED.",
+      "blocks": [
+        "DR-10"
+      ]
+    },
+    {
+      "id": "read_canonical",
+      "order": 5,
+      "title": "Каноническая модель",
+      "mode": "RUN",
+      "required": true,
+      "actions": [
+        "validate provenance and schema"
+      ],
+      "outputs": [
+        "RepresentationDraft"
+      ],
+      "completion": "Только при выполнении оракула соответствующих паспортов DR-11 и фиксации evidence; иначе объяснённый BLOCKED/REVIEW_REQUIRED.",
+      "blocks": [
+        "DR-11"
+      ]
+    },
+    {
+      "id": "read_gate",
+      "order": 6,
+      "title": "Контроль качества",
+      "mode": "QA",
+      "required": true,
+      "actions": [
+        "check all mandatory units",
+        "policy",
+        "evidence"
+      ],
+      "outputs": [
+        "QualityReport",
+        "GateDecision"
+      ],
+      "completion": "Только при выполнении оракула соответствующих паспортов DR-12 и фиксации evidence; иначе объяснённый BLOCKED/REVIEW_REQUIRED.",
+      "blocks": [
+        "DR-12"
+      ]
+    },
+    {
+      "id": "read_receipt",
+      "order": 7,
+      "title": "Записать и выдать квитанцию",
+      "mode": "PUBLISH",
+      "required": true,
+      "actions": [
+        "transaction",
+        "recheck access"
+      ],
+      "outputs": [
+        "RepresentationReceipt",
+        "PreviewManifest"
+      ],
+      "completion": "Только при выполнении оракула соответствующих паспортов DR-13 и фиксации evidence; иначе объяснённый BLOCKED/REVIEW_REQUIRED.",
+      "blocks": [
+        "DR-13"
+      ]
+    }
+  ],
+  "invariants": [
+    "NO implicit activation; файл находится в docs, не в processes/",
+    "No execution after forbidden dependency; close downstream steps NOT_APPLICABLE with reason",
+    "No DONE without READY + receipt; permission must be checked again for export",
+    "No semantic assertion or knowledge promotion"
+  ]
+}

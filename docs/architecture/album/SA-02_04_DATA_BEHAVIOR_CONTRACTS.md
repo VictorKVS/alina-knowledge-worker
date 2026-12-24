@@ -202,3 +202,11 @@ sequenceDiagram
 **Поведение:** CANDIDATE → REVIEW_REQUIRED → APPROVED → PUBLISHED → DEPRECATED/REVOKED. Запрещены автоматические CANDIDATE→PUBLISHED и REVOKED→PUBLISHED. Новая версия публикуется отдельным manifest и evidence; частично доступный граф не раскрывает закрытые смежные узлы. Метрики и exact error codes согласовываются при OpenAPI.
 
 **Ссылки на основания:** W3C PROV-DM, [§2–5](https://www.w3.org/TR/prov-dm/) — метод отслеживания сущностей/действий/агентов; актуальные поля и кардинальности — ALINA design proposal. [RTM и полный пакет](ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md).
+
+## Дополнение 24.12.2026 — ALN-UR-DOC-001
+
+**[Открыть новый инженерный пакет чтения документов](document-reader/README.md)**: полная декомпозиция BP-01.01–06 в 18 блоков, 13 P0, 5 P1/P2. Изменение проектное, не утверждённая новая редакция BPMN/DMN, НЕ_РЕАЛИЗОВАНО. Старые схемы и evidence сохраняются.
+ 
+- [Бизнес-схема](document-reader/01_BUSINESS_PROCESS.md) → [SA контракты](document-reader/03_SYSTEM_ANALYSIS.md) → [компоненты и последовательность](document-reader/04_ARCHITECTURE.md).
+- [Паспорта компонентов](document-reader/README.md#реестр-блоков), [RTM](document-reader/RTM.csv), [ADR](document-reader/06_DECISIONS.md), [испытания](document-reader/07_EVALUATION.md), [дневник](document-reader/09_DIARY.md). 
+Добавлены логические типы Reader: ContentObject, UnitInventory, ExtractionResult, ContentBlock, CoverageMap, RepresentationDraft/Receipt, ошибки и API draft. Определения: [SA Reader](document-reader/03_SYSTEM_ANALYSIS.md).

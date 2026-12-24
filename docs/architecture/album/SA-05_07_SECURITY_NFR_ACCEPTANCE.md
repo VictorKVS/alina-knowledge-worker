@@ -97,3 +97,11 @@
 ## SA-SEC-REG-2026 — Пересмотр нормативной базы безопасности
 
 До утверждения любых NFR/контрактов информационной безопасности ALINA отдельно устанавливаем P-GIS, P-KII, P-PDN или их сочетание с реальным документом об операторе/статусе системы/данных. Нельзя автоматически считать учебный проект ГИС или ЗОКИИ 1-й категории. Матрица требований и статусов: [ALINA-REG-BASELINE-001](https://github.com/VictorKVS/alina-knowledge-worker/blob/docs/alina-target-architecture-otus-01-30/docs/architecture/ALINA_RU_GIS_KII_PDN_GOST_REQUIREMENTS_v0.1.md). ФСТЭК №117 вступил в силу 01.03.2026, поправки №137 — по разным датам. Подготовленные меры — проектные до проверенной точной нормы, юридической применимости и evidence test. Тесты доступа User A/B и отзыва знаний сохраняются независимо от статуса государственной аттестации.
+
+## Дополнение 24.12.2026 — ALN-UR-DOC-001
+
+**[Открыть новый инженерный пакет чтения документов](document-reader/README.md)**: полная декомпозиция BP-01.01–06 в 18 блоков, 13 P0, 5 P1/P2. Изменение проектное, не утверждённая новая редакция BPMN/DMN, НЕ_РЕАЛИЗОВАНО. Старые схемы и evidence сохраняются.
+ 
+- [Бизнес-схема](document-reader/01_BUSINESS_PROCESS.md) → [SA контракты](document-reader/03_SYSTEM_ANALYSIS.md) → [компоненты и последовательность](document-reader/04_ARCHITECTURE.md).
+- [Паспорта компонентов](document-reader/README.md#реестр-блоков), [RTM](document-reader/RTM.csv), [ADR](document-reader/06_DECISIONS.md), [испытания](document-reader/07_EVALUATION.md), [дневник](document-reader/09_DIARY.md). 
+Threat delta, локальная обработка, лимиты и gates в [архитектуре](document-reader/04_ARCHITECTURE.md). Пороги качества и методика в [eval protocol](document-reader/07_EVALUATION.md); они не измерены.

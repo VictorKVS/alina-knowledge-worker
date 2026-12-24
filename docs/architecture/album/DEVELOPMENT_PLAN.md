@@ -209,3 +209,15 @@ BA-GATE и SA-GATE NOT_PASSED; все документы DRAFT, runtime не м�
 
 - [x] SA-AI — проект спецификации и протокола.
 - [ ] SA-AI-GATE — независимая сверка, пороги и квалификация.
+
+## Дополнение 24.12.2026 — ALN-UR-DOC-001
+
+**[Открыть новый инженерный пакет чтения документов](document-reader/README.md)**: полная декомпозиция BP-01.01–06 в 18 блоков, 13 P0, 5 P1/P2. Изменение проектное, не утверждённая новая редакция BPMN/DMN, НЕ_РЕАЛИЗОВАНО. Старые схемы и evidence сохраняются.
+ 
+- [Бизнес-схема](document-reader/01_BUSINESS_PROCESS.md) → [SA контракты](document-reader/03_SYSTEM_ANALYSIS.md) → [компоненты и последовательность](document-reader/04_ARCHITECTURE.md).
+- [Паспорта компонентов](document-reader/README.md#реестр-блоков), [RTM](document-reader/RTM.csv), [ADR](document-reader/06_DECISIONS.md), [испытания](document-reader/07_EVALUATION.md), [дневник](document-reader/09_DIARY.md). 
+- [x] DR-DESIGN-0.1 — подготовлены 18 проектных паспортов, SA/ARCH, RTM и протокол; структурная проверка не заменяет экспертное согласование.
+- [ ] DEV-G0 — согласование scope/порогов, формальные BPMN/DMN, JSON Schema/OpenAPI.
+- [ ] DEV-G1 — TXT вертикальный срез, запуск на стенде.
+- [ ] DEV-G2 — PDF/OCR, DEV-G3 — DOCX, DEV-G4 — приёмка, DEV-G5/6 — последующие форматы.
+Подробно: [08_DELIVERY](document-reader/08_DELIVERY.md).

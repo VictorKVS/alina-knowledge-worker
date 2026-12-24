@@ -538,3 +538,11 @@
 | CMP-21 | SYS-G14/G20 | BacktestRequest → BacktestResult | FULL-T21: availability≤origin для train, test после origin, одинаковый baseline, нулевой denominator → N/A |
 | CMP-22 | SYS-G15/G17/G19/G22 | ExportRequest → ExportResult | FULL-T22: проверка scope, лицензии, пути, подписи, квитанции и отзыва перед передачей |
 Системное правило: `ServerContext` формируется на доверенной стороне; `BacktestRequest` доступен только evaluator, predictor не видит TEST. Новый реестр FULL отдельный от MVP и не изменяет ранее согласованные 16 требований. Критерии статические/референсные, runtime NOT_RUN.
+
+## Дополнение 24.12.2026 — ALN-UR-DOC-001
+
+**[Открыть новый инженерный пакет чтения документов](document-reader/README.md)**: полная декомпозиция BP-01.01–06 в 18 блоков, 13 P0, 5 P1/P2. Изменение проектное, не утверждённая новая редакция BPMN/DMN, НЕ_РЕАЛИЗОВАНО. Старые схемы и evidence сохраняются.
+ 
+- [Бизнес-схема](document-reader/01_BUSINESS_PROCESS.md) → [SA контракты](document-reader/03_SYSTEM_ANALYSIS.md) → [компоненты и последовательность](document-reader/04_ARCHITECTURE.md).
+- [Паспорта компонентов](document-reader/README.md#реестр-блоков), [RTM](document-reader/RTM.csv), [ADR](document-reader/06_DECISIONS.md), [испытания](document-reader/07_EVALUATION.md), [дневник](document-reader/09_DIARY.md). 
+Уточнение SYS-G01–06, G17, G21, G22: DR-FR-01…18 в новой RTM. Предварительные тесты NOT_RUN, родительские ID сохранены.

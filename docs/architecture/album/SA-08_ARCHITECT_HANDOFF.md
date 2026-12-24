@@ -69,3 +69,11 @@ G1 BA-23: XSD/FEEL, независимый walkthrough; G2 экономика с
 **Результаты:** [сквозная матрица](ALINA_KB_REQUIREMENTS_END_TO_END_v0.1.md) → RTM → паспорта Block I/O → schema/API → TEST/evidence. В отдельной архитектурной ветке PR #10 уже представлены `ALINA_KNOWLEDGE_BASE_SECURITY_ARCHITECTURE_v0.1.md` и `ALINA_AGENT_PROMPT_RAG_DESIGN_v0.1.md`; они **DRAFT**, не приравниваются к утверждённому решению системного аналитика.
 
 **Методика C4:** Simon Brown, *The C4 Model*, O'Reilly 2026, открытая глава 2: https://www.oreilly.com/library/view/the-c4-model/9798341660113/ch02.html . Нормативность, точные параметры и право выдачи определяются не книгой C4, а SRS, security policy и тестами.
+
+## Дополнение 24.12.2026 — ALN-UR-DOC-001
+
+**[Открыть новый инженерный пакет чтения документов](document-reader/README.md)**: полная декомпозиция BP-01.01–06 в 18 блоков, 13 P0, 5 P1/P2. Изменение проектное, не утверждённая новая редакция BPMN/DMN, НЕ_РЕАЛИЗОВАНО. Старые схемы и evidence сохраняются.
+ 
+- [Бизнес-схема](document-reader/01_BUSINESS_PROCESS.md) → [SA контракты](document-reader/03_SYSTEM_ANALYSIS.md) → [компоненты и последовательность](document-reader/04_ARCHITECTURE.md).
+- [Паспорта компонентов](document-reader/README.md#реестр-блоков), [RTM](document-reader/RTM.csv), [ADR](document-reader/06_DECISIONS.md), [испытания](document-reader/07_EVALUATION.md), [дневник](document-reader/09_DIARY.md). 
+Архитектору передан проект по блокам DR-01…18 с конкретными вариантами, data contracts и тестами. BA/SA-GATE остаются NOT_PASSED, код не меняется.

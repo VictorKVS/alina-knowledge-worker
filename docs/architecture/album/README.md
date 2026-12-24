@@ -590,3 +590,10 @@ BA-GATE и SA-GATE NOT_PASSED; все документы DRAFT, runtime не м�
 - [Спецификация SA-AI-01–10](SA-AI_INTELLIGENT_REQUIREMENTS.md): 40 уникальных кандидатов и 40 оракулов, родительские SYS-G/BR-21, научные сноски по месту.
 - [Протокол оценивания](SA-AI_EVALUATION_PROTOCOL.md): 20 метрик, 10 сравнительных экспериментов; все NOT_RUN.
 Структурный readback: 40 ID, 18 различных родительских групп, 0 неразрешённых родительских ссылок, 131 вхождений сносок, 0 неразрешённых. Не проверены семантическая атомарность, утверждение порогов и натурное качество. BA-GATE и SA-GATE остаются открыты.
+
+## Дополнение 24.12.2026 — ALN-UR-DOC-001
+
+**[Открыть новый инженерный пакет чтения документов](document-reader/README.md)**: полная декомпозиция BP-01.01–06 в 18 блоков, 13 P0, 5 P1/P2. Изменение проектное, не утверждённая новая редакция BPMN/DMN, НЕ_РЕАЛИЗОВАНО. Старые схемы и evidence сохраняются.
+ 
+- [Бизнес-схема](document-reader/01_BUSINESS_PROCESS.md) → [SA контракты](document-reader/03_SYSTEM_ANALYSIS.md) → [компоненты и последовательность](document-reader/04_ARCHITECTURE.md).
+- [Паспорта компонентов](document-reader/README.md#реестр-блоков), [RTM](document-reader/RTM.csv), [ADR](document-reader/06_DECISIONS.md), [испытания](document-reader/07_EVALUATION.md), [дневник](document-reader/09_DIARY.md).
