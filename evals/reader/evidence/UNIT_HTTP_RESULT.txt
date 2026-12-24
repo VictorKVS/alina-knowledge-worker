@@ -1,0 +1,53 @@
+test_cross_origin (test_reader.HTTPTests.test_cross_origin) ... ok
+test_http_complete_preview_export (test_reader.HTTPTests.test_http_complete_preview_export) ... ok
+test_missing_origin (test_reader.HTTPTests.test_missing_origin) ... ok
+test_no_token (test_reader.HTTPTests.test_no_token) ... ok
+test_non_ready_cannot_preview (test_reader.HTTPTests.test_non_ready_cannot_preview) ... ok
+test_oversize (test_reader.HTTPTests.test_oversize) ... ok
+test_transfer_encoding (test_reader.HTTPTests.test_transfer_encoding) ... ok
+test_ui_uses_text_content_and_no_external_assets (test_reader.HTTPTests.test_ui_uses_text_content_and_no_external_assets) ... ok
+test_unknown_run (test_reader.HTTPTests.test_unknown_run) ... ok
+test_wrong_host (test_reader.HTTPTests.test_wrong_host) ... ok
+test_wrong_token (test_reader.HTTPTests.test_wrong_token) ... ok
+test_binary_nul (test_reader.ReaderTests.test_binary_nul) ... ok
+test_bom_only (test_reader.ReaderTests.test_bom_only) ... ok
+test_byte_budget (test_reader.ReaderTests.test_byte_budget) ... ok
+test_character_budget (test_reader.ReaderTests.test_character_budget) ... ok
+test_chunk_boundary_multibyte (test_reader.ReaderTests.test_chunk_boundary_multibyte) ... ok
+test_commit_failure_no_done (test_reader.ReaderTests.test_commit_failure_no_done) ... ok
+test_conflicting_bom (test_reader.ReaderTests.test_conflicting_bom) ... ok
+test_control_character (test_reader.ReaderTests.test_control_character) ... ok
+test_corrupt_utf8 (test_reader.ReaderTests.test_corrupt_utf8) ... ok
+test_cp1251_explicit (test_reader.ReaderTests.test_cp1251_explicit) ... ok
+test_cp1251_requires_hint (test_reader.ReaderTests.test_cp1251_requires_hint) ... ok
+test_empty (test_reader.ReaderTests.test_empty) ... ok
+test_export_tamper_denied (test_reader.ReaderTests.test_export_tamper_denied) ... ok
+test_html_as_inert_text (test_reader.ReaderTests.test_html_as_inert_text) ... ok
+test_incomplete_upload (test_reader.ReaderTests.test_incomplete_upload) ... ok
+test_invalid_codec (test_reader.ReaderTests.test_invalid_codec) ... ok
+test_locator_tamper (test_reader.ReaderTests.test_locator_tamper) ... ok
+test_malformed_bom_encoding (test_reader.ReaderTests.test_malformed_bom_encoding) ... ok
+test_mixed_newline_and_long_line (test_reader.ReaderTests.test_mixed_newline_and_long_line) ... ok
+test_no_document_text_in_trace (test_reader.ReaderTests.test_no_document_text_in_trace) ... ok
+test_pagination (test_reader.ReaderTests.test_pagination) ... ok
+test_pdf_disguised (test_reader.ReaderTests.test_pdf_disguised) ... ok
+test_prior_session_not_exposed (test_reader.ReaderTests.test_prior_session_not_exposed) ... ok
+test_snapshot_changed_after_worker (test_reader.ReaderTests.test_snapshot_changed_after_worker) ... ok
+test_tampered_worker_result (test_reader.ReaderTests.test_tampered_worker_result) ... ok
+test_unsupported_extension (test_reader.ReaderTests.test_unsupported_extension) ... ok
+test_utf16_explicit_without_bom (test_reader.ReaderTests.test_utf16_explicit_without_bom) ... ok
+test_utf16be_bom (test_reader.ReaderTests.test_utf16be_bom) ... ok
+test_utf16le_bom (test_reader.ReaderTests.test_utf16le_bom) ... ok
+test_utf32be_bom (test_reader.ReaderTests.test_utf32be_bom) ... ok
+test_utf32le_bom_precedence (test_reader.ReaderTests.test_utf32le_bom_precedence) ... ok
+test_utf8_bom (test_reader.ReaderTests.test_utf8_bom) ... ok
+test_utf8_russian_english (test_reader.ReaderTests.test_utf8_russian_english) ... ok
+test_whitespace (test_reader.ReaderTests.test_whitespace) ... ok
+test_worker_busy (test_reader.ReaderTests.test_worker_busy) ... ok
+test_worker_timeout (test_reader.ReaderTests.test_worker_timeout) ... ok
+test_zip_disguised (test_reader.ReaderTests.test_zip_disguised) ... ok
+
+----------------------------------------------------------------------
+Ran 48 tests in 3.461s
+
+OK

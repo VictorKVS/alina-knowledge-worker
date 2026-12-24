@@ -1,0 +1,239 @@
+"""DR-01–06/10–13 orchestrator for a SINGLE-USER local lexical pilot.
+
+Explicit steps and receipts. No multi-tenant ACL, no KB handoff, no model.
+A child worker is bounded by wall time, not a certified sandbox.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from typing import BinaryIO
+
+from . import VERSION
+from .core import (MAX_BYTES, MAX_CHARS, MAX_RESULT_BYTES, CODECS, ReaderError,
+                   snapshot, detect_codec, canonical_bytes, verify_result)
+
+STEPS = ("read_intake", "read_passport", "read_plan", "read_extract", "read_structure",
+         "read_canonical", "read_gate", "read_receipt")
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def utc():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def write_json(path: Path, obj: dict):
+    with path.open("xb") as f:
+        f.write(canonical_bytes(obj))
+        f.flush()
+        os.fsync(f.fileno())
+
+
+class ReaderService:
+    def __init__(self, root: Path, *, max_bytes: int = MAX_BYTES, max_chars: int = MAX_CHARS,
+                 timeout: float = 300):
+        if not (0 < max_bytes <= MAX_BYTES and 0 < max_chars <= MAX_CHARS and 0 < timeout <= 300):
+            raise ValueError("invalid pilot limits")
+        self.root = Path(root).resolve()
+        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.max_bytes, self.max_chars, self.timeout = max_bytes, max_chars, timeout
+        self.slot = threading.Lock()
+        self.jobs_lock = threading.Lock()
+        # Capability registry only for this server process. Old disk data are not re-exposed.
+        self.jobs: dict[str, dict] = {}
+
+    def _run_worker(self, source: Path, result: Path, hint: str) -> dict:
+        try:
+            proc = subprocess.run([sys.executable, "-B", "-m", "src.alina_reader.worker",
+                                   str(source), str(result), hint, str(self.max_chars)],
+                                  cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=self.timeout, check=False)
+        except subprocess.TimeoutExpired:
+            raise ReaderError("WORKER_TIMEOUT", review=True) from None
+        if proc.returncode or not result.is_file() or result.stat().st_size > MAX_RESULT_BYTES:
+            raise ReaderError("WORKER_FAILED")
+        try:
+            outcome = json.loads(result.read_text(encoding="utf-8"))
+            if not isinstance(outcome, dict):
+                raise ValueError()
+        except (ValueError, OSError):
+            raise ReaderError("WORKER_RESULT_INVALID") from None
+        if outcome.get("ok") is not True:
+            # Trust only the closed list of safe codes, not arbitrary worker error text.
+            code = outcome.get("code")
+            allowed_review = {"ENCODING_UNKNOWN", "ENCODING_INVALID", "ENCODING_CONFLICT",
+                              "EMPTY_INPUT", "LIMIT_EXCEEDED"}
+            allowed_block = {"UNSUPPORTED_FORMAT", "BINARY_OR_CONTROL_CONTENT", "WORKER_FAILED"}
+            if isinstance(code, str) and code in allowed_review | allowed_block:
+                raise ReaderError(code, review=code in allowed_review)
+            raise ReaderError("WORKER_RESULT_INVALID")
+        if not isinstance(outcome.get("result"), dict):
+            raise ReaderError("WORKER_RESULT_INVALID")
+        return outcome["result"]
+
+    def read(self, stream: BinaryIO, size: int, extension: str, hint: str = "auto") -> dict:
+        if not self.slot.acquire(blocking=False):
+            raise ReaderError("READER_BUSY")
+        try:
+            return self._read(stream, size, extension, hint)
+        finally:
+            self.slot.release()
+
+    def _read(self, stream: BinaryIO, size: int, extension: str, hint: str) -> dict:
+        run_id = "RUN-" + uuid.uuid4().hex
+        staging = self.root / (".stage-" + run_id)
+        final = self.root / run_id
+        staging.mkdir(mode=0o700)
+        trace = []
+        steps = [{"step_id": name, "status": "PENDING"} for name in STEPS]
+        started = time.monotonic()
+        sha = None
+        active = 0
+
+        def mark(index, status, reason=None):
+            step = steps[index]
+            step["status"] = status
+            if reason:
+                step["reason"] = reason
+            trace.append({"step_id": step["step_id"], "status": status,
+                          "elapsed_ms": round((time.monotonic()-started)*1000), **({"code": reason} if reason else {})})
+
+        def begin(index):
+            nonlocal active
+            active = index
+            mark(index, "IN_PROGRESS")
+
+        def done(index):
+            mark(index, "DONE")
+
+        def publish_meta(status, gate, error=None):
+            meta = {"schema": "alina.reader.run.v0.1", "run_id": run_id, "status": status,
+                    "gate": gate, "trace": trace, "steps": steps, "scope": "SINGLE_USER_LOCAL_TXT_PILOT",
+                    "reader_version": VERSION, "created_at": utc(), "source_sha256": sha,
+                    "elapsed_ms": round((time.monotonic()-started)*1000),
+                    "error": error, "qualification": "NOT_PERFORMED"}
+            return meta
+
+        try:
+            begin(0)
+            if extension.lower() != ".txt":
+                raise ReaderError("UNSUPPORTED_FORMAT")
+            if hint not in CODECS:
+                raise ReaderError("ENCODING_INVALID", review=True)
+            source = staging / "original.bin"
+            sha = snapshot(stream, source, size, self.max_bytes)
+            detected, bom = detect_codec(source, hint)
+            done(0)
+            begin(1)
+            passport = {"source_version_id": run_id, "sha256": sha, "format": "txt",
+                        "author": {"state": "unknown", "value": None},
+                        "language": {"state": "unknown", "value": None},
+                        "encoding_candidate": detected, "bom_hex": bom.hex()}
+            done(1)
+            begin(2)
+            plan = {"plan_id": run_id + "-P", "version": VERSION, "adapter": "strict-codec",
+                    "encoding_hint": hint, "max_bytes": self.max_bytes,
+                    "max_chars": self.max_chars, "worker_timeout_s": self.timeout,
+                    "mode": "pilot", "model": None}
+            done(2)
+            begin(3)
+            worker_out = staging / "worker.json"
+            payload = self._run_worker(source, worker_out, hint)
+            done(3)
+            begin(4)
+            # Structural inspection before mechanical gate.
+            if not isinstance(payload.get("blocks"), list) or not payload["blocks"]:
+                raise ReaderError("PROVENANCE_OR_COVERAGE_INVALID", review=True)
+            done(4)
+            begin(5)
+            if payload.get("encoding") != detected or payload.get("bom_hex") != bom.hex():
+                raise ReaderError("PROVENANCE_OR_COVERAGE_INVALID", review=True)
+            rep = {"schema": "alina.reader.representation.v0.1", "representation_id": run_id + "-R",
+                   "source_version_id": run_id, "source_passport": passport,
+                   "processing_plan": plan, "extraction": payload}
+            done(5)
+            begin(6)
+            coverage = verify_result(source, payload, sha, self.max_chars)
+            rep["quality"] = coverage
+            rep_digest = hashlib.sha256(canonical_bytes(rep)).hexdigest()
+            done(6)
+            begin(7)
+            receipt = {"representation_id": rep["representation_id"], "run_id": run_id,
+                       "source_sha256": sha, "representation_sha256": rep_digest,
+                       "schema": rep["schema"], "gate": "READY", "commit_method": "atomic_directory_rename",
+                       "scope": "LEXICAL_EXACT_BYTES_ONLY", "created_at": utc()}
+            # Internal files are not HTTP-accessible paths.
+            write_json(staging / "representation.json", rep)
+            write_json(staging / "receipt.json", receipt)
+            worker_out.unlink()
+            # Build the prospective terminal metadata separately; it becomes visible
+            # only if the atomic publish succeeds. A failed commit never emits DONE.
+            meta = publish_meta("DONE", "READY")
+            meta["steps"] = [dict(step) for step in steps]
+            meta["steps"][7]["status"] = "DONE"
+            meta["trace"] = trace + [{"step_id": STEPS[7], "status": "DONE",
+                                    "elapsed_ms": round((time.monotonic()-started)*1000)}]
+            meta.update({"receipt": receipt, "encoding": payload["encoding"], "bytes": size,
+                         "characters": coverage["characters"], "lines": coverage["lines"],
+                         "blocks": coverage["processed_units"], "coverage": coverage["byte_coverage"]})
+            write_json(staging / "run.json", meta)
+            # Publish whole completed directory before returning READY.
+            # fsync files + same-volume rename; no power-loss durability claim.
+            os.replace(staging, final)
+            with self.jobs_lock:
+                self.jobs[run_id] = meta
+            return meta
+        except (ReaderError, OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            code = exc.code if isinstance(exc, ReaderError) else "STORE_OR_RUNTIME_ERROR"
+            review = isinstance(exc, ReaderError) and exc.review
+            terminal = "REVIEW_REQUIRED" if review else "BLOCKED"
+            mark(active, terminal, code)
+            for i in range(active+1, len(steps)):
+                mark(i, "NOT_APPLICABLE", "DEPENDENCY_NOT_COMPLETED")
+            meta = publish_meta(terminal, terminal, code)
+            # No partial source/results are made available for failed jobs.
+            # Failure evidence contains metadata only. If storage itself fails, return in memory.
+            shutil.rmtree(staging, ignore_errors=True)
+            try:
+                final.mkdir(mode=0o700)
+                write_json(final / "run.json", meta)
+            except OSError:
+                meta["evidence_persisted"] = False
+            with self.jobs_lock:
+                self.jobs[run_id] = meta
+            return meta
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+
+    def metadata(self, run_id: str) -> dict | None:
+        with self.jobs_lock:
+            return self.jobs.get(run_id)
+
+    def representation_bytes(self, run_id: str) -> bytes:
+        meta = self.metadata(run_id)
+        if not meta or meta["gate"] != "READY":
+            raise ReaderError("NOT_FOUND")
+        path = self.root / run_id / "representation.json"
+        if path.stat().st_size > MAX_RESULT_BYTES:
+            raise ReaderError("PROVENANCE_OR_COVERAGE_INVALID")
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != meta["receipt"]["representation_sha256"]:
+            raise ReaderError("PROVENANCE_OR_COVERAGE_INVALID")
+        return raw
+
+    def preview(self, run_id: str, start: int, count: int = 20) -> dict:
+        if start < 0 or not 1 <= count <= 20:
+            raise ReaderError("INVALID_PAGE")
+        rep = json.loads(self.representation_bytes(run_id))
+        blocks = rep["extraction"]["blocks"]
+        return {"run_id": run_id, "start": start, "total": len(blocks),
+                "blocks": blocks[start:start+count]}

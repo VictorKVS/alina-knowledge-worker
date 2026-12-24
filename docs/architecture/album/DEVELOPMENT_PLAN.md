@@ -221,3 +221,8 @@ BA-GATE и SA-GATE NOT_PASSED; все документы DRAFT, runtime не м�
 - [ ] DEV-G1 — TXT вертикальный срез, запуск на стенде.
 - [ ] DEV-G2 — PDF/OCR, DEV-G3 — DOCX, DEV-G4 — приёмка, DEV-G5/6 — последующие форматы.
 Подробно: [08_DELIVERY](document-reader/08_DELIVERY.md).
+
+## DEV-G1a — TXT pilot (24.12.2026)
+
+[x] Ограниченный исполняемый срез TXT, 48/48 unit/HTTP Linux. [Паспорт реализации](document-reader/IMPLEMENTATION_TXT_V01.md).
+[ ] Windows live/browser walkthrough, independent QA/S, formal DEV-G0, PDF/OCR/DOCX. Не считать общий P0 принятым.

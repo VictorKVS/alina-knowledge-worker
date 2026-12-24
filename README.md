@@ -401,3 +401,7 @@ Maintained by **VictorKVS**.
 ## Narrative Theory KB (literary algorithms)
 
 [ALINA_NARRATIVE_THEORY_KB](projects/ALINA_NARRATIVE_THEORY_KB/README.md) — отдельный проект базы литературоведческих алгоритмов с источниками, краткими цитатами, PDF-страницами, проверкой схем и статусами квалификации. Исходные книги не публикуются.
+
+## ALINA Document Reader — TXT-пилот (24.12.2026)
+
+Отдельный локальный контур без Ollama/Docker: `powershell -NoProfile -ExecutionPolicy Bypass -File .\RUN_DOCUMENT_READER.ps1`. Тесты: тот же launcher с `-Test`. [Реализация, ограничения и evidence](docs/architecture/album/document-reader/IMPLEMENTATION_TXT_V01.md). Linux synthetic 48/48 unit/HTTP; Windows/browser ещё не подтверждены. Это не замена старого приложения и не готовность обработки PDF/DOCX.

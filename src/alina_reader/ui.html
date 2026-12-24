@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALINA — Чтение документов</title>
+<style>
+:root{color-scheme:light;--bg:#edf1f5;--ink:#17263a;--muted:#607082;--line:#dce4ec;--brand:#145b83;--paper:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{background:#152c43;color:white;padding:18px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header strong{letter-spacing:.13em;font-size:18px}header span{font-size:13px;color:#c5d5e5}
+main{max-width:1180px;margin:26px auto;padding:0 18px;display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:22px;box-shadow:0 2px 6px #24364e08}
+h1,h2{margin:0 0 15px;line-height:1.2}h1{font-size:23px}h2{font-size:18px}p{margin:8px 0;color:var(--muted)}
+label{display:block;font-weight:600;margin:16px 0 6px}
+input,select,button{font:inherit}input[type=file],select{width:100%;border:1px solid var(--line);border-radius:6px;padding:10px;background:#fafcfe}
+button{border:1px solid #c6d3de;border-radius:6px;background:white;padding:9px 13px;color:var(--ink);cursor:pointer}button.primary{background:var(--brand);border-color:var(--brand);color:white;width:100%;margin-top:18px;font-weight:600}button:disabled{opacity:.5;cursor:default}
+.small{font-size:12px}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0}
+.stat{background:#f5f8fa;border:1px solid var(--line);border-radius:6px;padding:10px}
+.stat b{display:block;font-size:19px;overflow-wrap:anywhere;line-height:1.2}.stat span{font-size:12px;color:var(--muted)}
+#status{padding:10px 12px;border-radius:7px;background:#e9f2f8;margin:15px 0;font-weight:600;overflow-wrap:anywhere}
+#status[data-kind=ready]{background:#e5f4eb;color:#14633a}#status[data-kind=error]{background:#fff0df;color:#8f460b}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 ui-monospace,Consolas,monospace}
+.block{border:1px solid var(--line);border-radius:6px;margin:10px 0;overflow:hidden}.locator{font:12px/1.4 system-ui;background:#f4f7fa;padding:8px 12px;color:#536579}.block pre{padding:12px}
+.tools{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:12px}.tools span{color:var(--muted);font-size:13px}
+#trace{font-size:12px;max-height:300px;overflow:auto;list-style:none;padding:0;margin:0}#trace li{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.hash{font:11px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}.subtle{color:var(--muted);font-size:13px}
+@media(max-width:800px){main{grid-template-columns:1fr;margin:12px auto}.panel{padding:16px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><strong>ALINA</strong><span>Чтение документов · локальный TXT-пилот</span></header>
+<main>
+<section>
+<div class="panel">
+<h1>Загрузить документ</h1>
+<p>TXT до 50 МиБ. Оригинальные байты и строки сохраняются. Нейросеть не используется.</p>
+<label for="file">Файл .txt</label><input id="file" type="file" accept=".txt,text/plain">
+<label for="encoding">Кодировка</label>
+<select id="encoding">
+<option value="auto">Автоматически (BOM / UTF-8)</option><option value="utf-8">UTF-8</option><option value="cp1251">Windows-1251</option>
+<option value="utf-16-le">UTF-16 LE</option><option value="utf-16-be">UTF-16 BE</option><option value="utf-32-le">UTF-32 LE</option><option value="utf-32-be">UTF-32 BE</option>
+</select>
+<button id="run" class="primary">Прочитать документ</button>
+<div id="status" role="status" aria-live="polite">Ожидает файл</div>
+<p class="small">Решение о пригодности чтения не означает проверку истинности документа или публикацию знаний.</p>
+</div>
+<div class="panel" style="margin-top:18px"><h2>Трассировка</h2><p class="small">Только метаданные этапов, без текста документа.</p><ol id="trace"></ol></div>
+</section>
+<section class="panel">
+<h2>Прочитанное представление</h2>
+<p id="info">После чтения появятся текст, локаторы и контрольная сумма.</p>
+<div id="results" hidden>
+<div class="summary">
+<div class="stat"><span>Кодировка</span><b id="enc"></b></div>
+<div class="stat"><span>Строки</span><b id="lines"></b></div>
+<div class="stat"><span>Символы</span><b id="chars"></b></div>
+<div class="stat"><span>Байты</span><b id="bytes"></b></div>
+<div class="stat"><span>Блоки</span><b id="blocks"></b></div>
+<div class="stat"><span>Покрытие байтов</span><b id="coverage"></b></div>
+</div>
+<span class="subtle">SHA-256 исходника</span><div class="hash" id="sha"></div>
+<div class="tools"><button id="prev">Назад</button><button id="next">Далее</button><span id="page"></span><button id="export">Скачать JSON</button></div>
+<div id="preview"></div>
+</div>
+</section>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
+history.replaceState(null,"",location.pathname);
+let runId=null,offset=0,total=0,busy=false;
+const put=(id,value)=>{el(id).textContent=String(value)};
+const status=(message,kind="")=>{put("status",message);el("status").dataset.kind=kind};
+const messages={ENCODING_UNKNOWN:"Кодировка не определена. Выберите Windows-1251 или другую известную кодировку.",ENCODING_INVALID:"Неверная кодировка для этих байтов.",ENCODING_CONFLICT:"Выбранная кодировка противоречит BOM.",EMPTY_INPUT:"Нет непустого текста.",LIMIT_EXCEEDED:"Превышен лимит пилота; результат не готов.",UNSUPPORTED_FORMAT:"Этот формат не поддерживается TXT-пилотом.",BINARY_OR_CONTROL_CONTENT:"Файл содержит неподдерживаемые бинарные или управляющие данные.",WORKER_TIMEOUT:"Превышено время обработки.",AUTH_DENIED:"Сессия отсутствует. Откройте свежую ссылку из консоли."};
+const label = code => messages[code] || code || "Неизвестная ошибка";
+async function request(path,options={}){
+  const headers=new Headers(options.headers||{});headers.set("X-Alina-Reader-Token",token);
+  const response=await fetch(path,{...options,headers,cache:"no-store"});
+  if(!response.ok){let detail;try{detail=await response.json()}catch{}throw Error(label(detail?.error||("HTTP "+response.status)))}
+  return response;
+}
+function showTrace(events){el("trace").replaceChildren();for(const e of events||[]){const node=document.createElement("li");node.textContent=e.elapsed_ms+" мс · "+e.step_id+" · "+e.status+(e.code?" · "+e.code:"");el("trace").append(node)}}
+function controls(){el("prev").disabled=busy||offset===0;el("next").disabled=busy||offset+20>=total;el("export").disabled=busy||!runId}
+async function preview(start){
+  const data=await(await request("/api/reader/jobs/"+runId+"/preview?start="+start)).json();
+  offset=data.start;total=data.total;el("preview").replaceChildren();
+  for(const block of data.blocks){
+    const wrapper=document.createElement("div");wrapper.className="block";
+    const locator=document.createElement("div");locator.className="locator";
+    const loc=block.locator;locator.textContent=block.block_id+" · строки "+loc.line_start+"–"+loc.line_end+" · байты ["+loc.byte_start+", "+loc.byte_end_exclusive+")";
+    const text=document.createElement("pre");text.textContent=block.raw_text;
+    wrapper.append(locator,text);el("preview").append(wrapper);
+  }
+  put("page",(offset+1)+"–"+Math.min(offset+20,total)+" из "+total);controls();
+}
+el("run").addEventListener("click",async()=>{
+ if(busy)return;const file=el("file").files[0];
+ if(!token){status(messages.AUTH_DENIED,"error");return}
+ if(!file||!file.name.toLowerCase().endsWith(".txt")){status("Выберите TXT-файл.","error");return}
+ if(file.size>50*1024*1024){status(messages.LIMIT_EXCEEDED,"error");return}
+ busy=true;el("run").disabled=true;runId=null;offset=0;total=0;el("results").hidden=true;el("preview").replaceChildren();showTrace([]);put("info","Обработка документа.");status("Чтение и проверка…");controls();
+ try{
+  const result=await(await request("/api/reader/jobs",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-File-Extension":".txt","X-Encoding-Hint":el("encoding").value},body:file})).json();
+  showTrace(result.trace);
+  if(result.gate!=="READY"){status(result.gate+": "+label(result.error),"error");put("info","Готового представления нет. Проверьте указанную причину.");return}
+  runId=result.run_id;put("enc",result.encoding);put("lines",result.lines);put("chars",result.characters);put("bytes",result.bytes);put("blocks",result.blocks);put("coverage",Math.round(result.coverage*100)+"%");put("sha",result.source_sha256);
+  el("results").hidden=false;put("info","Побайтовая сверка пройдена. Текст показан с исходными локаторами.");await preview(0);status("READY — чтение подтверждено","ready");
+ }catch(e){runId=null;el("results").hidden=true;status(e.message,"error");put("info","Представление недоступно.")}
+ finally{busy=false;el("run").disabled=false;controls()}
+});
+async function turnPage(start){if(busy||!runId)return;busy=true;controls();try{await preview(start)}catch(e){status(e.message,"error")}finally{busy=false;controls()}}
+el("prev").addEventListener("click",()=>turnPage(Math.max(0,offset-20)));
+el("next").addEventListener("click",()=>turnPage(offset+20));
+el("export").addEventListener("click",async()=>{
+ if(busy||!runId)return;busy=true;controls();try{
+  const blob=await(await request("/api/reader/jobs/"+runId+"/export")).blob();const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="ALINA_REPRESENTATION.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(e){status(e.message,"error")}finally{busy=false;controls()}
+});
+if(!token){el("run").disabled=true;status(messages.AUTH_DENIED,"error")}
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+"""Optional synthetic Chromium smoke. Run from repository root with Playwright.
+No network/service/model dependency. Reports outcomes only, no session token or text.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import threading
+import time
+
+from src.alina_reader.server import ReaderHTTPServer
+from src.alina_reader.service import ReaderService
+
+
+def run(chromium, out):
+    from playwright.sync_api import sync_playwright
+    checks = {}
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory() as d:
+        server = ReaderHTTPServer(0, ReaderService(Path(d)/"store"))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(executable_path=chromium, headless=True,
+                                            args=["--no-sandbox"] if chromium else [])
+                try:
+                    page = browser.new_page(accept_downloads=True, viewport={"width": 1280, "height": 900})
+                    remote = []
+                    page.on("request", lambda r: remote.append(r.url) if not r.url.startswith(server.origin+"/") and not r.url.startswith("blob:") else None)
+                    page_errors = []
+                    page.on("pageerror", lambda e: page_errors.append(str(type(e).__name__)))
+                    page.goto(server.origin+"/#token="+server.token)
+                    checks["token_removed_from_address"] = "#" not in page.url
+                    text = "Синтетический тест.\r\nHello!\n<img src=x onerror=alert(1)>"
+                    raw = text.encode("utf-8")
+                    page.locator("#file").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":raw})
+                    page.locator("#run").click()
+                    page.wait_for_function("document.querySelector('#status').dataset.kind === 'ready'")
+                    # HTML DOM may normalize CRLF on presentation; textContent keeps actual raw.
+                    checks["utf8_text_visible"] = page.locator(".block pre").first.evaluate("(e)=>e.textContent") == text
+                    checks["markup_inert"] = page.locator("#preview img").count() == 0
+                    checks["coverage_100"] = page.locator("#coverage").inner_text() == "100%"
+                    checks["sha_matches"] = page.locator("#sha").inner_text() == hashlib.sha256(raw).hexdigest()
+                    with page.expect_download() as downloaded:
+                        page.locator("#export").click()
+                    exported = json.loads(Path(downloaded.value.path()).read_text(encoding="utf-8"))
+                    checks["download_exact_text"] = exported["extraction"]["blocks"][0]["raw_text"] == text
+                    # Second file forces explicit Windows-1251 choice and controlled retry.
+                    old = "Синтетический пример № 2"
+                    page.locator("#file").set_input_files({"name":"legacy.txt","mimeType":"text/plain","buffer":old.encode("cp1251")})
+                    page.locator("#run").click()
+                    page.wait_for_function("document.querySelector('#status').dataset.kind === 'error'")
+                    checks["ambiguous_encoding_review"] = "Кодировка" in page.locator("#status").inner_text() and not page.locator("#results").is_visible()
+                    page.select_option("#encoding", "cp1251")
+                    page.locator("#run").click()
+                    page.wait_for_function("document.querySelector('#status').dataset.kind === 'ready'")
+                    checks["cp1251_retry"] = page.locator(".block pre").first.evaluate("(e)=>e.textContent") == old
+                    checks["no_external_requests"] = not remote
+                    checks["no_page_errors"] = not page_errors
+                    page.reload()
+                    checks["reload_without_token_denied"] = page.locator("#run").is_disabled()
+                    result = {"scope":"SYNTHETIC_HEADLESS_CHROMIUM","browser_version":browser.version,
+                              "checks":checks,"passed":sum(checks.values()),"total":len(checks),
+                              "elapsed_s":round(time.monotonic()-started,3),
+                              "qualification":"NOT_PERFORMED"}
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(2)
+    if out:
+        Path(out).write_text(json.dumps(result, indent=2, ensure_ascii=False)+"\n",encoding="utf-8")
+    print(json.dumps(result,ensure_ascii=False))
+    return 0 if all(checks.values()) else 1
+
+
+if __name__ == "__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--chromium")
+    parser.add_argument("--out")
+    args=parser.parse_args()
+    raise SystemExit(run(args.chromium,args.out))

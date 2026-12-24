@@ -230,3 +230,7 @@ BA-GATE и SA-GATE NOT_PASSED; все документы DRAFT, runtime не м�
 
 ## Запись DR-DIARY-001 — 24.12.2026
 [PM/BA/SA/ARCH/RESEARCH/S/DEV/QA] Инициатива Виктора Куличенко: устойчивое чтение файлов как отдельный продуктовый контур. Подготовлены [дневник по ролям](document-reader/09_DIARY.md), [паспорта](document-reader/README.md), [обоснования](document-reader/06_DECISIONS.md), проект схем/контрактов и тестов. Исходная реализация и защита OTUS не изменены. Все продуктовые испытания NOT_RUN; независимая приёмка не выполнена. Решения, источники, ограничения и следующий шаг — по ссылкам.
+
+## DR-DIARY-002 — 24.12.2026 · DEV-G1a
+
+[SA/ARCH/DEV/S/QA] Первый ограниченный исполняемый TXT reader отдельным Python-пакетом: обработка без LLM, точное восстановление байтов и локаторов, token/Origin/Host, отдельный процесс, браузерный preview/JSON. 48/48 unit/HTTP на Linux, JS syntax PASS; реальный Chromium BLOCKED_ENVIRONMENT, Windows NOT_RUN. Старый runtime и OTUS сохранены. [Паспорт реализации](document-reader/IMPLEMENTATION_TXT_V01.md) · [дневник ролей](document-reader/09_DIARY.md). Промышленная квалификация и полный DEV-G0 открыты.

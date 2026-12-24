@@ -1,0 +1,21 @@
+"""DR-06 worker. Child process boundary is not an OS sandbox."""
+from __future__ import annotations
+import json
+import sys
+from pathlib import Path
+from .core import extract_text, ReaderError
+
+
+def main():
+    source, result, hint, max_chars = sys.argv[1:]
+    try:
+        data = {"ok": True, "result": extract_text(Path(source), hint, int(max_chars))}
+    except ReaderError as exc:
+        data = {"ok": False, "code": exc.code, "review": exc.review}
+    except Exception:
+        data = {"ok": False, "code": "WORKER_FAILED", "review": False}
+    Path(result).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

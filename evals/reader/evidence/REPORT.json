@@ -1,0 +1,27 @@
+{
+  "scope": "synthetic TXT / local HTTP pilot",
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "test_command": "python -B -m unittest discover -s tests/reader -v",
+  "test_cases": 48,
+  "test_status": "PASS",
+  "ui_js_syntax": "PASS",
+  "browser_smoke": "BLOCKED_ENVIRONMENT",
+  "browser_reason": "Chromium executable wrapper exists but browser binary missing (/usr/lib/chromium/chromium); no actual browser rendering or interaction verified.",
+  "windows": "NOT_RUN",
+  "existing_application_regression": "NOT_RUN",
+  "independent_qualification": "NOT_PERFORMED",
+  "design_base": "43762266ab8ec9eab3b841162e4e27a0868af885",
+  "source_sha256": {
+    "src/alina_reader/__init__.py": "92e85cb1f16555c6cddeaa9804af17ff2bf38e13bbd47ede10b548a1302b50b3",
+    "src/alina_reader/__main__.py": "0d8fffc05f11f88d3c521c38d78088f455e9e0ef19b010665f6a687284ec567e",
+    "src/alina_reader/core.py": "1c21347db156b1c22683cf7f206f13b3db0117cafd54c02e3debbe41617c8876",
+    "src/alina_reader/server.py": "992d2535ea5809ee1ac447ee8a14547a9994e0eb68731d6165d41220a588f342",
+    "src/alina_reader/service.py": "70e4923346798bbbaadcd08a3512942815ec5656ac21a3d3b86ce2953ce68e8b",
+    "src/alina_reader/worker.py": "aec4b9120e52cf5349f99b2e9ff697360cc28adfea0c1e4fdf4f4f30fbaaab70",
+    "src/alina_reader/ui.html": "a2b0dc078a603983340021393b0800281368d8351b008fa49d22282a226e5220",
+    "tests/reader/test_reader.py": "dec156515fa70e35621bef72563fdd773262d414ab345546ea6f168951aac3a7",
+    "evals/reader/browser_smoke.py": "625d48ed06bc9800e473bf2a9a7ee030de6967252596fcd0de1088bbc052ad6e"
+  },
+  "external_service_dependencies": 0
+}

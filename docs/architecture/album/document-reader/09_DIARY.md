@@ -14,3 +14,7 @@
 | QA | отдельные tests/evals, gold, сравнения, критерии | [eval protocol](07_EVALUATION.md) | NOT_RUN |
  
 Альтернативы и критерии для каждого блока в ADR и паспортах. Никакие документы пользователя, реальные тексты или секреты не опубликованы. Стоимость новых закупок данного изменения 0 ₽; труд и вычислительный расход не измерены. Пороги, платформенные ограничения, версии и формальная синхронизация BPMN/DMN требуют согласования. Следующее действие DEV-G0 → DEV-G1, не повторно начинать исследование с нуля.
+
+## DR-DIARY-002 — DEV-G1a, 24.12.2026
+
+[PM/O] Виктор одобрил переход к реализации. [SA/ARCH] Согласованное направление — отдельный детерминированный TXT reader; пилотные отклонения от target API (sync, single-user, fixed route, local files) открыто перечислены, не утверждены как production контракт. [DEV] Добавил src/alina_reader, UI, launcher и synthetic tests; старый runtime не изменён. [S] Token/Origin/Host, bounded worker, no source execution, byte roundtrip и receipt gates; sandbox/корпоративный ACL и storage quotas NOT_IMPLEMENTED. [QA] 48/48 unit/HTTP Linux, JS syntax PASS; Chromium binary unavailable, Windows и реальный документ NOT_RUN. [ECON] новые закупки 0, труд и эксплуатационная стоимость не измерены. [Следующий шаг] локальный Windows smoke и PDF. [Реализация и evidence](IMPLEMENTATION_TXT_V01.md).
