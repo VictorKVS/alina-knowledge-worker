@@ -18,3 +18,6 @@
 ## DR-DIARY-002 — DEV-G1a, 24.12.2026
 
 [PM/O] Виктор одобрил переход к реализации. [SA/ARCH] Согласованное направление — отдельный детерминированный TXT reader; пилотные отклонения от target API (sync, single-user, fixed route, local files) открыто перечислены, не утверждены как production контракт. [DEV] Добавил src/alina_reader, UI, launcher и synthetic tests; старый runtime не изменён. [S] Token/Origin/Host, bounded worker, no source execution, byte roundtrip и receipt gates; sandbox/корпоративный ACL и storage quotas NOT_IMPLEMENTED. [QA] 48/48 unit/HTTP Linux, JS syntax PASS; Chromium binary unavailable, Windows и реальный документ NOT_RUN. [ECON] новые закупки 0, труд и эксплуатационная стоимость не измерены. [Следующий шаг] локальный Windows smoke и PDF. [Реализация и evidence](IMPLEMENTATION_TXT_V01.md).
+
+## DR-DIARY-003 — 25.12.2026
+[PM/ARCH/RESEARCH/DEV] Пользователь уточнил потребность в библиотеках. Проверены объявленные requirements и источник pypdf/Tesseract, создан план допуска 18 записей с приоритетами и дельтой DR-19–24. [План](DEPENDENCY_PLAN.md) · [реестр](LIBRARY_REGISTER.csv). Не установлено ПО, локальная инвентаризация и проверка лицензий конкретных выпусков ещё предстоят. Код и evidence прежнего TXT не изменены. 0 ₽ новых закупок; не измерено время эксплуатации. Следующее: G1a Windows + G1b-0 inventory.

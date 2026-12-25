@@ -25,3 +25,6 @@ DEV-G1 — первое практическое действие: реализ�
 - [x] Реализован узкий TXT pilot, 48/48 unit/HTTP Linux, локальный preview/export и lexical gate.
 - [ ] Windows и реальный браузер, полный DEV-G0, full corpus/held-out, независимая квалификация; см. [паспорт реализации](IMPLEMENTATION_TXT_V01.md).
 - [ ] DR-07/09 PDF/OCR, DR-08 DOCX, далее по плану.
+
+## Дополнение 25.12.2026 — большие документы и зависимости
+[DEV-LIB-001 — план и порядок допуска библиотек](DEPENDENCY_PLAN.md) · [Реестр](LIBRARY_REGISTER.csv). Перед DEV-G2 предлагаем G1b (DR-19–24), не повышаем лимиты существующего пилота. Windows smoke и формальный delta gate остаются открыты.
