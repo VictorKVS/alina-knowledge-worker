@@ -27,3 +27,6 @@
 
 ## DR-DIARY-005 — 27.12.2026
 [O/QA] Владелец передал четыре отчёта Windows от 26.12; сверены SHA, 48 имён тестов, 48/48 OK, Python 3.12.10, exit 0, 8.078 s. [Результат](WINDOWS_TEST_RESULT_20261226.md). [DEV/ARCH/S] Код и лимиты неизменны, браузер и real corpus ещё NOT_RUN; независимая квалификация NOT_PERFORMED. [ECON] новых закупок 0 ₽. Далее browser smoke и проектный gate G1b DR-19–24.
+
+## DR-DIARY-006 — 27.12.2026
+[O/PM] Виктор потребовал автоматизировать весь процесс отчётов. [SA/ARCH/DEV] DR-QA-001: локальный единый launcher, manifest, независимые процессы, gates, HTML/JSON/ZIP; код reader не изменён. [QA] локальный Linux 48/48 reader и 11/11 reporting, browser BLOCKED, итог REVIEW_REQUIRED; Windows нового launcher NOT_RUN. [S] только разрешённые метаданные в ZIP, raw логи остаются локальными; без автопубликации. [ECON] 0 ₽ новых закупок. [Паспорт и испытания](QA_AUTOMATION.md).

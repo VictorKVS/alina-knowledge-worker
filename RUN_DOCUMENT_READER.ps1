@@ -25,20 +25,18 @@ try {
     & $python @prefix -c "import sys; print(sys.version); sys.exit(0 if sys.version_info >= (3,11) else 1)"
     if ($LASTEXITCODE -ne 0) { throw "Select Python 3.11+ with -PythonPath (Python 3.12 preferred)." }
     if ($Test) {
-        $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-        $out = Join-Path $PSScriptRoot "data\reader-test-evidence\$stamp"
-        New-Item -ItemType Directory -Path $out -Force | Out-Null
-        git rev-parse HEAD | Set-Content -Encoding UTF8 (Join-Path $out "COMMIT.txt")
-        & $python @prefix --version | Set-Content -Encoding UTF8 (Join-Path $out "PYTHON.txt")
-        $testArgs = $prefix + @("-B", "-m", "unittest", "discover", "-s", "tests/reader", "-v")
-        $proc = Start-Process -FilePath $python -ArgumentList $testArgs -WorkingDirectory $PSScriptRoot -NoNewWindow -Wait -PassThru `
-            -RedirectStandardOutput (Join-Path $out "stdout.txt") -RedirectStandardError (Join-Path $out "TEST_REPORT.txt")
-        Get-Content (Join-Path $out "stdout.txt")
-        Get-Content (Join-Path $out "TEST_REPORT.txt")
-        $code = $proc.ExitCode
-        $code | Set-Content (Join-Path $out "EXIT_CODE.txt")
-        Write-Host "READER TEST EXIT CODE: $code"
-        Start-Process explorer.exe -ArgumentList ('"' + $out + '"')
+        $runId = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ") + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
+        $out = Join-Path $PSScriptRoot ("data\reader-test-evidence\" + $runId)
+        & $python @prefix -B -m evals.reader.run_report --run-id $runId
+        $code = $LASTEXITCODE
+        Write-Host "READER AUTOMATED REPORT EXIT CODE: $code"
+        if (Test-Path -LiteralPath $out) {
+            $reportHtml = Join-Path $out "REPORT.html"
+            if (Test-Path -LiteralPath $reportHtml) {
+                Start-Process -FilePath $reportHtml
+            }
+            Start-Process explorer.exe -ArgumentList ('"' + $out + '"')
+        }
         exit $code
     }
     $arguments = @("-B", "-m", "src.alina_reader", "--port", "$Port")

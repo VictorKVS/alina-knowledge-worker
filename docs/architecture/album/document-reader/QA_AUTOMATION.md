@@ -1,0 +1,40 @@
+# DR-QA-001 — единый локальный стенд автоматических испытаний
+
+27.12.2026 · BOUNDED_SYNTHETIC / NOT_QUALIFIED
+## Задача и решение
+[O/PM] Виктор — автоматизировать процесс отчётности: вместо четырёх файлов один проверяемый пакет.
+[SA/ARCH] Сохранить DEV-G1a/DR-ADR-DEV-01 и локальный single-user профиль. Выделить harness, не менять код чтения, не ставить пакеты автоматически. Альтернатива — ручные логи (сложная сверка), CI-only (не подтверждает Windows владельца), автопубликация (риск утечек/credentials). Выбран локальный runner с явным handoff одного ZIP.
+[DEV] `RUN_DOCUMENT_READER.ps1 -Test` вызывает `python -B -m evals.reader.run_report`. Из корня репозитория.
+
+```mermaid
+flowchart TD
+ A[Запуск] --> B[Git SHA и чистота дерева]
+ B --> C[48 тестов reader]
+ C --> D[11 тестов отчётности]
+ D --> E{Unit gate}
+ E -->|PASS| F[11 browser checks, если доступен Chromium или Edge]
+ E -->|FAIL| G[Browser NOT_RUN]
+ F --> H[Git SHA и чистота повторно]
+ G --> H
+ H --> I[Gate и отчёт JSON/HTML]
+ I --> J[SHA256SUMS + проверка ZIP]
+ J --> K[Открыть HTML и папку; передать один ZIP]
+```
+
+## Паспорт блока DR-QA-001
+| Поле | Контракт |
+|---|---|
+| Вход | чистая рабочая копия, Python 3.11+, точный TEST_MANIFEST.json; только synthetic |
+| Выход | REPORT.json, REPORT.html, SHA256SUMS.txt и REPORT_BUNDLE.zip в data/reader-test-evidence/run_id |
+| Алгоритм | отдельные процессы для reader/reporting/browser; сверка полного набора имён и статусов, timeout, контроль Git до/после; сборка ZIP с allowlist и повторная проверка |
+| Отказ | FAIL 1 при неуспехе/несовпадении тестов; REVIEW_REQUIRED 2 при blocked/skipped browser, dirty/missing/drift Git; PASS_SYNTHETIC 0 только все этапы PASS, чистый неизменный SHA |
+| Контроль ИБ | не архивировать raw JSON и private.log, исходные документы, токены, конфигурацию, локальные пути; никаких uploads, Git push, установок, моделей; тестовые данные только синтетические |
+| Ограничения | нет автоматической независимой экспертизы; локальный администратор доверенный; SHA256 не является подписью; браузер требует существующий Playwright и browser (на Windows возможен установленный Edge); тайм-аут не является OS sandbox/гарантией kill всего дерева; отчёт при сбое диска может отсутствовать |
+| Метрики | expected/passed, test IDs, status, duration unit, browser checks, manifested SHA, python, system, SHA report; производительность reader отдельно |
+| Приёмка | 48 reader + 11 reporting + 11 browser проверок при наличии; тесты классификации, пропуска, дрейфа, allowlist ZIP; Windows launcher проверить владельцем |
+| Основания | [реализация TXT](IMPLEMENTATION_TXT_V01.md), [план](08_DELIVERY.md), [предыдущие Windows tests](WINDOWS_TEST_RESULT_20261226.md); [код runner](../../../../evals/reader/run_report.py), [manifest](../../../../evals/reader/TEST_MANIFEST.json) |
+
+## Свидетельство разработки
+27.12.2026 — локальная Linux проверка точных файлов reader с родительского GitHub SHA и новых файлов harness. Локальный временный Git snapshot b0bb7bd2fb0ce1598e260ab7f3baf832cf3329f2 (не SHA удалённого репозитория): чистый до/после; reader 48/48, reporting 11/11; браузер BLOCKED (Chromium не установлен); REVIEW_REQUIRED, exit 2. ZIP проверен, три allowlisted файла, SHA-256 ca00f2e38cca504409c021959ea380db557d5d0dbd6a8119bd6ccd12c0d26aa1. PowerShell/Windows/Edge фактически не запущены. Никакого заявления о чистоте ещё не испытанного удалённого SHA. Новые закупки 0 ₽; время эксплуатации не измерено.
+## Эксплуатация
+Пользователь обновляет ветку, затем один launcher. Откроются HTML и папка; передаётся только REPORT_BUNDLE.zip после проверки. Автоматический импорт в Git/публичную KB запрещён без review. Общие отчёты ALINA и будущие DR-19–24 добавлять как версионируемые манифесты, не расширять тестовый охват фиктивно.

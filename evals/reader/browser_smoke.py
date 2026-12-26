@@ -13,7 +13,7 @@ from src.alina_reader.server import ReaderHTTPServer
 from src.alina_reader.service import ReaderService
 
 
-def run(chromium, out):
+def run(chromium, out, channel=None):
     from playwright.sync_api import sync_playwright
     checks = {}
     started = time.monotonic()
@@ -23,7 +23,7 @@ def run(chromium, out):
         thread.start()
         try:
             with sync_playwright() as p:
-                browser = p.chromium.launch(executable_path=chromium, headless=True,
+                browser = p.chromium.launch(executable_path=chromium, channel=channel, headless=True,
                                             args=["--no-sandbox"] if chromium else [])
                 try:
                     page = browser.new_page(accept_downloads=True, viewport={"width": 1280, "height": 900})

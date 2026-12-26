@@ -405,3 +405,6 @@ Maintained by **VictorKVS**.
 ## ALINA Document Reader — TXT-пилот (24.12.2026)
 
 Отдельный локальный контур без Ollama/Docker: `powershell -NoProfile -ExecutionPolicy Bypass -File .\RUN_DOCUMENT_READER.ps1`. Тесты: тот же launcher с `-Test`. [Реализация, ограничения и evidence](docs/architecture/album/document-reader/IMPLEMENTATION_TXT_V01.md). Linux synthetic 48/48 unit/HTTP; Windows/browser ещё не подтверждены. Это не замена старого приложения и не готовность обработки PDF/DOCX.
+
+### Автоматические отчёты читателя документов
+В ветке document-reader из корня: `powershell -NoProfile -ExecutionPolicy Bypass -File .\RUN_DOCUMENT_READER.ps1 -Test`. Единый ZIP отчёта, HTML, контроль состава тестов и Git SHA. [Паспорт DR-QA-001](docs/architecture/album/document-reader/QA_AUTOMATION.md). Без установки зависимостей; браузерный этап явно BLOCKED, если окружение не готово.
