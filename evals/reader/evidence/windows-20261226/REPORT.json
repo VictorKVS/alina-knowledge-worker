@@ -1,0 +1,218 @@
+{
+  "scope": "SYNTHETIC_UNIT_HTTP_WINDOWS",
+  "evidence_origin": "USER_SUPPLIED_LOGS_REVIEWED",
+  "status": "PASS_REPORTED",
+  "qualification": "NOT_PERFORMED",
+  "tested_commit": "7ea5f55705206c0ba4a9b487190971caab78c716",
+  "python": "Python 3.12.10",
+  "exit_code": 0,
+  "elapsed_s": 8.078,
+  "passed": 48,
+  "total": 48,
+  "unique_test_ids": 48,
+  "test_names_match_source": true,
+  "source_artifact_sha256": {
+    "commit": "a603b6ed4c7cc98ca3b6c55b90db52ad2944acec9e50d8c27f14905988b12549",
+    "python": "7ebfc96927951ee45104db9fe755b60efd55465cb5aef6f296e79c2ddc5653b4",
+    "exit_code": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "test_report": "136edf2b16115c4aa401ee13bb284b0d4df5d2e56628e88d8eb379bd5b7583d8"
+  },
+  "tests": [
+    {
+      "id": "test_reader.HTTPTests.test_cross_origin",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_http_complete_preview_export",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_missing_origin",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_no_token",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_non_ready_cannot_preview",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_oversize",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_transfer_encoding",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_ui_uses_text_content_and_no_external_assets",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_unknown_run",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_wrong_host",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.HTTPTests.test_wrong_token",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_binary_nul",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_bom_only",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_byte_budget",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_character_budget",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_chunk_boundary_multibyte",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_commit_failure_no_done",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_conflicting_bom",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_control_character",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_corrupt_utf8",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_cp1251_explicit",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_cp1251_requires_hint",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_empty",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_export_tamper_denied",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_html_as_inert_text",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_incomplete_upload",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_invalid_codec",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_locator_tamper",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_malformed_bom_encoding",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_mixed_newline_and_long_line",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_no_document_text_in_trace",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_pagination",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_pdf_disguised",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_prior_session_not_exposed",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_snapshot_changed_after_worker",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_tampered_worker_result",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_unsupported_extension",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_utf16_explicit_without_bom",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_utf16be_bom",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_utf16le_bom",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_utf32be_bom",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_utf32le_bom_precedence",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_utf8_bom",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_utf8_russian_english",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_whitespace",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_worker_busy",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_worker_timeout",
+      "status": "PASS"
+    },
+    {
+      "id": "test_reader.ReaderTests.test_zip_disguised",
+      "status": "PASS"
+    }
+  ],
+  "browser": "NOT_RUN",
+  "actual_document": "NOT_RUN",
+  "clean_worktree": "NOT_VERIFIED",
+  "independent_execution": "NOT_PERFORMED"
+}

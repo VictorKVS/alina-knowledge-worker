@@ -24,3 +24,6 @@
 
 ## DR-DIARY-004 — 26.12.2026
 [DEV/RESEARCH] Инвентаризация по выводу PowerShell владельца стенда: [evidence](WINDOWS_INVENTORY_20261226.md). [ARCH/S] Версию pypdf не меняем глобально; отдельный профиль G2 после проверки. [QA] USER_REPORTED, Windows smoke NOT_RUN, квалификации нет. [ECON] новых закупок 0 ₽. Следующий шаг — запуск TXT тестов на Windows, затем G1b проектирование DR-19–24.
+
+## DR-DIARY-005 — 27.12.2026
+[O/QA] Владелец передал четыре отчёта Windows от 26.12; сверены SHA, 48 имён тестов, 48/48 OK, Python 3.12.10, exit 0, 8.078 s. [Результат](WINDOWS_TEST_RESULT_20261226.md). [DEV/ARCH/S] Код и лимиты неизменны, браузер и real corpus ещё NOT_RUN; независимая квалификация NOT_PERFORMED. [ECON] новых закупок 0 ₽. Далее browser smoke и проектный gate G1b DR-19–24.

@@ -39,9 +39,9 @@
 
 ## Реализация DEV-G1a — TXT pilot
 
-[Открыть паспорт реализации, точные границы и запуск](IMPLEMENTATION_TXT_V01.md). Реализован отдельный узкий вертикальный срез DR-01–06/10–13; 48/48 synthetic unit/HTTP в Linux, браузерный smoke BLOCKED_ENVIRONMENT, Windows NOT_RUN. P0 в целом остаётся открытым, PDF/OCR/DOCX не реализованы в новом reader.
+[Открыть паспорт реализации, точные границы и запуск](IMPLEMENTATION_TXT_V01.md). Реализован отдельный узкий вертикальный срез DR-01–06/10–13; 48/48 synthetic unit/HTTP в Linux, Windows unit/HTTP 48/48 по [отчётам владельца](WINDOWS_TEST_RESULT_20261226.md); реальный браузер ещё NOT_RUN. P0 в целом остаётся открытым, PDF/OCR/DOCX не реализованы в новом reader.
 
 ## План библиотек и обработки больших документов
 [DEV-LIB-001](DEPENDENCY_PLAN.md) · [Реестр 18 программных зависимостей/кандидатов](LIBRARY_REGISTER.csv). DR-19–24 — предложенная дельта, ещё не реализована.
 
-[Инвентаризация Windows 26.12.2026](WINDOWS_INVENTORY_20261226.md) — сведения владельца стенда, без установки; Windows smoke ещё не выполнен.
+[Инвентаризация Windows 26.12.2026](WINDOWS_INVENTORY_20261226.md) — сведения владельца стенда, без установки; Windows unit/HTTP завершён по отчётам владельца, browser smoke предстоит.
