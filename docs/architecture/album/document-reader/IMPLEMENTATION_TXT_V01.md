@@ -48,3 +48,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\RUN_DOCUMENT_READER.ps1
 
 ## Автоматизированный контур QA
 [DR-QA-001](QA_AUTOMATION.md): launcher -Test теперь запускает комплект синтетических тестов, формирует HTML, JSON и один ZIP. Windows нового launcher ещё NOT_RUN; предыдущий отдельно подтверждённый результат 48/48 остаётся историческим.
+
+[Windows DR-QA-001](QA_WINDOWS_RESULT_20261226.md): 59/59 unit/HTTP/reporting по отчёту владельца; браузер BLOCKED, итог REVIEW_REQUIRED.

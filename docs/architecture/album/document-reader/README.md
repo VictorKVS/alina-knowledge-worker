@@ -45,3 +45,5 @@
 [DEV-LIB-001](DEPENDENCY_PLAN.md) · [Реестр 18 программных зависимостей/кандидатов](LIBRARY_REGISTER.csv). DR-19–24 — предложенная дельта, ещё не реализована.
 
 [Инвентаризация Windows 26.12.2026](WINDOWS_INVENTORY_20261226.md) — сведения владельца стенда, без установки; Windows unit/HTTP завершён по отчётам владельца, browser smoke предстоит.
+
+[Первый автоматизированный отчёт Windows](QA_WINDOWS_RESULT_20261226.md): 59/59; browser BLOCKED, общий REVIEW_REQUIRED.

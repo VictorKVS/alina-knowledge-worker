@@ -38,3 +38,6 @@ flowchart TD
 27.12.2026 — локальная Linux проверка точных файлов reader с родительского GitHub SHA и новых файлов harness. Локальный временный Git snapshot b0bb7bd2fb0ce1598e260ab7f3baf832cf3329f2 (не SHA удалённого репозитория): чистый до/после; reader 48/48, reporting 11/11; браузер BLOCKED (Chromium не установлен); REVIEW_REQUIRED, exit 2. ZIP проверен, три allowlisted файла, SHA-256 ca00f2e38cca504409c021959ea380db557d5d0dbd6a8119bd6ccd12c0d26aa1. PowerShell/Windows/Edge фактически не запущены. Никакого заявления о чистоте ещё не испытанного удалённого SHA. Новые закупки 0 ₽; время эксплуатации не измерено.
 ## Эксплуатация
 Пользователь обновляет ветку, затем один launcher. Откроются HTML и папка; передаётся только REPORT_BUNDLE.zip после проверки. Автоматический импорт в Git/публичную KB запрещён без review. Общие отчёты ALINA и будущие DR-19–24 добавлять как версионируемые манифесты, не расширять тестовый охват фиктивно.
+
+## Windows — первое подтверждение отчётности
+[DR-QA-001 Windows evidence](QA_WINDOWS_RESULT_20261226.md): 48/48 reader и 11/11 reporting, архив и два хеша проверены; browser BLOCKED: playwright_not_installed. Gate REVIEW_REQUIRED/2. Независимая квалификация не выполнена.

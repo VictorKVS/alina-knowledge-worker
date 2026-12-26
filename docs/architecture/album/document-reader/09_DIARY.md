@@ -30,3 +30,6 @@
 
 ## DR-DIARY-006 — 27.12.2026
 [O/PM] Виктор потребовал автоматизировать весь процесс отчётов. [SA/ARCH/DEV] DR-QA-001: локальный единый launcher, manifest, независимые процессы, gates, HTML/JSON/ZIP; код reader не изменён. [QA] локальный Linux 48/48 reader и 11/11 reporting, browser BLOCKED, итог REVIEW_REQUIRED; Windows нового launcher NOT_RUN. [S] только разрешённые метаданные в ZIP, raw логи остаются локальными; без автопубликации. [ECON] 0 ₽ новых закупок. [Паспорт и испытания](QA_AUTOMATION.md).
+
+## DR-DIARY-007 — 27.12.2026
+[O/QA] Владелец передал один ZIP; CRC, allowlist, два SHA-256 и 59 IDs с manifest проверены. [DEV/ARCH/S] Windows 48+11 PASS, browser BLOCKED (Playwright отсутствует), REVIEW_REQUIRED/2 корректен. [Evidence](QA_WINDOWS_RESULT_20261226.md). [ECON] новых закупок 0 ₽; дальше отдельное QA окружение и браузер, без изменения глобального Python.
