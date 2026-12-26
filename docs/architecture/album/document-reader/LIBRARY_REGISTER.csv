@@ -1,19 +1,19 @@
-id,name,kind,stage,status,declared_version,scope,official_source,gate
-LIB-01,codecs / io / hashlib,stdlib,G1a-G1b,USED_IN_TXT_PILOT,Python 3.11+ target,strict incremental decode and hash,https://docs.python.org/3.12/library/codecs.html,TXT exact roundtrip
-LIB-02,sqlite3,stdlib module,G1b,CANDIDATE,NOT_PINNED,job queue and transaction receipts,https://docs.python.org/3.12/library/sqlite3.html,crash recovery and lease
-LIB-03,pathlib / os / shutil,stdlib,G1b,CANDIDATE,Python 3.11+ target,spool and quota accounting,https://docs.python.org/3.12/library/shutil.html,bounded I/O and disk full
-LIB-04,psutil,python package,G1b,OPTIONAL_CANDIDATE,NOT_PINNED,memory and process telemetry not resource enforcement,https://psutil.readthedocs.io/,compare telemetry on Windows
-LIB-05,pypdf,python package,G2,DECLARED_EXISTING,>=5 <7,PDF text layer extraction,https://pypdf.readthedocs.io/,digital PDF coverage and worker memory
-LIB-06,pypdfium2,python package,G2,DECLARED_EXISTING,>=4 <6,PDF page rendering,https://pypdfium2.readthedocs.io/,pixel limit and rendering parity
-LIB-07,Pillow,python package,G2,DECLARED_EXISTING,>=10 <13,image handling and limits,https://pillow.readthedocs.io/,decompression limits
-LIB-08,reportlab,python dev package,G2,DECLARED_EXISTING,>=4 <5,synthetic golden PDF generation,https://docs.reportlab.com/,fixture reproducibility
-LIB-09,Windows OCR,OS capability,G2,LEGACY_BASELINE_CANDIDATE,NOT_VERIFIED,local OCR RU EN,https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr,real OCR benchmark
-LIB-10,Tesseract,local binary and traineddata,G2,CHALLENGER,NOT_PINNED,OCR with Russian and English traineddata,https://github.com/tesseract-ocr/tessdoc/blob/main/Data-Files.md,CER WER model and binary hashes
-LIB-11,python-docx,python package,G3,CANDIDATE,NOT_PINNED,DOCX structured blocks,https://python-docx.readthedocs.io/,table order and missing units
-LIB-12,Docling,python package and optional model artifacts,G3+,CHALLENGER,NOT_PINNED,layout comparison for complex documents,https://docling-project.github.io/docling/usage/supported_formats/,same inputs and local resource budget
-LIB-13,openpyxl,python package,G5,CANDIDATE,NOT_PINNED,XLSX,https://openpyxl.readthedocs.io/,formulas and cell locators
-LIB-14,python-pptx,python package,G5,CANDIDATE,NOT_PINNED,PPTX,https://python-pptx.readthedocs.io/,slide notes and object coverage
-LIB-15,zipfile / XML parsers,stdlib,G5,CANDIDATE,Python 3.11+ target,EPUB FB2 OOXML safe package parsing,https://docs.python.org/3.12/library/zipfile.html,zip and XML limits
-LIB-16,OpenCV,python package,G5,OPTIONAL_CANDIDATE,NOT_PINNED,image preprocessing,https://docs.opencv.org/,measured benefit over Pillow
-LIB-17,Beautiful Soup / Playwright,python packages,G6,CANDIDATE,NOT_PINNED,website parsing and controlled browser capture,https://beautiful-soup-4.readthedocs.io/,SSRF and scope before acquisition
-LIB-18,FFmpeg / Whisper,local binary and model,G6,CANDIDATE_EXISTING_PROJECTS,NOT_VERIFIED,media extraction and transcription,https://ffmpeg.org/documentation.html,WER timestamp and offline manifest
+id,name,kind,stage,status,declared_version,scope,official_source,gate,windows_observed_version,windows_inventory_state
+LIB-01,codecs / io / hashlib,stdlib,G1a-G1b,USED_IN_TXT_PILOT,Python 3.11+ target,strict incremental decode and hash,https://docs.python.org/3.12/library/codecs.html,TXT exact roundtrip,UNKNOWN,NOT_CHECKED
+LIB-02,sqlite3,stdlib module,G1b,CANDIDATE,NOT_PINNED,job queue and transaction receipts,https://docs.python.org/3.12/library/sqlite3.html,crash recovery and lease,UNKNOWN,NOT_CHECKED
+LIB-03,pathlib / os / shutil,stdlib,G1b,CANDIDATE,Python 3.11+ target,spool and quota accounting,https://docs.python.org/3.12/library/shutil.html,bounded I/O and disk full,UNKNOWN,NOT_CHECKED
+LIB-04,psutil,python package,G1b,OPTIONAL_CANDIDATE,NOT_PINNED,memory and process telemetry not resource enforcement,https://psutil.readthedocs.io/,compare telemetry on Windows,7.2.2,FOUND_OPTIONAL
+LIB-05,pypdf,python package,G2,DECLARED_EXISTING,>=5 <7,PDF text layer extraction,https://pypdf.readthedocs.io/,digital PDF coverage and worker memory,7.1.0,OUTSIDE_DECLARED_RANGE
+LIB-06,pypdfium2,python package,G2,DECLARED_EXISTING,>=4 <6,PDF page rendering,https://pypdfium2.readthedocs.io/,pixel limit and rendering parity,NOT_FOUND,NOT_FOUND_IN_PY312
+LIB-07,Pillow,python package,G2,DECLARED_EXISTING,>=10 <13,image handling and limits,https://pillow.readthedocs.io/,decompression limits,12.3.0,INSIDE_DECLARED_RANGE
+LIB-08,reportlab,python dev package,G2,DECLARED_EXISTING,>=4 <5,synthetic golden PDF generation,https://docs.reportlab.com/,fixture reproducibility,NOT_FOUND,NOT_FOUND_IN_PY312
+LIB-09,Windows OCR,OS capability,G2,LEGACY_BASELINE_CANDIDATE,NOT_VERIFIED,local OCR RU EN,https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr,real OCR benchmark,UNKNOWN,NOT_CHECKED
+LIB-10,Tesseract,local binary and traineddata,G2,CHALLENGER,NOT_PINNED,OCR with Russian and English traineddata,https://github.com/tesseract-ocr/tessdoc/blob/main/Data-Files.md,CER WER model and binary hashes,UNKNOWN,NOT_FOUND_BY_GET_COMMAND
+LIB-11,python-docx,python package,G3,CANDIDATE,NOT_PINNED,DOCX structured blocks,https://python-docx.readthedocs.io/,table order and missing units,NOT_FOUND,NOT_FOUND_IN_PY312
+LIB-12,Docling,python package and optional model artifacts,G3+,CHALLENGER,NOT_PINNED,layout comparison for complex documents,https://docling-project.github.io/docling/usage/supported_formats/,same inputs and local resource budget,UNKNOWN,NOT_CHECKED
+LIB-13,openpyxl,python package,G5,CANDIDATE,NOT_PINNED,XLSX,https://openpyxl.readthedocs.io/,formulas and cell locators,UNKNOWN,NOT_CHECKED
+LIB-14,python-pptx,python package,G5,CANDIDATE,NOT_PINNED,PPTX,https://python-pptx.readthedocs.io/,slide notes and object coverage,UNKNOWN,NOT_CHECKED
+LIB-15,zipfile / XML parsers,stdlib,G5,CANDIDATE,Python 3.11+ target,EPUB FB2 OOXML safe package parsing,https://docs.python.org/3.12/library/zipfile.html,zip and XML limits,UNKNOWN,NOT_CHECKED
+LIB-16,OpenCV,python package,G5,OPTIONAL_CANDIDATE,NOT_PINNED,image preprocessing,https://docs.opencv.org/,measured benefit over Pillow,UNKNOWN,NOT_CHECKED
+LIB-17,Beautiful Soup / Playwright,python packages,G6,CANDIDATE,NOT_PINNED,website parsing and controlled browser capture,https://beautiful-soup-4.readthedocs.io/,SSRF and scope before acquisition,UNKNOWN,NOT_CHECKED
+LIB-18,FFmpeg / Whisper,local binary and model,G6,CANDIDATE_EXISTING_PROJECTS,NOT_VERIFIED,media extraction and transcription,https://ffmpeg.org/documentation.html,WER timestamp and offline manifest,UNKNOWN,FFMPEG_NOT_FOUND_BY_GET_COMMAND
