@@ -49,3 +49,5 @@ Windows QA 87/87 PASS_SYNTHETIC по [пакету владельца](../../../
 [DR-QA-LOAD-001](LOAD_TEST_PROTOCOL.md): baseline 6/6 Linux, 5 млн символов exact, сверхлимит отказ; Windows -Load NOT_RUN. DR-19/21 не реализованы.
 
 Windows -Load 98/98 PASS_SYNTHETIC: [отчёт](../../../../evals/reader/evidence/windows-load-20261227/REPORT.json). [DR-QA-FORMAT-001](FORMAT_TEST_PROTOCOL.md) — автоматическая генерация 12 контейнеров и прогон исходных форматов через reader. Linux 4/12 чтение; 8 неподдержанных, разработка адаптеров открыта. Windows нового профиля предстоит.
+
+Windows -Formats -Load: [результат](../../../../evals/reader/evidence/windows-formats-20261227/REPORT.json), 110/118 PASS, 8 UNSUPPORTED, все 12 контейнеров созданы. Gate REVIEW_REQUIRED/2. Следующий этап DR-07 PDF text, далее DR-08 DOCX, DR-09 OCR; без изменения эталона и с повтором всех сценариев.
