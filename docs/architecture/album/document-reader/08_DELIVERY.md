@@ -41,3 +41,5 @@ DEV-G1 — первое практическое действие: реализ�
 Повторный Windows QA: 59/59 PASS, browser ERROR (отчёт не сформирован), [evidence](../../../../evals/reader/evidence/windows-qa-browser-20261226/REPORT.json). Полный gate не закрыт.
 
 27.12.2026: DR-QA-001 rev.2 — безопасная диагностическая детализация browser error; 48/48+15/15 Linux, Windows NOT_RUN. Браузерный gate не закрыт.
+
+[GOLD-001](GOLDEN_DOCUMENT_PROTOCOL.md): сквозной эталон форматов. 11 TXT вариантов проверены на Linux, PDF/DOCX/OCR и дальнейшие адаптеры PLANNED. Browser fix hypothesis NOT_RUN Windows.

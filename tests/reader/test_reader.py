@@ -91,6 +91,51 @@ class ReaderTests(unittest.TestCase):
         text = "Б🙂"
         self.assert_read(codecs.BOM_UTF32_BE + text.encode("utf-32-be"), "utf-32-be", text)
 
+    def golden_case(self, encoding, bom=b"", hint="auto"):
+        fixture = json.loads((Path(__file__).resolve().parents[2] /
+                              "evals/reader/fixtures/GOLD-001.json").read_text(encoding="utf-8"))
+        text = fixture["text"]
+        raw = bom + text.encode(encoding)
+        report, blocks = self.assert_read(raw, encoding, text, hint)
+        actual = "".join(b["raw_text"] for b in blocks)
+        self.assertEqual(actual.splitlines(), fixture["critical_lines"])
+        self.assertEqual(hashlib.sha256(actual.encode("utf-8")).hexdigest(),
+                         hashlib.sha256(text.encode("utf-8")).hexdigest())
+        self.assertEqual(report["coverage"], 1)
+
+    def test_gold001_utf8(self):
+        self.golden_case("utf-8", b"", "auto")
+
+    def test_gold001_utf8_bom(self):
+        self.golden_case("utf-8", codecs.BOM_UTF8, "auto")
+
+    def test_gold001_cp1251(self):
+        self.golden_case("cp1251", b"", "cp1251")
+
+    def test_gold001_utf16le_bom(self):
+        self.golden_case("utf-16-le", codecs.BOM_UTF16_LE, "auto")
+
+    def test_gold001_utf16be_bom(self):
+        self.golden_case("utf-16-be", codecs.BOM_UTF16_BE, "auto")
+
+    def test_gold001_utf16le_explicit(self):
+        self.golden_case("utf-16-le", b"", "utf-16-le")
+
+    def test_gold001_utf16be_explicit(self):
+        self.golden_case("utf-16-be", b"", "utf-16-be")
+
+    def test_gold001_utf32le_bom(self):
+        self.golden_case("utf-32-le", codecs.BOM_UTF32_LE, "auto")
+
+    def test_gold001_utf32be_bom(self):
+        self.golden_case("utf-32-be", codecs.BOM_UTF32_BE, "auto")
+
+    def test_gold001_utf32le_explicit(self):
+        self.golden_case("utf-32-le", b"", "utf-32-le")
+
+    def test_gold001_utf32be_explicit(self):
+        self.golden_case("utf-32-be", b"", "utf-32-be")
+
     def test_conflicting_bom(self):
         self.assert_refused(codecs.BOM_UTF8 + b"hello", "ENCODING_CONFLICT", "cp1251")
 

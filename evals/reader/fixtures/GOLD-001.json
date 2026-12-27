@@ -1,0 +1,8 @@
+{
+  "id": "GOLD-001",
+  "scope": "SYNTHETIC_NOT_REGULATORY",
+  "text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: S = 12 * 4 = 48.\nEnglish: verification required.\n",
+  "critical_lines": ["Учебный акт № 21", "Дата: 27.12.2026", "1. Хранить 12 записей.", "2. Запрещено передавать оригиналы.", "3. Проверка обязательна в течение 4 дней.", "Формула: S = 12 * 4 = 48.", "English: verification required."],
+  "test_policy": "TXT exact Unicode, exact ordered lines, roundtrip source SHA, 100% byte coverage",
+  "future_formats": ["PDF_TEXT", "PDF_SCAN", "DOCX", "RTF", "HTML", "EPUB", "PNG", "JPEG"]
+}

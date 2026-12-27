@@ -39,3 +39,6 @@
 
 ## DR-DIARY-009 — 27.12.2026
 [O/QA] Утренний ZIP: 59/59, CRC/2 SHA/IDs подтверждены, browser ERROR повторён. [ARCH/DEV/S] Реализован закрытый enum stage/error_kind и fail-closed classifier; сырые исключения остаются локально. [QA] 48+15 PASS на Linux, browser BLOCKED; Windows новой ревизии NOT_RUN. [ECON] 0 ₽. [Паспорт](QA_AUTOMATION.md). Следующее: повтор с диагностикой, затем устранить установленную причину.
+
+## DR-DIARY-010 — 27.12.2026
+[O/QA] Последний Windows ZIP: 63/63 PASS, браузер utf8_ready/Error. [ARCH/DEV/S] Гипотеза исправления CSS locator вместо JS evaluation без изменения CSP, 2 mock tests. [O/SA] Принят подход одинакового синтетического документа для разных форматов: [GOLD-001](GOLDEN_DOCUMENT_PROTOCOL.md). [DEV/QA] 11 TXT вариантов прошли, суммарно 59+17 PASS на Linux; browser BLOCKED, Windows новой ревизии NOT_RUN. [ECON] 0 ₽. Далее Windows и расширение эталона на PDF/Word/OCR после соответствующих gates.

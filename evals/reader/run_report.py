@@ -131,7 +131,7 @@ BROWSER_STAGES = {"preflight", "playwright_probe", "smoke_import", "server_start
 BROWSER_ERROR_KINDS = {"TimeoutError", "Error", "TargetClosedError", "OSError",
                        "PermissionError", "FileNotFoundError", "ModuleNotFoundError",
                        "ImportError", "ValueError", "JSONDecodeError", "KeyError",
-                       "TypeError", "RuntimeError", "OtherError"}
+                       "TypeError", "RuntimeError", "UnexpectedUIStateError", "OtherError"}
 
 
 def browser_diagnostic(stage, exc):
@@ -282,6 +282,17 @@ def run(run_id, skip_browser=False):
               "git_before":before, "git_after":after, "python":platform.python_version(),
               "system":platform.system(), "manifest_sha256":sha(MANIFEST),
               "stages":stages, "real_documents":"NOT_RUN", "load_test":"NOT_RUN"}
+    fixture = Path(__file__).with_name("fixtures") / "GOLD-001.json"
+    try:
+        gold = json.loads(fixture.read_text(encoding="utf-8"))
+        if gold["id"] != "GOLD-001" or not isinstance(gold["text"], str):
+            raise ValueError("invalid golden identity")
+        report["golden_document"] = {"id": gold["id"], "fixture_sha256": sha(fixture),
+                                     "canonical_utf8_sha256": hashlib.sha256(gold["text"].encode("utf-8")).hexdigest()}
+    except (OSError, ValueError, KeyError, TypeError):
+        report["golden_document"] = {"id": "GOLD-001", "status": "ERROR", "reason": "missing_or_invalid_fixture"}
+        status, code = "FAIL", 1
+        report.update(status=status, exit_code=code)
     bundle(out, report)
     print("REPORT:", status, "EXIT:", code, flush=True)
     print("SHARE ONLY:", out / "REPORT_BUNDLE.zip", flush=True)

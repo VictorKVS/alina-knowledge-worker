@@ -2,12 +2,13 @@
 import json
 import contextlib
 import io
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from pathlib import Path
 import tempfile
 import unittest
 import zipfile
 
+from evals.reader.browser_smoke import expect_status, UnexpectedUIStateError
 from evals.reader.run_report import (
     EXPECTED_BROWSER, browser_child, browser_diagnostic, bundle, classify_browser, classify_unit, gate, sha,
 )
@@ -74,6 +75,22 @@ class ReportingTests(unittest.TestCase):
             self.assertEqual(raw,{"status":"ERROR","reason":"browser_stage_error",
                                    "stage":"preflight","error_kind":"PermissionError"})
             self.assertNotIn("PRIVATE",out.read_text(encoding="utf-8"))
+
+    def test_browser_locator_terminal_ready(self):
+        page=Mock()
+        terminal=page.locator.return_value
+        terminal.get_attribute.return_value="ready"
+        expect_status(page,"ready")
+        terminal.wait_for.assert_called_once_with(state="visible",timeout=35000)
+        page.wait_for_function.assert_not_called()
+
+    def test_browser_locator_unexpected_state(self):
+        page=Mock()
+        page.locator.return_value.get_attribute.return_value="error"
+        with self.assertRaises(UnexpectedUIStateError) as cm:
+            expect_status(page,"ready")
+        self.assertEqual(browser_diagnostic("utf8_ready",cm.exception)["error_kind"],
+                         "UnexpectedUIStateError")
 
     def test_gate_fail(self):
         state={"sha":"a","clean":True}

@@ -13,6 +13,17 @@ from src.alina_reader.server import ReaderHTTPServer
 from src.alina_reader.service import ReaderService
 
 
+class UnexpectedUIStateError(RuntimeError):
+    """The UI reached a terminal state different from the expected one."""
+
+
+def expect_status(page, expected):
+    terminal = page.locator('#status[data-kind="ready"], #status[data-kind="error"]')
+    terminal.wait_for(state="visible", timeout=35000)
+    if terminal.get_attribute("data-kind") != expected:
+        raise UnexpectedUIStateError("terminal_state_mismatch")
+
+
 def run(chromium, out, channel=None, on_stage=lambda _: None):
     on_stage("smoke_import")
     from playwright.sync_api import sync_playwright
@@ -45,9 +56,9 @@ def run(chromium, out, channel=None, on_stage=lambda _: None):
                     page.locator("#file").set_input_files({"name":"synthetic.txt","mimeType":"text/plain","buffer":raw})
                     page.locator("#run").click()
                     on_stage("utf8_ready")
-                    page.wait_for_function("document.querySelector('#status').dataset.kind === 'ready'")
+                    expect_status(page, "ready")
                     # HTML DOM may normalize CRLF on presentation; textContent keeps actual raw.
-                    checks["utf8_text_visible"] = page.locator(".block pre").first.evaluate("(e)=>e.textContent") == text
+                    checks["utf8_text_visible"] = page.locator(".block pre").first.text_content() == text
                     checks["markup_inert"] = page.locator("#preview img").count() == 0
                     checks["coverage_100"] = page.locator("#coverage").inner_text() == "100%"
                     checks["sha_matches"] = page.locator("#sha").inner_text() == hashlib.sha256(raw).hexdigest()
@@ -63,13 +74,13 @@ def run(chromium, out, channel=None, on_stage=lambda _: None):
                     page.locator("#file").set_input_files({"name":"legacy.txt","mimeType":"text/plain","buffer":old.encode("cp1251")})
                     page.locator("#run").click()
                     on_stage("cp1251_review")
-                    page.wait_for_function("document.querySelector('#status').dataset.kind === 'error'")
+                    expect_status(page, "error")
                     checks["ambiguous_encoding_review"] = "Кодировка" in page.locator("#status").inner_text() and not page.locator("#results").is_visible()
                     on_stage("cp1251_retry")
                     page.select_option("#encoding", "cp1251")
                     page.locator("#run").click()
-                    page.wait_for_function("document.querySelector('#status').dataset.kind === 'ready'")
-                    checks["cp1251_retry"] = page.locator(".block pre").first.evaluate("(e)=>e.textContent") == old
+                    expect_status(page, "ready")
+                    checks["cp1251_retry"] = page.locator(".block pre").first.text_content() == old
                     checks["no_external_requests"] = not remote
                     checks["no_page_errors"] = not page_errors
                     on_stage("page_reload")
