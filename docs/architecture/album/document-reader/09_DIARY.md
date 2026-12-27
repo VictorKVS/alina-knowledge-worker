@@ -33,3 +33,6 @@
 
 ## DR-DIARY-007 — 27.12.2026
 [O/QA] Владелец передал один ZIP; CRC, allowlist, два SHA-256 и 59 IDs с manifest проверены. [DEV/ARCH/S] Windows 48+11 PASS, browser BLOCKED (Playwright отсутствует), REVIEW_REQUIRED/2 корректен. [Evidence](QA_WINDOWS_RESULT_20261226.md). [ECON] новых закупок 0 ₽; дальше отдельное QA окружение и браузер, без изменения глобального Python.
+
+## DR-DIARY-008 — 27.12.2026
+[O/QA] Второй архив проверен: 59/59 PASS, CRC и 2/2 SHA, браузер ERROR: missing_or_invalid_browser_report (не BLOCKED), gate FAIL/1. [S] Сохраняем только нормализованный отчёт; private.log не публикуется. [DEV] Корневая причина пока не определена; получить безопасную диагностику, затем повторить. [Evidence](../../../../evals/reader/evidence/windows-qa-browser-20261226/REPORT.json).

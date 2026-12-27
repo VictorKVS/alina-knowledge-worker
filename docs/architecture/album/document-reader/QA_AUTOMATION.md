@@ -41,3 +41,6 @@ flowchart TD
 
 ## Windows — первое подтверждение отчётности
 [DR-QA-001 Windows evidence](QA_WINDOWS_RESULT_20261226.md): 48/48 reader и 11/11 reporting, архив и два хеша проверены; browser BLOCKED: playwright_not_installed. Gate REVIEW_REQUIRED/2. Независимая квалификация не выполнена.
+
+## Повторный запуск Windows после подготовки браузерного профиля
+27.12.2026 MSK: [evidence](../../../../evals/reader/evidence/windows-qa-browser-20261226/REPORT.json), 48/48 reader и 11/11 reporting, CRC и 2/2 SHA совпали, exact 59 IDs. Browser ERROR: missing_or_invalid_browser_report, exit 1 FAIL. Корень сбоя не установлен; нужны безопасные категории исключения и номер строки из локального private.log, без токена/полных путей/сырого журнала. Полный browser gate открыт.

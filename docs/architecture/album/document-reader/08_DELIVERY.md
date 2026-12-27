@@ -37,3 +37,5 @@ DEV-G1 — первое практическое действие: реализ�
 ## DR-QA-001 — 27.12.2026
 - [x] Windows единый отчёт: 59/59, CRC/allowlist/SHA сверены, [результат](QA_WINDOWS_RESULT_20261226.md).
 - [ ] Browser 11 checks: BLOCKED, Playwright не найден; G1b и независимая квалификация открыты.
+
+Повторный Windows QA: 59/59 PASS, browser ERROR (отчёт не сформирован), [evidence](../../../../evals/reader/evidence/windows-qa-browser-20261226/REPORT.json). Полный gate не закрыт.
