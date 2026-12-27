@@ -13,7 +13,7 @@ LIB-11,python-docx,python package,G3,CANDIDATE,NOT_PINNED,DOCX structured blocks
 LIB-12,Docling,python package and optional model artifacts,G3+,CHALLENGER,NOT_PINNED,layout comparison for complex documents,https://docling-project.github.io/docling/usage/supported_formats/,same inputs and local resource budget,UNKNOWN,NOT_CHECKED
 LIB-13,openpyxl,python package,G5,CANDIDATE,NOT_PINNED,XLSX,https://openpyxl.readthedocs.io/,formulas and cell locators,UNKNOWN,NOT_CHECKED
 LIB-14,python-pptx,python package,G5,CANDIDATE,NOT_PINNED,PPTX,https://python-pptx.readthedocs.io/,slide notes and object coverage,UNKNOWN,NOT_CHECKED
-LIB-15,zipfile / XML parsers,stdlib,G5,CANDIDATE,Python 3.11+ target,EPUB FB2 OOXML safe package parsing,https://docs.python.org/3.12/library/zipfile.html,zip and XML limits,UNKNOWN,NOT_CHECKED
+LIB-15,zipfile / XML parsers,stdlib,G3/G5,USED_IN_BOUNDED_DOCX_PILOT,Python 3.11+ target,OOXML limited main-part; EPUB FB2 planned,https://docs.python.org/3.12/library/zipfile.html,zip and XML limits,UNKNOWN,NOT_CHECKED
 LIB-16,OpenCV,python package,G5,OPTIONAL_CANDIDATE,NOT_PINNED,image preprocessing,https://docs.opencv.org/,measured benefit over Pillow,UNKNOWN,NOT_CHECKED
 LIB-17,Beautiful Soup / Playwright,python packages,G6,CANDIDATE,NOT_PINNED,website parsing and controlled browser capture,https://beautiful-soup-4.readthedocs.io/,SSRF and scope before acquisition,UNKNOWN,NOT_CHECKED
 LIB-18,FFmpeg / Whisper,local binary and model,G6,CANDIDATE_EXISTING_PROJECTS,NOT_VERIFIED,media extraction and transcription,https://ffmpeg.org/documentation.html,WER timestamp and offline manifest,UNKNOWN,FFMPEG_NOT_FOUND_BY_GET_COMMAND

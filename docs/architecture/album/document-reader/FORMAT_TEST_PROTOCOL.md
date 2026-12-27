@@ -38,3 +38,5 @@ flowchart TD
 [Паспорт](IMPLEMENTATION_PDF_TEXT_V01.md) и [Linux evidence](../../../../evals/reader/evidence/linux-pdf-20261227/REPORT.json). GOLD-001 не изменён. PDF_TEXT 192/192, 7/7 строк, exact; PDF_SCAN теперь диагностируется PDF_OCR_REQUIRED, а не UNSUPPORTED_FORMAT; в матрице остаётся неподдержанным. 5/12 чтение, 7/12 capability gaps. PDF page coverage не равно byte coverage. Windows нового профиля NOT_RUN.
 
 Windows DR-07 [evidence](../../../../evals/reader/evidence/windows-pdf-20261227/REPORT.json): 12/12 генерация, 5/12 чтение, 7 UNSUPPORTED. PDF_TEXT exact 192/192, 7/7, read 0.661129 s; PDF_SCAN OCR_REQUIRED. Эталон GOLD-001 неизменён. Следом DOCX.
+
+DR-08: [результат](../../../../evals/reader/evidence/linux-docx-20261227/REPORT.json), GOLD-001 неизменён. DOCX 192/192, 7/7, exact, 0.13248 s; структурная проверка простых таблиц отдельно. 6/12 читаются, 6/12 capability gaps; unit coverage не byte coverage. Windows нового профиля NOT_RUN.

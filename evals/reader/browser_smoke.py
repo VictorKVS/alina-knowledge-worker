@@ -99,6 +99,27 @@ def run(chromium, out, channel=None, on_stage=lambda _: None):
                     page.locator("#run").click()
                     expect_status(page,"error")
                     checks["pdf_scan_refused"] = "OCR" in page.locator("#status").inner_text() and not page.locator("#results").is_visible()
+                    from evals.reader.format_probe import archive
+                    import io, zipfile
+                    docx=generate("DOCX",gold)
+                    on_stage("docx_upload")
+                    page.locator("#file").set_input_files({"name":"gold.docx","mimeType":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","buffer":docx})
+                    page.locator("#run").click()
+                    expect_status(page,"ready")
+                    checks["docx_unit_preview"] = "".join(page.locator(".block pre").all_text_contents())==gold and "элемент 1" in page.locator(".locator").first.inner_text() and page.locator("#coverage-label").inner_text()=="Покрытие элементов"
+                    on_stage("docx_export")
+                    with page.expect_download() as downloaded:
+                        page.locator("#export").click()
+                    exported=json.loads(Path(downloaded.value.path()).read_text(encoding="utf-8"))
+                    checks["docx_export_gate"] = exported["quality"]["unit_coverage"]==1 and exported["quality"]["byte_coverage"] is None and exported["quality"]["repeat_extraction_match"] is True
+                    on_stage("docx_complex")
+                    with zipfile.ZipFile(io.BytesIO(docx)) as z:
+                        files={n:z.read(n) for n in z.namelist()}
+                    files["word/vbaProject.bin"]=b"synthetic"
+                    page.locator("#file").set_input_files({"name":"unsupported.docx","mimeType":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","buffer":archive(files)})
+                    page.locator("#run").click()
+                    expect_status(page,"error")
+                    checks["docx_complex_refused"]="Структура DOCX" in page.locator("#status").inner_text() and not page.locator("#results").is_visible()
                     checks["no_external_requests"] = not remote
                     checks["no_page_errors"] = not page_errors
                     on_stage("page_reload")

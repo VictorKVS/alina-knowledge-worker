@@ -12,6 +12,9 @@ def main():
         if formats == ["pdf"]:
             from .pdf_text import extract_pdf
             payload = extract_pdf(Path(source), hint, int(max_chars))
+        elif formats == ["docx"]:
+            from .docx_text import extract_docx
+            payload = extract_docx(Path(source), hint, int(max_chars))
         elif not formats:
             payload = extract_text(Path(source), hint, int(max_chars))
         else:

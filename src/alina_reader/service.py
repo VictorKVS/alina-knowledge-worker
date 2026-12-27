@@ -54,7 +54,7 @@ class ReaderService:
     def _run_worker(self, source: Path, result: Path, hint: str, format_name="txt") -> dict:
         try:
             proc = subprocess.run([sys.executable, "-B", "-m", "src.alina_reader.worker",
-                                   str(source), str(result), hint, str(self.max_chars)] + (["pdf"] if format_name=="pdf" else []),
+                                   str(source), str(result), hint, str(self.max_chars)] + ([format_name] if format_name in ("pdf","docx") else []),
                                   cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL, timeout=self.timeout, check=False)
         except subprocess.TimeoutExpired:
@@ -72,7 +72,7 @@ class ReaderService:
             code = outcome.get("code")
             allowed_review = {"ENCODING_UNKNOWN", "ENCODING_INVALID", "ENCODING_CONFLICT",
                               "EMPTY_INPUT", "LIMIT_EXCEEDED", "PDF_DEPENDENCY_MISSING", "PDF_ENCRYPTED",
-                              "PDF_COMPLEX_CONTENT", "PDF_OCR_REQUIRED", "PDF_TEXT_INVALID", "PDF_INVALID"}
+                              "PDF_COMPLEX_CONTENT", "PDF_OCR_REQUIRED", "PDF_TEXT_INVALID", "PDF_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID"}
             allowed_block = {"UNSUPPORTED_FORMAT", "BINARY_OR_CONTROL_CONTENT", "WORKER_FAILED"}
             if isinstance(code, str) and code in allowed_review | allowed_block:
                 raise ReaderError(code, review=code in allowed_review)
@@ -119,7 +119,7 @@ class ReaderService:
 
         def publish_meta(status, gate, error=None):
             meta = {"schema": "alina.reader.run.v0.1", "run_id": run_id, "status": status,
-                    "gate": gate, "trace": trace, "steps": steps, "scope": "SINGLE_USER_LOCAL_PDF_PILOT" if format_name=="pdf" else "SINGLE_USER_LOCAL_TXT_PILOT",
+                    "gate": gate, "trace": trace, "steps": steps, "scope": {"pdf":"SINGLE_USER_LOCAL_PDF_PILOT","docx":"SINGLE_USER_LOCAL_DOCX_PILOT"}.get(format_name,"SINGLE_USER_LOCAL_TXT_PILOT"),
                     "reader_version": VERSION, "created_at": utc(), "source_sha256": sha,
                     "elapsed_ms": round((time.monotonic()-started)*1000),
                     "error": error, "qualification": "NOT_PERFORMED"}
@@ -127,7 +127,7 @@ class ReaderService:
 
         try:
             begin(0)
-            if extension.lower() not in (".txt",".pdf"):
+            if extension.lower() not in (".txt",".pdf",".docx"):
                 raise ReaderError("UNSUPPORTED_FORMAT")
             if hint not in CODECS:
                 raise ReaderError("ENCODING_INVALID", review=True)
@@ -139,6 +139,12 @@ class ReaderService:
                 if hint!="auto":
                     raise ReaderError("ENCODING_INVALID",review=True)
                 detected,bom="PDF_TEXT_LAYER",b""
+            elif format_name=="docx":
+                from .docx_text import check_header
+                check_header(source)
+                if hint!="auto":
+                    raise ReaderError("ENCODING_INVALID",review=True)
+                detected,bom="OOXML_TEXT",b""
             else:
                 detected, bom = detect_codec(source, hint)
             done(0)
@@ -149,14 +155,14 @@ class ReaderService:
                         "encoding_candidate": detected, "bom_hex": bom.hex()}
             done(1)
             begin(2)
-            plan = {"plan_id": run_id + "-P", "version": VERSION, "adapter": "pypdf-text-v1" if format_name=="pdf" else "strict-codec",
+            plan = {"plan_id": run_id + "-P", "version": VERSION, "adapter": {"pdf":"pypdf-text-v1","docx":"ooxml-stdlib-v1"}.get(format_name,"strict-codec"),
                     "encoding_hint": hint, "max_bytes": self.max_bytes,
                     "max_chars": self.max_chars, "worker_timeout_s": self.timeout,
                     "mode": "pilot", "model": None}
             done(2)
             begin(3)
             worker_out = staging / "worker.json"
-            payload = self._run_worker(source, worker_out, hint, "pdf") if format_name=="pdf" else self._run_worker(source, worker_out, hint)
+            payload = self._run_worker(source, worker_out, hint, format_name) if format_name in ("pdf","docx") else self._run_worker(source, worker_out, hint)
             done(3)
             begin(4)
             # Structural inspection before mechanical gate.
@@ -176,6 +182,12 @@ class ReaderService:
                 second = staging/"worker-repeat.json"
                 repeated = self._run_worker(source, second, hint, "pdf")
                 coverage = verify_pdf(source,payload,repeated,sha,self.max_chars)
+                second.unlink()
+            elif format_name=="docx":
+                from .docx_text import verify_docx
+                second=staging/"worker-repeat.json"
+                repeated=self._run_worker(source,second,hint,"docx")
+                coverage=verify_docx(source,payload,repeated,sha,self.max_chars)
                 second.unlink()
             else:
                 coverage = verify_result(source, payload, sha, self.max_chars)
@@ -200,9 +212,11 @@ class ReaderService:
                                     "elapsed_ms": round((time.monotonic()-started)*1000)}]
             meta.update({"receipt": receipt, "encoding": payload["encoding"], "bytes": size,
                          "characters": coverage["characters"], "lines": coverage["lines"],
-                         "blocks": len(payload["blocks"]), "coverage": coverage["page_coverage"] if format_name=="pdf" else coverage["byte_coverage"]})
+                         "blocks": len(payload["blocks"]), "coverage": coverage["page_coverage"] if format_name=="pdf" else coverage["unit_coverage"] if format_name=="docx" else coverage["byte_coverage"]})
             if format_name=="pdf":
                 meta.update(coverage_kind="pages", pages=payload["page_count"])
+            elif format_name=="docx":
+                meta.update(coverage_kind="units", units=payload["unit_count"])
             write_json(staging / "run.json", meta)
             # Publish whole completed directory before returning READY.
             # fsync files + same-volume rename; no power-loss durability claim.

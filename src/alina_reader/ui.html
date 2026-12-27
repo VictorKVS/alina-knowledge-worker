@@ -29,13 +29,13 @@ pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 ui-monosp
 </style>
 </head>
 <body>
-<header><strong>ALINA</strong><span>Чтение документов · локальный TXT / PDF-пилот</span></header>
+<header><strong>ALINA</strong><span>Чтение документов · локальный TXT / PDF / DOCX-пилот</span></header>
 <main>
 <section>
 <div class="panel">
 <h1>Загрузить документ</h1>
-<p>TXT и текстовый PDF до 50 МиБ. PDF: до 300 страниц, без сканов и сложного содержимого. Нейросеть не используется.</p>
-<label for="file">Файл .txt или .pdf</label><input id="file" type="file" accept=".txt,text/plain,.pdf,application/pdf">
+<p>TXT, текстовый PDF и DOCX до 50 МиБ. PDF без сканов; DOCX — абзацы и простые таблицы. Нейросеть не используется.</p>
+<label for="file">Файл .txt, .pdf или .docx</label><input id="file" type="file" accept=".txt,text/plain,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
 <label for="encoding">Кодировка</label>
 <select id="encoding">
 <option value="auto">Автоматически (BOM / UTF-8)</option><option value="utf-8">UTF-8</option><option value="cp1251">Windows-1251</option>
@@ -73,7 +73,7 @@ history.replaceState(null,"",location.pathname);
 let runId=null,offset=0,total=0,busy=false;
 const put=(id,value)=>{el(id).textContent=String(value)};
 const status=(message,kind="")=>{put("status",message);el("status").dataset.kind=kind};
-const messages={ENCODING_UNKNOWN:"Кодировка не определена. Выберите Windows-1251 или другую известную кодировку.",ENCODING_INVALID:"Неверная кодировка для этих байтов.",ENCODING_CONFLICT:"Выбранная кодировка противоречит BOM.",EMPTY_INPUT:"Нет непустого текста.",LIMIT_EXCEEDED:"Превышен лимит пилота; результат не готов.",UNSUPPORTED_FORMAT:"Этот формат не поддерживается пилотом.",BINARY_OR_CONTROL_CONTENT:"Файл содержит неподдерживаемые бинарные или управляющие данные.",PDF_OCR_REQUIRED:"Страница без текста, с изображением или формой. Требуется отдельный OCR/анализ.",PDF_DEPENDENCY_MISSING:"Не установлена библиотека pypdf.",PDF_ENCRYPTED:"Зашифрованный PDF не поддерживается.",PDF_COMPLEX_CONTENT:"Интерактивные или сложные элементы требуют проверки.",PDF_INVALID:"PDF не удалось разобрать.",PDF_TEXT_INVALID:"Текстовый слой содержит недопустимые символы.",WORKER_TIMEOUT:"Превышено время обработки.",AUTH_DENIED:"Сессия отсутствует. Откройте свежую ссылку из консоли."};
+const messages={ENCODING_UNKNOWN:"Кодировка не определена. Выберите Windows-1251 или другую известную кодировку.",ENCODING_INVALID:"Неверная кодировка для этих байтов.",ENCODING_CONFLICT:"Выбранная кодировка противоречит BOM.",EMPTY_INPUT:"Нет непустого текста.",LIMIT_EXCEEDED:"Превышен лимит пилота; результат не готов.",UNSUPPORTED_FORMAT:"Этот формат не поддерживается пилотом.",BINARY_OR_CONTROL_CONTENT:"Файл содержит неподдерживаемые бинарные или управляющие данные.",PDF_OCR_REQUIRED:"Страница без текста, с изображением или формой. Требуется отдельный OCR/анализ.",PDF_DEPENDENCY_MISSING:"Не установлена библиотека pypdf.",PDF_ENCRYPTED:"Зашифрованный PDF не поддерживается.",PDF_COMPLEX_CONTENT:"Интерактивные или сложные элементы требуют проверки.",PDF_INVALID:"PDF не удалось разобрать.",PDF_TEXT_INVALID:"Текстовый слой содержит недопустимые символы.",DOCX_INVALID:"Пакет DOCX недействителен.",DOCX_COMPLEX_CONTENT:"Структура DOCX требует отдельной обработки.",DOCX_TEXT_INVALID:"Недопустимый текст DOCX.",WORKER_TIMEOUT:"Превышено время обработки.",AUTH_DENIED:"Сессия отсутствует. Откройте свежую ссылку из консоли."};
 const label = code => messages[code] || code || "Неизвестная ошибка";
 async function request(path,options={}){
   const headers=new Headers(options.headers||{});headers.set("X-Alina-Reader-Token",token);
@@ -89,7 +89,7 @@ async function preview(start){
   for(const block of data.blocks){
     const wrapper=document.createElement("div");wrapper.className="block";
     const locator=document.createElement("div");locator.className="locator";
-    const loc=block.locator;locator.textContent=loc.page!==undefined?block.block_id+" · страница "+loc.page+" · символы ["+loc.char_start+", "+loc.char_end_exclusive+")":block.block_id+" · строки "+loc.line_start+"–"+loc.line_end+" · байты ["+loc.byte_start+", "+loc.byte_end_exclusive+")";
+    const loc=block.locator;locator.textContent=loc.part?block.block_id+" · "+loc.part+" · элемент "+loc.body_index+(loc.table?" · таблица "+loc.table+", строка "+loc.row+", столбец "+loc.column:"")+" · абзац "+loc.paragraph+(loc.style_id?" · стиль "+loc.style_id:"")+" · символы ["+loc.char_start+", "+loc.char_end_exclusive+")":loc.page!==undefined?block.block_id+" · страница "+loc.page+" · символы ["+loc.char_start+", "+loc.char_end_exclusive+")":block.block_id+" · строки "+loc.line_start+"–"+loc.line_end+" · байты ["+loc.byte_start+", "+loc.byte_end_exclusive+")";
     const text=document.createElement("pre");text.textContent=block.raw_text;
     wrapper.append(locator,text);el("preview").append(wrapper);
   }
@@ -98,16 +98,16 @@ async function preview(start){
 el("run").addEventListener("click",async()=>{
  if(busy)return;const file=el("file").files[0];
  if(!token){status(messages.AUTH_DENIED,"error");return}
- const ext=file?.name.toLowerCase().endsWith(".pdf")?".pdf":file?.name.toLowerCase().endsWith(".txt")?".txt":null;
- if(!ext){status("Выберите TXT или текстовый PDF.","error");return}
+ const ext=file?.name.toLowerCase().endsWith(".docx")?".docx":file?.name.toLowerCase().endsWith(".pdf")?".pdf":file?.name.toLowerCase().endsWith(".txt")?".txt":null;
+ if(!ext){status("Выберите TXT, текстовый PDF или DOCX.","error");return}
  if(file.size>50*1024*1024){status(messages.LIMIT_EXCEEDED,"error");return}
  busy=true;el("run").disabled=true;runId=null;offset=0;total=0;el("results").hidden=true;el("preview").replaceChildren();showTrace([]);put("info","Обработка документа.");status("Чтение и проверка…");controls();
  try{
-  const result=await(await request("/api/reader/jobs",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-File-Extension":ext,"X-Encoding-Hint":ext===".pdf"?"auto":el("encoding").value},body:file})).json();
+  const result=await(await request("/api/reader/jobs",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-File-Extension":ext,"X-Encoding-Hint":ext!==".txt"?"auto":el("encoding").value},body:file})).json();
   showTrace(result.trace);
   if(result.gate!=="READY"){status(result.gate+": "+label(result.error),"error");put("info","Готового представления нет. Проверьте указанную причину.");return}
-  runId=result.run_id;put("enc",result.encoding);put("lines",result.lines);put("chars",result.characters);put("bytes",result.bytes);put("blocks",result.blocks);put("coverage",Math.round(result.coverage*100)+"%");put("coverage-label",result.coverage_kind==="pages"?"Покрытие страниц":"Покрытие байтов");put("sha",result.source_sha256);
-  el("results").hidden=false;put("info",result.coverage_kind==="pages"?"Повторное извлечение текста совпало. Покрытие страниц не доказывает визуальную полноту.":"Побайтовая сверка пройдена. Текст показан с исходными локаторами.");await preview(0);status("READY — чтение подтверждено","ready");
+  runId=result.run_id;put("enc",result.encoding);put("lines",result.lines);put("chars",result.characters);put("bytes",result.bytes);put("blocks",result.blocks);put("coverage",Math.round(result.coverage*100)+"%");put("coverage-label",result.coverage_kind==="units"?"Покрытие элементов":result.coverage_kind==="pages"?"Покрытие страниц":"Покрытие байтов");put("sha",result.source_sha256);
+  el("results").hidden=false;put("info",result.coverage_kind==="units"?"Повторное извлечение элементов DOCX совпало. Покрытие элементов не доказывает визуальную полноту.":result.coverage_kind==="pages"?"Повторное извлечение текста совпало. Покрытие страниц не доказывает визуальную полноту.":"Побайтовая сверка пройдена. Текст показан с исходными локаторами.");await preview(0);status("READY — чтение подтверждено","ready");
  }catch(e){runId=null;el("results").hidden=true;status(e.message,"error");put("info","Представление недоступно.")}
  finally{busy=false;el("run").disabled=false;controls()}
 });

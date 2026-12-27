@@ -35,7 +35,7 @@ READ_ERRORS = {"UNSUPPORTED_FORMAT", "ENCODING_UNKNOWN", "ENCODING_INVALID",
                "ENCODING_CONFLICT", "BINARY_OR_CONTROL_CONTENT", "EMPTY_INPUT",
                "LIMIT_EXCEEDED", "WORKER_TIMEOUT", "WORKER_FAILED",
                "STORE_OR_RUNTIME_ERROR", "PROVENANCE_OR_COVERAGE_INVALID", "PDF_OCR_REQUIRED",
-               "PDF_DEPENDENCY_MISSING", "PDF_INVALID", "PDF_COMPLEX_CONTENT", "PDF_ENCRYPTED", "PDF_TEXT_INVALID"}
+               "PDF_DEPENDENCY_MISSING", "PDF_INVALID", "PDF_COMPLEX_CONTENT", "PDF_ENCRYPTED", "PDF_TEXT_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID"}
 
 
 def digest(raw):
@@ -200,6 +200,10 @@ def run_case(case, gold, folder):
         row["pdf_page_gate"]=q.get("page_coverage")==1 and q.get("repeat_extraction_match") is True and q.get("byte_coverage") is None and meta.get("pages")==1
         row["pdf_parser_version"]=rep["extraction"]["parser_version"]
         ok=ok and row["pdf_page_gate"]
+    if case=="DOCX":
+        q=rep["quality"]
+        row["docx_unit_gate"]=q.get("unit_coverage")==1 and q.get("repeat_extraction_match") is True and q.get("byte_coverage") is None and meta.get("units")==len(gold["critical_lines"])
+        ok=ok and row["docx_unit_gate"]
     # OCR is not yet a qualified path: a READY scan is unexpected.
     if case=="PDF_SCAN":
         ok=False

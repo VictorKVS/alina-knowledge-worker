@@ -46,3 +46,5 @@ F:\FATHER_KNOWLEDGE — пользовательский корпус, не пр
 
 ## DR-07 — узкий допуск для испытаний 27.12.2026
 pypdf 6.21.4 закреплён в отдельном requirements/reader-pdf.txt по реально испытанному Linux окружению, не в глобальном Python. Pillow/reportlab остаются QA генератором, не OCR. Пилотная версия не квалифицирована по CVE/лицензиям; G1b и G2 полного scope открыты. [Паспорт](IMPLEMENTATION_PDF_TEXT_V01.md) и [отчёт](../../../../evals/reader/evidence/linux-pdf-20261227/REPORT.json).
+
+DR-08: выбран stdlib ZIP/XML для ограниченного DOCX, python-docx остаётся кандидатом для сравнения расширенной структуры, no new dependencies. [ADR и паспорт](IMPLEMENTATION_DOCX_V01.md). Реальный корпус, сложная структура, OS sandbox и независимая квалификация открыты.
