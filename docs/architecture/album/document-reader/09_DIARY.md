@@ -42,3 +42,6 @@
 
 ## DR-DIARY-010 — 27.12.2026
 [O/QA] Последний Windows ZIP: 63/63 PASS, браузер utf8_ready/Error. [ARCH/DEV/S] Гипотеза исправления CSS locator вместо JS evaluation без изменения CSP, 2 mock tests. [O/SA] Принят подход одинакового синтетического документа для разных форматов: [GOLD-001](GOLDEN_DOCUMENT_PROTOCOL.md). [DEV/QA] 11 TXT вариантов прошли, суммарно 59+17 PASS на Linux; browser BLOCKED, Windows новой ревизии NOT_RUN. [ECON] 0 ₽. Далее Windows и расширение эталона на PDF/Word/OCR после соответствующих gates.
+
+## DR-DIARY-011 — 27.12.2026
+[O/QA] Владелец передал пакет 87/87 PASS_SYNTHETIC/0, CRC/2 SHA, manifest/fixture и canonical hash сверены; [evidence](../../../../evals/reader/evidence/windows-gold-20261227/REPORT.json). [SA/DEV] Пользователь уточнил объём: GOLD-001 192 Unicode символа, 32 whitespace-separated слова, 7 строк, UTF-8 288 bytes. [ARCH] Лимиты пилота 50 MiB, 5 млн символов, worker 300 s, JSON 48 MiB; это guardrails, не измеренная capacity. Предлагается нагрузочная лестница, не исполнена. [ECON] 0 ₽ новых закупок. Следующее: DR-19/21 и нагрузочные испытания.
