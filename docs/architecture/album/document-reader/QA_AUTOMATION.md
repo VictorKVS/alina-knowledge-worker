@@ -57,3 +57,6 @@ flowchart TD
 
 ## Windows — завершён синтетический QA 27.12.2026
 [Evidence](../../../../evals/reader/evidence/windows-gold-20261227/REPORT.json): 59/59 reader + 17/17 reporting + 11/11 browser = 87/87; PASS_SYNTHETIC/0, SHA 0d78f05, clean до/после по отчёту. CRC/allowlist/2 SHA, 76 test IDs, manifest/fixture checkout hash CRLF и canonical SHA сверены; browser checks все true. Исправление browser ожидания прошло на конкретном сценарии; первопричина прежнего сбоя независимо не доказана. Load/real docs NOT_RUN, независимая квалификация NOT_PERFORMED.
+
+## Профиль DR-QA-LOAD-001
+[Паспорт и измерения](LOAD_TEST_PROTOCOL.md). Опциональный -Load запускает 6 последовательных synthetic cases и добавляет метрики в тот же ZIP. 59+22+6 PASS Linux, browser BLOCKED exit 2; Windows -Load NOT_RUN.

@@ -45,3 +45,6 @@
 
 ## DR-DIARY-011 — 27.12.2026
 [O/QA] Владелец передал пакет 87/87 PASS_SYNTHETIC/0, CRC/2 SHA, manifest/fixture и canonical hash сверены; [evidence](../../../../evals/reader/evidence/windows-gold-20261227/REPORT.json). [SA/DEV] Пользователь уточнил объём: GOLD-001 192 Unicode символа, 32 whitespace-separated слова, 7 строк, UTF-8 288 bytes. [ARCH] Лимиты пилота 50 MiB, 5 млн символов, worker 300 s, JSON 48 MiB; это guardrails, не измеренная capacity. Предлагается нагрузочная лестница, не исполнена. [ECON] 0 ₽ новых закупок. Следующее: DR-19/21 и нагрузочные испытания.
+
+## DR-DIARY-012 — 27.12.2026
+[O/PM] Продолжение объёмного этапа. [ARCH/QA] Сначала baseline существующего reader; [DEV] -Load, 6 synthetic cases, 5 reporting tests, единый ZIP. [QA] 59/59 + 22/22 + 6/6 Linux; 5 млн chars 1.079 s service read, 100% exact; два корректных отказа, browser BLOCKED. [S] async/process quotas ещё NOT_IMPLEMENTED; raw docs не экспортируются. [ECON] 0 ₽. [Паспорт](LOAD_TEST_PROTOCOL.md). Следующее: Windows, потом DR-19/21 challenger.

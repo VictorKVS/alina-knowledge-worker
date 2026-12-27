@@ -215,6 +215,26 @@ def child(out, stage, timeout):
     return raw, code, None
 
 
+def classify_load(raw, code):
+    from evals.reader.load_probe import CASES, verify_rows, safe_case
+    if not isinstance(raw,dict) or raw.get("profile")!="DR-QA-LOAD-001" or raw.get("repetitions")!=1:
+        return {"status":"ERROR","reason":"missing_or_invalid_load_report"}
+    rows=raw.get("rows")
+    passed = code==0 and verify_rows(rows)
+    safe_rows = [safe_case(r) for r in rows if isinstance(r,dict) and isinstance(r.get("id"),str)
+                 and r["id"] in CASES] if isinstance(rows,list) else []
+    return {"status":"PASS" if passed else "FAIL","reason":None if passed else "load_case_mismatch",
+            "expected":len(CASES),"passed":len({r["id"] for r in safe_rows if r["status"]=="PASS"}),
+            "cases":safe_rows,"repetitions":1,"scope":"SYNTHETIC_SEQUENTIAL_SERVICE"}
+
+
+def load_child(out):
+    from evals.reader.load_probe import run_suite, verify_rows
+    result=run_suite()
+    write_json(out,result)
+    return 0 if verify_rows(result["rows"]) else 1
+
+
 def gate(stages, before, after):
     if any(v["status"] in {"FAIL", "ERROR"} for v in stages.values()):
         return "FAIL", 1
@@ -230,12 +250,24 @@ def render_report(report):
                    "</td><td>"+str(v.get("passed","—"))+" / "+str(v.get("expected","—"))+
                    "</td><td>"+html.escape(" / ".join(str(v[k]) for k in ("reason", "stage", "error_kind") if v.get(k)))+"</td></tr>"
                    for k,v in report["stages"].items())
+    load_rows = report["stages"].get("load",{}).get("cases",[])
+    load_table = ""
+    if load_rows:
+        detail = "".join("<tr>"+"".join("<td>"+html.escape(str(v))+"</td>" for v in
+                  (r["id"],r.get("characters","—"),r.get("body_bytes","—"),r.get("read_s","—"),
+                   r.get("verified_s","—"),r.get("memory",{}).get("self_peak_bytes","—"),
+                   r.get("retained_store_bytes","—"),r.get("status","FAIL")))+"</tr>"
+                  for r in load_rows)
+        load_table = ("<h2>Синтетическая нагрузка</h2><table><thead><tr><th>Тест</th><th>Символы</th>"
+                      "<th>Тело, байт</th><th>Чтение, с</th><th>Сверка, с</th><th>Пик RSS probe, байт</th>"
+                      "<th>Файлы, байт</th><th>Результат</th></tr></thead><tbody>"+detail+"</tbody></table>")
     return f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>ALINA — отчёт испытаний</title>
 <style>body{{font:16px system-ui;max-width:980px;margin:40px auto;padding:0 20px;color:#243345}}h1{{font-size:30px}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ccd5de;padding:12px;text-align:left}}code{{overflow-wrap:anywhere}}.note{{background:#eef3f8;padding:18px}}</style>
 <h1>ALINA — автоматизированные испытания</h1><h2>{html.escape(report["status"])}</h2>
 <p>Git SHA: <code>{html.escape(str(report["git_before"]["sha"]))}</code></p>
 <p>Чистое дерево: {html.escape(str(report["git_before"]["clean"]))}; Python {html.escape(report["python"])}; {html.escape(report["system"])}</p>
 <table><thead><tr><th>Этап</th><th>Статус</th><th>Успех / всего</th><th>Причина</th></tr></thead><tbody>{rows}</tbody></table>
+{load_table}
 <p class="note">Только синтетические испытания. Реальные документы, производственная нагрузка и независимая квалификация не проверялись. Полные локальные логи не вложены в ZIP. Код завершения: {report["exit_code"]}.</p></html>"""
 
 
@@ -254,7 +286,7 @@ def bundle(out, report):
     tmp.replace(out / "REPORT_BUNDLE.zip")
 
 
-def run(run_id, skip_browser=False):
+def run(run_id, skip_browser=False, load=False):
     if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}", run_id):
         raise ValueError("invalid run ID")
     out = ROOT / "data" / "reader-test-evidence" / run_id
@@ -275,13 +307,20 @@ def run(run_id, skip_browser=False):
         print("RUN: browser", flush=True)
         raw, code, problem = child(out, "browser", 180)
         stages["browser"] = {"status":"ERROR","reason":problem} if problem else classify_browser(raw, code)
+    if load:
+        if any(stages[k]["status"] != "PASS" for k in ("reader","reporting")):
+            stages["load"]={"status":"NOT_RUN","reason":"unit_gate_failed"}
+        else:
+            print("RUN: load (six sequential synthetic cases)",flush=True)
+            raw, code, problem=child(out,"load",2100)
+            stages["load"]={"status":"ERROR","reason":problem} if problem else classify_load(raw,code)
     after = git_state()
     status, code = gate(stages, before, after)
     report = {"schema":"alina.reader.qa.v1", "run_id":run_id, "scope":"SYNTHETIC_LOCAL",
               "qualification":"NOT_PERFORMED", "status":status, "exit_code":code,
               "git_before":before, "git_after":after, "python":platform.python_version(),
               "system":platform.system(), "manifest_sha256":sha(MANIFEST),
-              "stages":stages, "real_documents":"NOT_RUN", "load_test":"NOT_RUN"}
+              "stages":stages, "real_documents":"NOT_RUN", "load_test":stages.get("load",{}).get("status","NOT_RUN")}
     fixture = Path(__file__).with_name("fixtures") / "GOLD-001.json"
     try:
         gold = json.loads(fixture.read_text(encoding="utf-8"))
@@ -303,14 +342,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-id", default=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"-"+uuid.uuid4().hex[:8])
     parser.add_argument("--skip-browser", action="store_true")
-    parser.add_argument("--child", choices=("reader","reporting","browser"))
+    parser.add_argument("--load", action="store_true")
+    parser.add_argument("--child", choices=("reader","reporting","browser","load"))
     parser.add_argument("--child-out", type=Path)
     args = parser.parse_args()
     if args.child:
         if not args.child_out:
             parser.error("--child-out required")
+        if args.child=="load": return load_child(args.child_out)
         return browser_child(args.child_out) if args.child == "browser" else unit_child(args.child_out, args.child)
-    return run(args.run_id, args.skip_browser)
+    return run(args.run_id, args.skip_browser, args.load)
 
 
 if __name__ == "__main__":
