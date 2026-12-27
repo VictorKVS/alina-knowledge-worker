@@ -38,3 +38,6 @@ flowchart TD
 
 ## Экономика и следующее действие
 0 ₽ дополнительных закупок; время/электричество пользователя не измерены. Пакеты только в QA venv. Повторить Windows -Load -Formats (73+30+14+6+12=135 сценариев), ожидаемо 7 неподдержанных вариантов; затем DR-08 DOCX, DR-09 OCR, G1b hard resource isolation и corpus/held-out.
+
+## Windows — подтверждение 27.12.2026
+[Отчёт владельца](../../../../evals/reader/evidence/windows-pdf-20261227/REPORT.json), SHA c69c212dd81198c9f6bc8caea00910705a930114, clean до/после по отчёту, Python 3.12.10, pypdf 6.21.4. Сверены CRC, SHA двух отчётов, манифеста, эталона и канонического UTF-8, 103 unit IDs. 73/73 reader, 30/30 reporting, 14/14 browser (включая PDF preview/export/scan refusal), 6/6 load, 5/12 format. Всего 128/135 PASS; 7 UNSUPPORTED, 12/12 генерация, REVIEW_REQUIRED/2. PDF_TEXT exact 192/192, 7/7 строк, нулевые расхождения, read 0.661129 s. PDF_SCAN: PDF_OCR_REQUIRED, safe rejection по отчёту. TXT 5 млн символов 0.667334 s. Это один синтетический прогон, не SLA/визуальная полнота или квалификация. Следом DR-08 DOCX, открытые ограничения PDF сохранены.

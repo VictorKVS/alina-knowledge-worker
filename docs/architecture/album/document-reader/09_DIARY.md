@@ -57,3 +57,6 @@
 
 ## DR-DIARY-015 — 27.12.2026
 [O/SA/ARCH] Согласован DR-07. [DEV] Text-only PDF с pypdf 6.21.4, физическими страницами, отдельным повторным worker и SHA; PDF scan/blank/complex/limit не публикуются, UI различает page coverage и byte coverage. [QA] 73+30+6 PASS, 5/12 format PASS, 7 UNSUPPORTED, 12/12 generation; 14 новых reader tests, 3 browser проверки не выполнены, browser BLOCKED, итог REVIEW_REQUIRED/2. [Evidence](../../../../evals/reader/evidence/linux-pdf-20261227/REPORT.json). [S] Нет hard RAM cap или визуальной гарантии; [паспорт](IMPLEMENTATION_PDF_TEXT_V01.md). [ECON] 0 ₽ закупок. Далее Windows, потом DOCX.
+
+## DR-DIARY-016 — 27.12.2026
+[O/QA] Windows DR-07 подтверждён: [evidence](../../../../evals/reader/evidence/windows-pdf-20261227/REPORT.json), 128/135 PASS, 7 UNSUPPORTED, 12/12 генерация, 14/14 browser. PDF 192/192, 7/7 строк, 0.661129 s; scan OCR_REQUIRED; TXT load PASS. CRC/2 SHA, 103 unit IDs и canonical fixture сверены, REVIEW_REQUIRED/2 (пробелы форматов). [ARCH/SA] Далее DR-08 DOCX с локаторами частей/абзацев, порядком и диагностикой неподдерживаемой структуры. [DEV] Код не изменён. [ECON] Новых закупок для фиксации нет. Независимая квалификация открыта.

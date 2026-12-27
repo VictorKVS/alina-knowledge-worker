@@ -53,3 +53,5 @@ Windows -Load 98/98 PASS_SYNTHETIC: [отчёт](../../../../evals/reader/eviden
 Windows -Formats -Load: [результат](../../../../evals/reader/evidence/windows-formats-20261227/REPORT.json), 110/118 PASS, 8 UNSUPPORTED, все 12 контейнеров созданы. Gate REVIEW_REQUIRED/2. Следующий этап DR-07 PDF text, далее DR-08 DOCX, DR-09 OCR; без изменения эталона и с повтором всех сценариев.
 
 DR-07 реализован в ограниченном text-layer пилоте: [паспорт](IMPLEMENTATION_PDF_TEXT_V01.md), [evidence](../../../../evals/reader/evidence/linux-pdf-20261227/REPORT.json). Linux 73+30+6 PASS, форматы 5/12, 7 unsupported, browser BLOCKED. Windows и независимая квалификация открыты; OCR/complex PDF, G1b не закрыты. Следующий DR-08 после Windows.
+
+Windows DR-07: [отчёт](../../../../evals/reader/evidence/windows-pdf-20261227/REPORT.json), 128/135 PASS, browser 14/14, 5/12 format PASS, 7 unsupported, REVIEW_REQUIRED/2. Узкий синтетический text-layer gate подтверждён на двух ОС; G1b/real corpus/OCR/qualification открыты. Следующий DR-08.

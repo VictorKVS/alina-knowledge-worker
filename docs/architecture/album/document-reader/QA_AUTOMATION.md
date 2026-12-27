@@ -67,3 +67,5 @@ Windows предыдущего профиля 98/98, [evidence](../../../../eval
 Windows DR-QA-FORMAT-001 подтверждён: [отчёт](../../../../evals/reader/evidence/windows-formats-20261227/REPORT.json). 59+30+11+6+4 PASS, 8/12 format UNSUPPORTED, 118 сценариев выполнены; статус REVIEW_REQUIRED/2. Проверены CRC, 2 SHA, 89 unit IDs, manifest/fixture и canonical hash. Пробелы форматов не считаются успешным чтением. Следующий шаг DR-07.
 
 DR-07: 14 новых reader tests, 3 новых browser checks; 73 reader + 30 reporting + 14 browser + 6 load + 12 format = 135 сценариев в полном профиле. Linux 73/73 + 30/30 + 6/6, 5/12 format, 7 unsupported, browser BLOCKED, REVIEW_REQUIRED/2. [Evidence](../../../../evals/reader/evidence/linux-pdf-20261227/REPORT.json), [паспорт](IMPLEMENTATION_PDF_TEXT_V01.md).
+
+Windows DR-07: 73+30+14+6+5=128/135 PASS; 7 format UNSUPPORTED, REVIEW_REQUIRED/2. [Отчёт](../../../../evals/reader/evidence/windows-pdf-20261227/REPORT.json), CRC/2 SHA, 103 unit IDs, manifest/fixture/canonical hash сверены. Браузер 14/14; новый PDF-профиль прошёл синтетический сценарий. Далее DR-08.
