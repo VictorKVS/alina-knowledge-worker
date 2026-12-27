@@ -23,7 +23,7 @@ EXPECTED_BROWSER = {
     "token_removed_from_address", "utf8_text_visible", "markup_inert",
     "coverage_100", "sha_matches", "download_exact_text",
     "ambiguous_encoding_review", "cp1251_retry", "no_external_requests",
-    "no_page_errors", "reload_without_token_denied",
+    "no_page_errors", "reload_without_token_denied", "pdf_page_preview", "pdf_export_gate", "pdf_scan_refused",
 }
 
 
@@ -127,7 +127,7 @@ def classify_unit(raw, expected, code):
 BROWSER_STAGES = {"preflight", "playwright_probe", "smoke_import", "server_start",
                   "playwright_start", "browser_launch", "page_create", "page_navigation",
                   "utf8_upload", "utf8_ready", "export_download", "export_decode",
-                  "cp1251_upload", "cp1251_review", "cp1251_retry", "page_reload", "result_write"}
+                  "cp1251_upload", "cp1251_review", "cp1251_retry", "pdf_upload", "pdf_export", "pdf_scan", "page_reload", "result_write"}
 BROWSER_ERROR_KINDS = {"TimeoutError", "Error", "TargetClosedError", "OSError",
                        "PermissionError", "FileNotFoundError", "ModuleNotFoundError",
                        "ImportError", "ValueError", "JSONDecodeError", "KeyError",
@@ -258,10 +258,11 @@ def classify_formats(raw, code):
                 r.get("source_sha_match") is not True or not isinstance(m,dict) or
                 m.get("normalized_equal") is not True or m.get("missing_line_ids")!=[] or
                 m.get("critical_lines_found")!=len(gold["critical_lines"]) or
-                (r["id"] in TXT_CASES and m.get("exact_text") is not True)):
+                (r["id"] in TXT_CASES and m.get("exact_text") is not True) or
+                (r["id"]=="PDF_TEXT" and r.get("pdf_page_gate") is not True) or r["id"]=="PDF_SCAN"):
                 return {"status":"ERROR","reason":"invalid_format_pass"}
         if status=="UNSUPPORTED" and (r["id"] in TXT_CASES or r.get("generation")!="PASS" or
-           r.get("reader_error")!="UNSUPPORTED_FORMAT" or r.get("safe_rejection") is not True or r.get("gate")=="READY"):
+           (r.get("reader_error")!="UNSUPPORTED_FORMAT" and not (r["id"]=="PDF_SCAN" and r.get("reader_error")=="PDF_OCR_REQUIRED")) or r.get("safe_rejection") is not True or r.get("gate")=="READY"):
             return {"status":"ERROR","reason":"invalid_format_rejection"}
     count={k:sum(r["status"]==k for r in rows) for k in sorted(states)}
     expected_code=1 if count["FAIL"] or count["ERROR"] else 2 if count["UNSUPPORTED"] or count["BLOCKED"] else 0

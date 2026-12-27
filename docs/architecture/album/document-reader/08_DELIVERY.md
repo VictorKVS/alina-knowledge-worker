@@ -51,3 +51,5 @@ Windows QA 87/87 PASS_SYNTHETIC по [пакету владельца](../../../
 Windows -Load 98/98 PASS_SYNTHETIC: [отчёт](../../../../evals/reader/evidence/windows-load-20261227/REPORT.json). [DR-QA-FORMAT-001](FORMAT_TEST_PROTOCOL.md) — автоматическая генерация 12 контейнеров и прогон исходных форматов через reader. Linux 4/12 чтение; 8 неподдержанных, разработка адаптеров открыта. Windows нового профиля предстоит.
 
 Windows -Formats -Load: [результат](../../../../evals/reader/evidence/windows-formats-20261227/REPORT.json), 110/118 PASS, 8 UNSUPPORTED, все 12 контейнеров созданы. Gate REVIEW_REQUIRED/2. Следующий этап DR-07 PDF text, далее DR-08 DOCX, DR-09 OCR; без изменения эталона и с повтором всех сценариев.
+
+DR-07 реализован в ограниченном text-layer пилоте: [паспорт](IMPLEMENTATION_PDF_TEXT_V01.md), [evidence](../../../../evals/reader/evidence/linux-pdf-20261227/REPORT.json). Linux 73+30+6 PASS, форматы 5/12, 7 unsupported, browser BLOCKED. Windows и независимая квалификация открыты; OCR/complex PDF, G1b не закрыты. Следующий DR-08 после Windows.

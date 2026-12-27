@@ -61,5 +61,5 @@ class FormatTests(unittest.TestCase):
         self.assertEqual(set(x["id"] for x in result["rows"]),set(CASES))
         stage=classify_formats(result,2)
         self.assertEqual(stage["status"],"BLOCKED")
-        self.assertEqual(stage["passed"],4)
+        self.assertEqual(stage["passed"],5)
         self.assertEqual(classify_formats(result,0)["status"],"FAIL")

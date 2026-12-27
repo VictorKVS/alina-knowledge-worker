@@ -81,6 +81,24 @@ def run(chromium, out, channel=None, on_stage=lambda _: None):
                     page.locator("#run").click()
                     expect_status(page, "ready")
                     checks["cp1251_retry"] = page.locator(".block pre").first.text_content() == old
+                    from evals.reader.format_probe import generate, FIXTURE
+                    gold = json.loads(FIXTURE.read_text(encoding="utf-8"))["text"]
+                    pdf = generate("PDF_TEXT",gold)
+                    on_stage("pdf_upload")
+                    page.locator("#file").set_input_files({"name":"gold.pdf","mimeType":"application/pdf","buffer":pdf})
+                    page.locator("#run").click()
+                    expect_status(page,"ready")
+                    checks["pdf_page_preview"] = page.locator(".block pre").first.text_content()==gold and "страница 1" in page.locator(".locator").first.inner_text() and page.locator("#coverage-label").inner_text()=="Покрытие страниц"
+                    on_stage("pdf_export")
+                    with page.expect_download() as downloaded:
+                        page.locator("#export").click()
+                    exported=json.loads(Path(downloaded.value.path()).read_text(encoding="utf-8"))
+                    checks["pdf_export_gate"] = exported["quality"]["page_coverage"]==1 and exported["quality"]["byte_coverage"] is None and exported["quality"]["repeat_extraction_match"] is True
+                    on_stage("pdf_scan")
+                    page.locator("#file").set_input_files({"name":"scan.pdf","mimeType":"application/pdf","buffer":generate("PDF_SCAN",gold)})
+                    page.locator("#run").click()
+                    expect_status(page,"error")
+                    checks["pdf_scan_refused"] = "OCR" in page.locator("#status").inner_text() and not page.locator("#results").is_visible()
                     checks["no_external_requests"] = not remote
                     checks["no_page_errors"] = not page_errors
                     on_stage("page_reload")

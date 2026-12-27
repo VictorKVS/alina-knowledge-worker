@@ -7,9 +7,16 @@ from .core import extract_text, ReaderError
 
 
 def main():
-    source, result, hint, max_chars = sys.argv[1:]
+    source, result, hint, max_chars, *formats = sys.argv[1:]
     try:
-        data = {"ok": True, "result": extract_text(Path(source), hint, int(max_chars))}
+        if formats == ["pdf"]:
+            from .pdf_text import extract_pdf
+            payload = extract_pdf(Path(source), hint, int(max_chars))
+        elif not formats:
+            payload = extract_text(Path(source), hint, int(max_chars))
+        else:
+            raise ReaderError("UNSUPPORTED_FORMAT")
+        data = {"ok": True, "result": payload}
     except ReaderError as exc:
         data = {"ok": False, "code": exc.code, "review": exc.review}
     except Exception:

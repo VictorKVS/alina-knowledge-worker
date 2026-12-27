@@ -54,3 +54,6 @@
 
 ## DR-DIARY-014 — 27.12.2026
 [O/QA] Получен Windows cross-format отчёт, [evidence](../../../../evals/reader/evidence/windows-formats-20261227/REPORT.json): 110/118 PASS, 8 безопасных UNSUPPORTED, 12/12 генерация, REVIEW_REQUIRED/2. Контрольные суммы, состав unit tests и эталон сверены; тестовый стенд воспроизводит исходный Linux результат. [SA/ARCH] Следующая задача DR-07 — PDF text, отдельный отказ при отсутствии текстового слоя; сохранить GOLD-001, исходные bytes и локаторы страниц, не выдавать пустой PDF за прочитанный. [DEV] Код reader не изменён. [ECON] Новых закупок не требуется для фиксации evidence. [QA] Следующий полный прогон после нового адаптера; реальный корпус и независимая квалификация открыты.
+
+## DR-DIARY-015 — 27.12.2026
+[O/SA/ARCH] Согласован DR-07. [DEV] Text-only PDF с pypdf 6.21.4, физическими страницами, отдельным повторным worker и SHA; PDF scan/blank/complex/limit не публикуются, UI различает page coverage и byte coverage. [QA] 73+30+6 PASS, 5/12 format PASS, 7 UNSUPPORTED, 12/12 generation; 14 новых reader tests, 3 browser проверки не выполнены, browser BLOCKED, итог REVIEW_REQUIRED/2. [Evidence](../../../../evals/reader/evidence/linux-pdf-20261227/REPORT.json). [S] Нет hard RAM cap или визуальной гарантии; [паспорт](IMPLEMENTATION_PDF_TEXT_V01.md). [ECON] 0 ₽ закупок. Далее Windows, потом DOCX.

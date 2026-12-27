@@ -51,10 +51,10 @@ class ReaderService:
         # Capability registry only for this server process. Old disk data are not re-exposed.
         self.jobs: dict[str, dict] = {}
 
-    def _run_worker(self, source: Path, result: Path, hint: str) -> dict:
+    def _run_worker(self, source: Path, result: Path, hint: str, format_name="txt") -> dict:
         try:
             proc = subprocess.run([sys.executable, "-B", "-m", "src.alina_reader.worker",
-                                   str(source), str(result), hint, str(self.max_chars)],
+                                   str(source), str(result), hint, str(self.max_chars)] + (["pdf"] if format_name=="pdf" else []),
                                   cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL, timeout=self.timeout, check=False)
         except subprocess.TimeoutExpired:
@@ -71,7 +71,8 @@ class ReaderService:
             # Trust only the closed list of safe codes, not arbitrary worker error text.
             code = outcome.get("code")
             allowed_review = {"ENCODING_UNKNOWN", "ENCODING_INVALID", "ENCODING_CONFLICT",
-                              "EMPTY_INPUT", "LIMIT_EXCEEDED"}
+                              "EMPTY_INPUT", "LIMIT_EXCEEDED", "PDF_DEPENDENCY_MISSING", "PDF_ENCRYPTED",
+                              "PDF_COMPLEX_CONTENT", "PDF_OCR_REQUIRED", "PDF_TEXT_INVALID", "PDF_INVALID"}
             allowed_block = {"UNSUPPORTED_FORMAT", "BINARY_OR_CONTROL_CONTENT", "WORKER_FAILED"}
             if isinstance(code, str) and code in allowed_review | allowed_block:
                 raise ReaderError(code, review=code in allowed_review)
@@ -98,6 +99,7 @@ class ReaderService:
         started = time.monotonic()
         sha = None
         active = 0
+        format_name = extension.lower().lstrip(".")
 
         def mark(index, status, reason=None):
             step = steps[index]
@@ -117,7 +119,7 @@ class ReaderService:
 
         def publish_meta(status, gate, error=None):
             meta = {"schema": "alina.reader.run.v0.1", "run_id": run_id, "status": status,
-                    "gate": gate, "trace": trace, "steps": steps, "scope": "SINGLE_USER_LOCAL_TXT_PILOT",
+                    "gate": gate, "trace": trace, "steps": steps, "scope": "SINGLE_USER_LOCAL_PDF_PILOT" if format_name=="pdf" else "SINGLE_USER_LOCAL_TXT_PILOT",
                     "reader_version": VERSION, "created_at": utc(), "source_sha256": sha,
                     "elapsed_ms": round((time.monotonic()-started)*1000),
                     "error": error, "qualification": "NOT_PERFORMED"}
@@ -125,29 +127,36 @@ class ReaderService:
 
         try:
             begin(0)
-            if extension.lower() != ".txt":
+            if extension.lower() not in (".txt",".pdf"):
                 raise ReaderError("UNSUPPORTED_FORMAT")
             if hint not in CODECS:
                 raise ReaderError("ENCODING_INVALID", review=True)
             source = staging / "original.bin"
             sha = snapshot(stream, source, size, self.max_bytes)
-            detected, bom = detect_codec(source, hint)
+            if format_name=="pdf":
+                from .pdf_text import check_header
+                check_header(source)
+                if hint!="auto":
+                    raise ReaderError("ENCODING_INVALID",review=True)
+                detected,bom="PDF_TEXT_LAYER",b""
+            else:
+                detected, bom = detect_codec(source, hint)
             done(0)
             begin(1)
-            passport = {"source_version_id": run_id, "sha256": sha, "format": "txt",
+            passport = {"source_version_id": run_id, "sha256": sha, "format": format_name,
                         "author": {"state": "unknown", "value": None},
                         "language": {"state": "unknown", "value": None},
                         "encoding_candidate": detected, "bom_hex": bom.hex()}
             done(1)
             begin(2)
-            plan = {"plan_id": run_id + "-P", "version": VERSION, "adapter": "strict-codec",
+            plan = {"plan_id": run_id + "-P", "version": VERSION, "adapter": "pypdf-text-v1" if format_name=="pdf" else "strict-codec",
                     "encoding_hint": hint, "max_bytes": self.max_bytes,
                     "max_chars": self.max_chars, "worker_timeout_s": self.timeout,
                     "mode": "pilot", "model": None}
             done(2)
             begin(3)
             worker_out = staging / "worker.json"
-            payload = self._run_worker(source, worker_out, hint)
+            payload = self._run_worker(source, worker_out, hint, "pdf") if format_name=="pdf" else self._run_worker(source, worker_out, hint)
             done(3)
             begin(4)
             # Structural inspection before mechanical gate.
@@ -162,7 +171,14 @@ class ReaderService:
                    "processing_plan": plan, "extraction": payload}
             done(5)
             begin(6)
-            coverage = verify_result(source, payload, sha, self.max_chars)
+            if format_name=="pdf":
+                from .pdf_text import verify_pdf
+                second = staging/"worker-repeat.json"
+                repeated = self._run_worker(source, second, hint, "pdf")
+                coverage = verify_pdf(source,payload,repeated,sha,self.max_chars)
+                second.unlink()
+            else:
+                coverage = verify_result(source, payload, sha, self.max_chars)
             rep["quality"] = coverage
             rep_digest = hashlib.sha256(canonical_bytes(rep)).hexdigest()
             done(6)
@@ -170,7 +186,7 @@ class ReaderService:
             receipt = {"representation_id": rep["representation_id"], "run_id": run_id,
                        "source_sha256": sha, "representation_sha256": rep_digest,
                        "schema": rep["schema"], "gate": "READY", "commit_method": "atomic_directory_rename",
-                       "scope": "LEXICAL_EXACT_BYTES_ONLY", "created_at": utc()}
+                       "scope": coverage["scope"], "created_at": utc()}
             # Internal files are not HTTP-accessible paths.
             write_json(staging / "representation.json", rep)
             write_json(staging / "receipt.json", receipt)
@@ -184,7 +200,9 @@ class ReaderService:
                                     "elapsed_ms": round((time.monotonic()-started)*1000)}]
             meta.update({"receipt": receipt, "encoding": payload["encoding"], "bytes": size,
                          "characters": coverage["characters"], "lines": coverage["lines"],
-                         "blocks": coverage["processed_units"], "coverage": coverage["byte_coverage"]})
+                         "blocks": len(payload["blocks"]), "coverage": coverage["page_coverage"] if format_name=="pdf" else coverage["byte_coverage"]})
+            if format_name=="pdf":
+                meta.update(coverage_kind="pages", pages=payload["page_count"])
             write_json(staging / "run.json", meta)
             # Publish whole completed directory before returning READY.
             # fsync files + same-volume rename; no power-loss durability claim.

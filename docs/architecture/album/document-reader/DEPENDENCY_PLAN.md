@@ -43,3 +43,6 @@ F:\FATHER_KNOWLEDGE — пользовательский корпус, не пр
 
 ## 6. Инвентаризация Windows — 26.12.2026
 [DEV-LIB-001 Windows evidence](WINDOWS_INVENTORY_20261226.md): Python 3.12.10, pypdf 7.1.0 вне объявленного диапазона; Pillow 12.3.0 в диапазоне; psutil 7.2.2 обнаружен; три пакета не найдены в данном Python; Tesseract/FFmpeg не обнаружены Get-Command. Реестр сохраняет статусы допуска. G1a/G1b — без новых обязательных пакетов; Windows smoke ещё NOT_RUN.
+
+## DR-07 — узкий допуск для испытаний 27.12.2026
+pypdf 6.21.4 закреплён в отдельном requirements/reader-pdf.txt по реально испытанному Linux окружению, не в глобальном Python. Pillow/reportlab остаются QA генератором, не OCR. Пилотная версия не квалифицирована по CVE/лицензиям; G1b и G2 полного scope открыты. [Паспорт](IMPLEMENTATION_PDF_TEXT_V01.md) и [отчёт](../../../../evals/reader/evidence/linux-pdf-20261227/REPORT.json).

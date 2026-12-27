@@ -3,7 +3,7 @@ LIB-01,codecs / io / hashlib,stdlib,G1a-G1b,USED_IN_TXT_PILOT,Python 3.11+ targe
 LIB-02,sqlite3,stdlib module,G1b,CANDIDATE,NOT_PINNED,job queue and transaction receipts,https://docs.python.org/3.12/library/sqlite3.html,crash recovery and lease,UNKNOWN,NOT_CHECKED
 LIB-03,pathlib / os / shutil,stdlib,G1b,CANDIDATE,Python 3.11+ target,spool and quota accounting,https://docs.python.org/3.12/library/shutil.html,bounded I/O and disk full,UNKNOWN,NOT_CHECKED
 LIB-04,psutil,python package,G1b,OPTIONAL_CANDIDATE,NOT_PINNED,memory and process telemetry not resource enforcement,https://psutil.readthedocs.io/,compare telemetry on Windows,7.2.2,FOUND_OPTIONAL
-LIB-05,pypdf,python package,G2,DECLARED_EXISTING,>=5 <7,PDF text layer extraction,https://pypdf.readthedocs.io/,digital PDF coverage and worker memory,7.1.0,OUTSIDE_DECLARED_RANGE
+LIB-05,pypdf,python package,G2,USED_IN_BOUNDED_PDF_PILOT,6.21.4 (QA pin),PDF text layer extraction only,https://pypdf.readthedocs.io/,page coverage and repeat extraction; RAM and production qualification open,7.1.0,GLOBAL_INVENTORY_ONLY_QA_VENV_NOT_RUN
 LIB-06,pypdfium2,python package,G2,DECLARED_EXISTING,>=4 <6,PDF page rendering,https://pypdfium2.readthedocs.io/,pixel limit and rendering parity,NOT_FOUND,NOT_FOUND_IN_PY312
 LIB-07,Pillow,python package,G2,DECLARED_EXISTING,>=10 <13,image handling and limits,https://pillow.readthedocs.io/,decompression limits,12.3.0,INSIDE_DECLARED_RANGE
 LIB-08,reportlab,python dev package,G2,DECLARED_EXISTING,>=4 <5,synthetic golden PDF generation,https://docs.reportlab.com/,fixture reproducibility,NOT_FOUND,NOT_FOUND_IN_PY312
