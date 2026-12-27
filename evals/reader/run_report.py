@@ -235,6 +235,52 @@ def load_child(out):
     return 0 if verify_rows(result["rows"]) else 1
 
 
+def classify_formats(raw, code):
+    from evals.reader.format_probe import CASES, TXT_CASES, FIXTURE, digest
+    if not isinstance(raw,dict) or raw.get("profile")!="DR-QA-FORMAT-001":
+        return {"status":"ERROR","reason":"missing_or_invalid_format_report"}
+    rows=raw.get("rows")
+    gold=json.loads(FIXTURE.read_text(encoding="utf-8"))
+    if (not isinstance(rows,list) or len(rows)!=len(CASES) or
+        any(not isinstance(r,dict) or r.get("id") not in CASES for r in rows) or
+        len({r["id"] for r in rows})!=len(CASES) or
+        raw.get("fixture_sha256")!=digest(FIXTURE.read_bytes()) or
+        raw.get("canonical_utf8_sha256")!=digest(gold["text"].encode("utf-8"))):
+        return {"status":"ERROR","reason":"format_case_set_or_fixture_mismatch"}
+    states={"PASS","UNSUPPORTED","BLOCKED","FAIL","ERROR"}
+    for r in rows:
+        status=r.get("status")
+        if status not in states:
+            return {"status":"ERROR","reason":"invalid_format_status"}
+        if status=="PASS":
+            m=r.get("comparison")
+            if (r.get("generation")!="PASS" or r.get("gate")!="READY" or
+                r.get("source_sha_match") is not True or not isinstance(m,dict) or
+                m.get("normalized_equal") is not True or m.get("missing_line_ids")!=[] or
+                m.get("critical_lines_found")!=len(gold["critical_lines"]) or
+                (r["id"] in TXT_CASES and m.get("exact_text") is not True)):
+                return {"status":"ERROR","reason":"invalid_format_pass"}
+        if status=="UNSUPPORTED" and (r["id"] in TXT_CASES or r.get("generation")!="PASS" or
+           r.get("reader_error")!="UNSUPPORTED_FORMAT" or r.get("safe_rejection") is not True or r.get("gate")=="READY"):
+            return {"status":"ERROR","reason":"invalid_format_rejection"}
+    count={k:sum(r["status"]==k for r in rows) for k in sorted(states)}
+    expected_code=1 if count["FAIL"] or count["ERROR"] else 2 if count["UNSUPPORTED"] or count["BLOCKED"] else 0
+    status="FAIL" if expected_code==1 or code!=expected_code else "BLOCKED" if expected_code==2 else "PASS"
+    return {"status":status,"reason":None if status=="PASS" else "format_deficiencies_or_generation_blockers",
+            "expected":len(CASES),"passed":count["PASS"],"counts":count,
+            "fixture_sha256":raw["fixture_sha256"],"canonical_utf8_sha256":raw["canonical_utf8_sha256"],
+            "generator_dependencies":raw.get("generator_dependencies",{}),"cases":rows,
+            "scope":"SYNTHETIC_ORIGINAL_FORMAT_SERVICE"}
+
+
+def formats_child(out):
+    from evals.reader.format_probe import run_suite
+    result=run_suite()
+    write_json(out,result)
+    states={r["status"] for r in result["rows"]}
+    return 1 if states & {"FAIL","ERROR"} else 2 if states & {"UNSUPPORTED","BLOCKED"} else 0
+
+
 def gate(stages, before, after):
     if any(v["status"] in {"FAIL", "ERROR"} for v in stages.values()):
         return "FAIL", 1
@@ -261,6 +307,18 @@ def render_report(report):
         load_table = ("<h2>Синтетическая нагрузка</h2><table><thead><tr><th>Тест</th><th>Символы</th>"
                       "<th>Тело, байт</th><th>Чтение, с</th><th>Сверка, с</th><th>Пик RSS probe, байт</th>"
                       "<th>Файлы, байт</th><th>Результат</th></tr></thead><tbody>"+detail+"</tbody></table>")
+    format_table=""
+    format_rows=report["stages"].get("formats",{}).get("cases",[])
+    if format_rows:
+        detail="".join("<tr>"+"".join("<td>"+html.escape(str(v))+"</td>" for v in
+            (r["id"],r["generation"],r.get("input_bytes","—"),r.get("read_s","—"),r["status"],
+             r.get("reader_error") or r.get("reason") or "—",
+             (r.get("comparison") or {}).get("character_similarity","—"),
+             (r.get("comparison") or {}).get("missing_line_ids","—")))+"</tr>" for r in format_rows)
+        format_table=("<h2>Один документ — разные форматы</h2><table><thead><tr>"
+                      "<th>Формат</th><th>Генерация</th><th>Байт</th><th>Чтение, с</th>"
+                      "<th>Результат</th><th>Причина</th><th>Сходство 0–1</th><th>Пропущенные строки</th>"
+                      "</tr></thead><tbody>"+detail+"</tbody></table><p>—: текст не получен или метрика не измерена.</p>")
     return f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>ALINA — отчёт испытаний</title>
 <style>body{{font:16px system-ui;max-width:980px;margin:40px auto;padding:0 20px;color:#243345}}h1{{font-size:30px}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ccd5de;padding:12px;text-align:left}}code{{overflow-wrap:anywhere}}.note{{background:#eef3f8;padding:18px}}</style>
 <h1>ALINA — автоматизированные испытания</h1><h2>{html.escape(report["status"])}</h2>
@@ -268,6 +326,7 @@ def render_report(report):
 <p>Чистое дерево: {html.escape(str(report["git_before"]["clean"]))}; Python {html.escape(report["python"])}; {html.escape(report["system"])}</p>
 <table><thead><tr><th>Этап</th><th>Статус</th><th>Успех / всего</th><th>Причина</th></tr></thead><tbody>{rows}</tbody></table>
 {load_table}
+{format_table}
 <p class="note">Только синтетические испытания. Реальные документы, производственная нагрузка и независимая квалификация не проверялись. Полные локальные логи не вложены в ZIP. Код завершения: {report["exit_code"]}.</p></html>"""
 
 
@@ -286,7 +345,7 @@ def bundle(out, report):
     tmp.replace(out / "REPORT_BUNDLE.zip")
 
 
-def run(run_id, skip_browser=False, load=False):
+def run(run_id, skip_browser=False, load=False, formats=False):
     if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}", run_id):
         raise ValueError("invalid run ID")
     out = ROOT / "data" / "reader-test-evidence" / run_id
@@ -314,6 +373,13 @@ def run(run_id, skip_browser=False, load=False):
             print("RUN: load (six sequential synthetic cases)",flush=True)
             raw, code, problem=child(out,"load",2100)
             stages["load"]={"status":"ERROR","reason":problem} if problem else classify_load(raw,code)
+    if formats:
+        if any(stages[k]["status"] != "PASS" for k in ("reader","reporting")):
+            stages["formats"]={"status":"NOT_RUN","reason":"unit_gate_failed"}
+        else:
+            print("RUN: formats (GOLD-001 original containers)",flush=True)
+            raw,code,problem=child(out,"formats",240)
+            stages["formats"]={"status":"ERROR","reason":problem} if problem else classify_formats(raw,code)
     after = git_state()
     status, code = gate(stages, before, after)
     report = {"schema":"alina.reader.qa.v1", "run_id":run_id, "scope":"SYNTHETIC_LOCAL",
@@ -343,15 +409,17 @@ def main():
     parser.add_argument("--run-id", default=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"-"+uuid.uuid4().hex[:8])
     parser.add_argument("--skip-browser", action="store_true")
     parser.add_argument("--load", action="store_true")
-    parser.add_argument("--child", choices=("reader","reporting","browser","load"))
+    parser.add_argument("--formats", action="store_true")
+    parser.add_argument("--child", choices=("reader","reporting","browser","load","formats"))
     parser.add_argument("--child-out", type=Path)
     args = parser.parse_args()
     if args.child:
         if not args.child_out:
             parser.error("--child-out required")
         if args.child=="load": return load_child(args.child_out)
+        if args.child=="formats": return formats_child(args.child_out)
         return browser_child(args.child_out) if args.child == "browser" else unit_child(args.child_out, args.child)
-    return run(args.run_id, args.skip_browser, args.load)
+    return run(args.run_id, args.skip_browser, args.load, args.formats)
 
 
 if __name__ == "__main__":

@@ -60,3 +60,6 @@ flowchart TD
 
 ## Профиль DR-QA-LOAD-001
 [Паспорт и измерения](LOAD_TEST_PROTOCOL.md). Опциональный -Load запускает 6 последовательных synthetic cases и добавляет метрики в тот же ZIP. 59+22+6 PASS Linux, browser BLOCKED exit 2; Windows -Load NOT_RUN.
+
+## DR-QA-FORMAT-001
+Windows предыдущего профиля 98/98, [evidence](../../../../evals/reader/evidence/windows-load-20261227/REPORT.json). Новый -Formats добавляет 12 случаев и 8 тестов отчётности: 59 reader + 30 reporting + 11 browser + 6 load (если -Load) + 12 format cases = 118 проверок/сценариев при полном прогоне. Не ожидать 118 PASS до реализации адаптеров. [Паспорт](FORMAT_TEST_PROTOCOL.md).

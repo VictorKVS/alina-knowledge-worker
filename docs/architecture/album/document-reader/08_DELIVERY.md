@@ -47,3 +47,5 @@ DEV-G1 — первое практическое действие: реализ�
 Windows QA 87/87 PASS_SYNTHETIC по [пакету владельца](../../../../evals/reader/evidence/windows-gold-20261227/REPORT.json). Браузерный сценарий закрыт в ограниченном синтетическом scope; real corpus/load/qualification открыты. Следующий контроль — объёмные испытания DR-19/21.
 
 [DR-QA-LOAD-001](LOAD_TEST_PROTOCOL.md): baseline 6/6 Linux, 5 млн символов exact, сверхлимит отказ; Windows -Load NOT_RUN. DR-19/21 не реализованы.
+
+Windows -Load 98/98 PASS_SYNTHETIC: [отчёт](../../../../evals/reader/evidence/windows-load-20261227/REPORT.json). [DR-QA-FORMAT-001](FORMAT_TEST_PROTOCOL.md) — автоматическая генерация 12 контейнеров и прогон исходных форматов через reader. Linux 4/12 чтение; 8 неподдержанных, разработка адаптеров открыта. Windows нового профиля предстоит.

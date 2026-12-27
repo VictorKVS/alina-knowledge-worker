@@ -1,0 +1,211 @@
+"""DR-QA-FORMAT-001: generate one synthetic document in multiple containers.
+
+Inputs are generated locally; the real ReaderService receives the original
+format, not a pre-extracted TXT. No external conversion services or LLM.
+"""
+from __future__ import annotations
+
+import codecs
+import difflib
+import hashlib
+import html
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import time
+import zipfile
+import importlib.metadata
+
+from src.alina_reader.service import ReaderService
+from src.alina_reader.core import ReaderError
+
+FIXTURE = Path(__file__).with_name("fixtures") / "GOLD-001.json"
+CASES = {
+    "TXT_UTF8": (".txt", "auto"), "TXT_UTF8_BOM": (".txt", "auto"),
+    "TXT_CP1251": (".txt", "cp1251"), "TXT_UTF16LE": (".txt", "auto"),
+    "DOCX": (".docx", "auto"), "RTF": (".rtf", "auto"),
+    "HTML": (".html", "auto"), "EPUB": (".epub", "auto"),
+    "PDF_TEXT": (".pdf", "auto"), "PDF_SCAN": (".pdf", "auto"),
+    "PNG": (".png", "auto"), "JPEG": (".jpg", "auto"),
+}
+TXT_CASES = {k for k in CASES if k.startswith("TXT_")}
+READ_ERRORS = {"UNSUPPORTED_FORMAT", "ENCODING_UNKNOWN", "ENCODING_INVALID",
+               "ENCODING_CONFLICT", "BINARY_OR_CONTROL_CONTENT", "EMPTY_INPUT",
+               "LIMIT_EXCEEDED", "WORKER_TIMEOUT", "WORKER_FAILED",
+               "STORE_OR_RUNTIME_ERROR", "PROVENANCE_OR_COVERAGE_INVALID"}
+
+
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def archive(files):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, content in files.items():
+            entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            z.writestr(entry, content)
+    return out.getvalue()
+
+
+def font_path():
+    windir = Path(os.environ.get("WINDIR", "C:/Windows"))
+    candidates = [windir/"Fonts"/"arial.ttf",
+                  Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+                  Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf")]
+    for path in candidates:
+        if path.is_file():
+            return path
+    raise FileNotFoundError("font_missing")
+
+
+def make_image(text):
+    from PIL import Image, ImageDraw, ImageFont
+    font = ImageFont.truetype(str(font_path()), 30)
+    lines = text.splitlines()
+    width = max(int(font.getlength(line)) for line in lines) + 100
+    image = Image.new("RGB", (max(width, 1200), 80 + 52*len(lines)), "white")
+    draw = ImageDraw.Draw(image)
+    for i, line in enumerate(lines):
+        draw.text((40, 32+52*i), line, font=font, fill="black")
+    return image
+
+
+def generate(case, text):
+    lines = text.splitlines()
+    paragraphs = "".join("<p>"+html.escape(line)+"</p>" for line in lines)
+    if case == "TXT_UTF8":
+        return text.encode("utf-8")
+    if case == "TXT_UTF8_BOM":
+        return codecs.BOM_UTF8 + text.encode("utf-8")
+    if case == "TXT_CP1251":
+        return text.encode("cp1251")
+    if case == "TXT_UTF16LE":
+        return codecs.BOM_UTF16_LE + text.encode("utf-16-le")
+    if case == "HTML":
+        return ('<!doctype html><html lang="ru"><meta charset="utf-8"><body>'+paragraphs+"</body></html>").encode()
+    if case == "RTF":
+        def rtf(s):
+            units = s.encode("utf-16-le")
+            return "".join(chr(n) if 32<=n<127 and n not in (92,123,125) else
+                           r"\u"+str(n if n<32768 else n-65536)+"?"
+                           for n in (int.from_bytes(units[i:i+2],"little") for i in range(0,len(units),2)))
+        return (r"{\rtf1\ansi\uc1 " + r"\par ".join(rtf(line) for line in lines) + r"\par}").encode("ascii")
+    if case == "DOCX":
+        w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        body = "".join('<w:p><w:r><w:t xml:space="preserve">'+html.escape(line)+'</w:t></w:r></w:p>' for line in lines)
+        return archive({
+            "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+            "_rels/.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+            "word/document.xml": f'<w:document xmlns:w="{w}"><w:body>{body}</w:body></w:document>'})
+    if case == "EPUB":
+        return archive({
+            "mimetype": "application/epub+zip",
+            "META-INF/container.xml": '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+            "book.opf": '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:alina:gold001</dc:identifier><dc:title>GOLD-001</dc:title><dc:language>ru</dc:language><meta property="dcterms:modified">2026-12-27T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="doc" href="doc.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="doc"/></spine></package>',
+            "nav.xhtml": '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol><li><a href="doc.xhtml">GOLD-001</a></li></ol></nav></body></html>',
+            "doc.xhtml": '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>GOLD-001</title></head><body>'+paragraphs+'</body></html>'})
+    out = io.BytesIO()
+    if case in {"PNG", "JPEG"}:
+        make_image(text).save(out, format=case, **({"quality":95} if case=="JPEG" else {}))
+    elif case in {"PDF_TEXT","PDF_SCAN"}:
+        from reportlab.pdfgen import canvas
+        from reportlab.lib.utils import ImageReader
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+        if case == "PDF_TEXT":
+            pdfmetrics.registerFont(TTFont("GoldFont", str(font_path())))
+            c = canvas.Canvas(out, pagesize=(595,842), invariant=1)
+            c.setFont("GoldFont", 12)
+            for i,line in enumerate(lines):
+                c.drawString(35, 800-i*24, line)
+        else:
+            image = make_image(text)
+            c = canvas.Canvas(out, pagesize=(595,842), invariant=1)
+            c.drawImage(ImageReader(image), 20, 842-20-555*image.height/image.width,
+                        width=555, height=555*image.height/image.width)
+        c.showPage()
+        c.save()
+    else:
+        raise ValueError("unknown case")
+    return out.getvalue()
+
+
+def compare(text, actual, critical):
+    # Only newline conventions and one terminal line break may differ in
+    # structured formats. Exact TXT is checked independently.
+    def normalized(s):
+        return s.replace("\r\n","\n").replace("\r","\n").removesuffix("\n")
+    a,b = normalized(text),normalized(actual)
+    seq = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    edits = {k:0 for k in ("deleted","inserted","replaced_expected","replaced_actual")}
+    for op,i,j,k,l in seq.get_opcodes():
+        if op == "delete": edits["deleted"] += j-i
+        elif op == "insert": edits["inserted"] += l-k
+        elif op == "replace":
+            edits["replaced_expected"] += j-i
+            edits["replaced_actual"] += l-k
+    found = [i+1 for i,line in enumerate(critical) if line in b.splitlines()]
+    return {"exact_text":text==actual,"normalized_equal":a==b,
+            "expected_characters":len(text),"actual_characters":len(actual),
+            "character_similarity":round(seq.ratio(),6),"critical_lines_found":len(found),
+            "critical_lines_total":len(critical),"missing_line_ids":[i+1 for i in range(len(critical)) if i+1 not in found],
+            "edits":edits,"text_sha256":digest(actual.encode("utf-8"))}
+
+
+def run_case(case, gold, folder):
+    extension,hint = CASES[case]
+    row = {"id":case,"extension":extension,"encoding_hint":hint,"generation":"NOT_RUN",
+           "status":"ERROR","reader_error":None,"comparison":None}
+    start = time.perf_counter()
+    try:
+        raw = generate(case,gold["text"])
+    except (ImportError,FileNotFoundError):
+        return dict(row,generation="BLOCKED",status="BLOCKED",reason="fixture_dependency_or_font_missing")
+    except Exception:
+        return dict(row,generation="ERROR",reason="fixture_generation_failed")
+    row.update(generation="PASS",generation_s=round(time.perf_counter()-start,6),
+               input_sha256=digest(raw),input_bytes=len(raw))
+    source = folder/(case+extension)
+    source.write_bytes(raw)
+    root = folder/(case+"-store")
+    svc = ReaderService(root)
+    start=time.perf_counter()
+    meta=svc.read(io.BytesIO(source.read_bytes()),len(raw),extension,hint)
+    row.update(read_s=round(time.perf_counter()-start,6),gate=meta.get("gate"),
+               reader_error=meta.get("error") if meta.get("error") in READ_ERRORS else None)
+    if meta.get("gate")!="READY":
+        try:
+            svc.representation_bytes(meta["run_id"])
+            denied=False
+        except ReaderError:
+            denied=True
+        row["safe_rejection"]=denied and not (root/meta["run_id"]/"original.bin").exists() and not any(root.glob(".stage-*"))
+        row["status"]="UNSUPPORTED" if case not in TXT_CASES and row["reader_error"]=="UNSUPPORTED_FORMAT" and row["safe_rejection"] else "FAIL"
+        return row
+    rep=json.loads(svc.representation_bytes(meta["run_id"]))
+    actual="".join(block["raw_text"] for block in rep["extraction"]["blocks"])
+    m=compare(gold["text"],actual,gold["critical_lines"])
+    row.update(comparison=m,source_sha_match=meta.get("source_sha256")==digest(raw))
+    ok=(m["exact_text"] if case in TXT_CASES else m["normalized_equal"]) and not m["missing_line_ids"] and row["source_sha_match"]
+    if case in TXT_CASES:
+        ok=ok and meta.get("coverage")==1 and rep["quality"].get("roundtrip_sha256_match") is True
+    row["status"]="PASS" if ok else "FAIL"
+    return row
+
+
+def run_suite():
+    gold=json.loads(FIXTURE.read_text(encoding="utf-8"))
+    if gold["id"]!="GOLD-001" or gold["text"].splitlines()!=gold["critical_lines"]:
+        raise ValueError("invalid golden fixture")
+    versions={}
+    for package in ("Pillow","reportlab"):
+        try: versions[package]=importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError: versions[package]=None
+    with tempfile.TemporaryDirectory(prefix="alina-format-") as directory:
+        rows=[run_case(case,gold,Path(directory)) for case in CASES]
+    return {"profile":"DR-QA-FORMAT-001","fixture_sha256":digest(FIXTURE.read_bytes()),
+            "canonical_utf8_sha256":digest(gold["text"].encode("utf-8")),
+            "generator_dependencies":versions,"rows":rows}

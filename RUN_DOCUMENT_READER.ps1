@@ -4,7 +4,8 @@ param(
     [int]$Port = 18782,
     [switch]$NoBrowser,
     [switch]$Test,
-    [switch]$Load
+    [switch]$Load,
+    [switch]$Formats
 )
 $ErrorActionPreference = "Continue"
 Push-Location $PSScriptRoot
@@ -25,11 +26,12 @@ try {
     }
     & $python @prefix -c "import sys; print(sys.version); sys.exit(0 if sys.version_info >= (3,11) else 1)"
     if ($LASTEXITCODE -ne 0) { throw "Select Python 3.11+ with -PythonPath (Python 3.12 preferred)." }
-    if ($Test -or $Load) {
+    if ($Test -or $Load -or $Formats) {
         $runId = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ") + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
         $out = Join-Path $PSScriptRoot ("data\reader-test-evidence\" + $runId)
         $qaArgs = @("-B", "-m", "evals.reader.run_report", "--run-id", $runId)
         if ($Load) { $qaArgs += "--load" }
+        if ($Formats) { $qaArgs += "--formats" }
         & $python @prefix @qaArgs
         $code = $LASTEXITCODE
         Write-Host "READER AUTOMATED REPORT EXIT CODE: $code"

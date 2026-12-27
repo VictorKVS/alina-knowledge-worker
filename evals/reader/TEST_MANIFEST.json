@@ -61,6 +61,14 @@
     "test_reader.ReaderTests.test_zip_disguised"
   ],
   "reporting": [
+    "test_format_probe.FormatTests.test_comparison_detects_missing_line",
+    "test_format_probe.FormatTests.test_dependencies_not_success",
+    "test_format_probe.FormatTests.test_docx_epub_original_containers",
+    "test_format_probe.FormatTests.test_missing_case_not_pass",
+    "test_format_probe.FormatTests.test_newline_policy",
+    "test_format_probe.FormatTests.test_original_format_rejected",
+    "test_format_probe.FormatTests.test_suite_counts_and_gate",
+    "test_format_probe.FormatTests.test_txt_encodings",
     "test_load_probe.LoadTests.test_bad_metrics_fail",
     "test_load_probe.LoadTests.test_byte_gate",
     "test_load_probe.LoadTests.test_exact_generator",

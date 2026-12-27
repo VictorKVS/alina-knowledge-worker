@@ -1,0 +1,561 @@
+{
+  "schema": "alina.reader.qa.v1",
+  "run_id": "20261227T143024Z-90030ec9",
+  "scope": "SYNTHETIC_LOCAL",
+  "qualification": "NOT_PERFORMED",
+  "status": "PASS_SYNTHETIC",
+  "exit_code": 0,
+  "git_before": {
+    "sha": "2926a649f4f6864620e9d399ac344322ad42241e",
+    "clean": true
+  },
+  "git_after": {
+    "sha": "2926a649f4f6864620e9d399ac344322ad42241e",
+    "clean": true
+  },
+  "python": "3.12.10",
+  "system": "Windows",
+  "manifest_sha256": "a8803b5eb203eb5fa44bead2725aef3efef0a888d3fb0676288c19668918568f",
+  "stages": {
+    "reader": {
+      "status": "PASS",
+      "reason": null,
+      "expected": 59,
+      "passed": 59,
+      "tests": [
+        {
+          "id": "test_reader.HTTPTests.test_cross_origin",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_http_complete_preview_export",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_missing_origin",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_no_token",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_non_ready_cannot_preview",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_oversize",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_transfer_encoding",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_ui_uses_text_content_and_no_external_assets",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_unknown_run",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_wrong_host",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_wrong_token",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_binary_nul",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_bom_only",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_byte_budget",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_character_budget",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_chunk_boundary_multibyte",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_commit_failure_no_done",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_conflicting_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_control_character",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_corrupt_utf8",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_cp1251_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_cp1251_requires_hint",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_empty",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_export_tamper_denied",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_cp1251",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf16be_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf16be_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf16le_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf16le_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf32be_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf32be_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf32le_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf32le_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf8",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf8_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_html_as_inert_text",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_incomplete_upload",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_invalid_codec",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_locator_tamper",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_malformed_bom_encoding",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_mixed_newline_and_long_line",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_no_document_text_in_trace",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_pagination",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_pdf_disguised",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_prior_session_not_exposed",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_snapshot_changed_after_worker",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_tampered_worker_result",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_unsupported_extension",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf16_explicit_without_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf16be_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf16le_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf32be_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf32le_bom_precedence",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf8_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf8_russian_english",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_whitespace",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_worker_busy",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_worker_timeout",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_zip_disguised",
+          "status": "PASS"
+        }
+      ],
+      "elapsed_s": 7.313
+    },
+    "reporting": {
+      "status": "PASS",
+      "reason": null,
+      "expected": 22,
+      "passed": 22,
+      "tests": [
+        {
+          "id": "test_load_probe.LoadTests.test_bad_metrics_fail",
+          "status": "PASS"
+        },
+        {
+          "id": "test_load_probe.LoadTests.test_byte_gate",
+          "status": "PASS"
+        },
+        {
+          "id": "test_load_probe.LoadTests.test_exact_generator",
+          "status": "PASS"
+        },
+        {
+          "id": "test_load_probe.LoadTests.test_incomplete_is_failure",
+          "status": "PASS"
+        },
+        {
+          "id": "test_load_probe.LoadTests.test_safe_case_filters_extra_fields",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_blocked",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_child_exception_writes_safe_report",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_diagnostic_allowlist",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_diagnostic_never_passes",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_diagnostic_rejects_untrusted_fields",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_exact",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_locator_terminal_ready",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_locator_unexpected_state",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_bundle_allowlist",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_duplicate_unit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_exact_unit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_exit_mismatch",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_gate_blocked_dirty_and_drift",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_gate_fail",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_gate_pass",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_missing_unit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_skipped_unit",
+          "status": "PASS"
+        }
+      ],
+      "elapsed_s": 0.687
+    },
+    "browser": {
+      "status": "PASS",
+      "passed": 11,
+      "expected": 11,
+      "checks": {
+        "token_removed_from_address": true,
+        "utf8_text_visible": true,
+        "markup_inert": true,
+        "coverage_100": true,
+        "sha_matches": true,
+        "download_exact_text": true,
+        "ambiguous_encoding_review": true,
+        "cp1251_retry": true,
+        "no_external_requests": true,
+        "no_page_errors": true,
+        "reload_without_token_denied": true
+      },
+      "reason": null
+    },
+    "load": {
+      "status": "PASS",
+      "reason": null,
+      "expected": 6,
+      "passed": 6,
+      "cases": [
+        {
+          "id": "GOLD-002",
+          "characters": 10000,
+          "expected_gate": "READY",
+          "status": "PASS",
+          "checks": {
+            "gate": true,
+            "source_hash": true,
+            "text_hash": true,
+            "coverage": true,
+            "characters": true,
+            "markers": true,
+            "roundtrip": true
+          },
+          "read_s": 0.164838,
+          "verified_s": 0.165314,
+          "declared_bytes": 14790,
+          "body_bytes": 14790,
+          "export_bytes": 16930,
+          "retained_store_bytes": 34486,
+          "input_sha256": "368f66b93484a0d7db7ecaf9be393726c3409c0adae0463172d92870f18190c0",
+          "reader_error": null,
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 21409792,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-003",
+          "characters": 100000,
+          "expected_gate": "READY",
+          "status": "PASS",
+          "checks": {
+            "gate": true,
+            "source_hash": true,
+            "text_hash": true,
+            "coverage": true,
+            "characters": true,
+            "markers": true,
+            "roundtrip": true
+          },
+          "read_s": 0.177347,
+          "verified_s": 0.179677,
+          "declared_bytes": 148173,
+          "body_bytes": 148173,
+          "export_bytes": 158068,
+          "retained_store_bytes": 309011,
+          "input_sha256": "d2f4398d1dbdf16d14c31c17b42b528c03fd2be845a7c45d9796d3ffce80ada9",
+          "reader_error": null,
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 22011904,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-004",
+          "characters": 1000000,
+          "expected_gate": "READY",
+          "status": "PASS",
+          "checks": {
+            "gate": true,
+            "source_hash": true,
+            "text_hash": true,
+            "coverage": true,
+            "characters": true,
+            "markers": true,
+            "roundtrip": true
+          },
+          "read_s": 0.257649,
+          "verified_s": 0.27991,
+          "declared_bytes": 1481896,
+          "body_bytes": 1481896,
+          "export_bytes": 1570354,
+          "retained_store_bytes": 3055030,
+          "input_sha256": "417fd39ab25876dfccf2893184e29fff92ad4224939f755640ee30e8b6215715",
+          "reader_error": null,
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 31133696,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-005",
+          "characters": 5000000,
+          "expected_gate": "READY",
+          "status": "PASS",
+          "checks": {
+            "gate": true,
+            "source_hash": true,
+            "text_hash": true,
+            "coverage": true,
+            "characters": true,
+            "markers": true,
+            "roundtrip": true
+          },
+          "read_s": 0.611216,
+          "verified_s": 0.72082,
+          "declared_bytes": 7409618,
+          "body_bytes": 7409618,
+          "export_bytes": 7850028,
+          "retained_store_bytes": 15262427,
+          "input_sha256": "40780d0b553e3468122ad4f54882f69aedb1215321defb56b0d0fb9477535d05",
+          "reader_error": null,
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 74809344,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-006-CHAR",
+          "characters": 5000001,
+          "expected_gate": "REJECT",
+          "status": "PASS",
+          "checks": {
+            "limit_rejected": true,
+            "no_published_source": true,
+            "no_export": true,
+            "no_staging": true
+          },
+          "read_s": 0.251302,
+          "verified_s": 0.251851,
+          "declared_bytes": 7409619,
+          "body_bytes": 7409619,
+          "export_bytes": 0,
+          "retained_store_bytes": 1931,
+          "input_sha256": "f461fc2b00619f50fb92ef7f755e9c80bf594436b61b4e477d5c3abfb05666e1",
+          "reader_error": "LIMIT_EXCEEDED",
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 49405952,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-006-BYTE",
+          "characters": null,
+          "expected_gate": "REJECT",
+          "status": "PASS",
+          "checks": {
+            "limit_rejected": true,
+            "no_published_source": true,
+            "no_export": true,
+            "no_staging": true
+          },
+          "read_s": 0.005785,
+          "verified_s": 0.006185,
+          "declared_bytes": 52428801,
+          "body_bytes": 0,
+          "export_bytes": 0,
+          "retained_store_bytes": 1896,
+          "input_sha256": null,
+          "reader_error": "LIMIT_EXCEEDED",
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 21032960,
+            "child_peak_bytes": null
+          }
+        }
+      ],
+      "repetitions": 1,
+      "scope": "SYNTHETIC_SEQUENTIAL_SERVICE"
+    }
+  },
+  "real_documents": "NOT_RUN",
+  "load_test": "PASS",
+  "golden_document": {
+    "id": "GOLD-001",
+    "fixture_sha256": "a24c4993e67a450b04391080c06f56932eaf8eb0b355de1bf8b638e31ba3ac54",
+    "canonical_utf8_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+  }
+}

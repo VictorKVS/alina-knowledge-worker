@@ -48,3 +48,6 @@
 
 ## DR-DIARY-012 — 27.12.2026
 [O/PM] Продолжение объёмного этапа. [ARCH/QA] Сначала baseline существующего reader; [DEV] -Load, 6 synthetic cases, 5 reporting tests, единый ZIP. [QA] 59/59 + 22/22 + 6/6 Linux; 5 млн chars 1.079 s service read, 100% exact; два корректных отказа, browser BLOCKED. [S] async/process quotas ещё NOT_IMPLEMENTED; raw docs не экспортируются. [ECON] 0 ₽. [Паспорт](LOAD_TEST_PROTOCOL.md). Следующее: Windows, потом DR-19/21 challenger.
+
+## DR-DIARY-013 — 27.12.2026
+[O/QA] Windows -Load: 98/98 PASS_SYNTHETIC, SHA 2926a64, CRC/2 SHA и manifest/fixture сверены, 5 млн символов 0.611216 с; [evidence](../../../../evals/reader/evidence/windows-load-20261227/REPORT.json). [SA/ARCH] Введён автоматический cross-format GOLD-001: оригинальные контейнеры, общий эталон и отдельные статусы генерации/чтения/безопасного отказа. [DEV/QA] -Formats, 8 новых reporting tests, общий ZIP; Linux 59+30+6 PASS, 12/12 генерация, 4/12 чтение, 8 unsupported, browser BLOCKED, REVIEW_REQUIRED/2. [S] Не обходить reader предварительным переводом в TXT. [ECON] 0 ₽ закупок, Pillow/reportlab только QA генератор, не новые production зависимости. [Паспорт](FORMAT_TEST_PROTOCOL.md). Далее Windows и адаптеры по реестру пробелов.
