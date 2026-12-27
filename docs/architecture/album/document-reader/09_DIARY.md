@@ -36,3 +36,6 @@
 
 ## DR-DIARY-008 — 27.12.2026
 [O/QA] Второй архив проверен: 59/59 PASS, CRC и 2/2 SHA, браузер ERROR: missing_or_invalid_browser_report (не BLOCKED), gate FAIL/1. [S] Сохраняем только нормализованный отчёт; private.log не публикуется. [DEV] Корневая причина пока не определена; получить безопасную диагностику, затем повторить. [Evidence](../../../../evals/reader/evidence/windows-qa-browser-20261226/REPORT.json).
+
+## DR-DIARY-009 — 27.12.2026
+[O/QA] Утренний ZIP: 59/59, CRC/2 SHA/IDs подтверждены, browser ERROR повторён. [ARCH/DEV/S] Реализован закрытый enum stage/error_kind и fail-closed classifier; сырые исключения остаются локально. [QA] 48+15 PASS на Linux, browser BLOCKED; Windows новой ревизии NOT_RUN. [ECON] 0 ₽. [Паспорт](QA_AUTOMATION.md). Следующее: повтор с диагностикой, затем устранить установленную причину.

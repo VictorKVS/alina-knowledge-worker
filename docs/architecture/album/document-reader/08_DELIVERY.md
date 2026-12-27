@@ -39,3 +39,5 @@ DEV-G1 — первое практическое действие: реализ�
 - [ ] Browser 11 checks: BLOCKED, Playwright не найден; G1b и независимая квалификация открыты.
 
 Повторный Windows QA: 59/59 PASS, browser ERROR (отчёт не сформирован), [evidence](../../../../evals/reader/evidence/windows-qa-browser-20261226/REPORT.json). Полный gate не закрыт.
+
+27.12.2026: DR-QA-001 rev.2 — безопасная диагностическая детализация browser error; 48/48+15/15 Linux, Windows NOT_RUN. Браузерный gate не закрыт.

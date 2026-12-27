@@ -51,6 +51,10 @@
   ],
   "reporting": [
     "test_run_report.ReportingTests.test_browser_blocked",
+    "test_run_report.ReportingTests.test_browser_child_exception_writes_safe_report",
+    "test_run_report.ReportingTests.test_browser_diagnostic_allowlist",
+    "test_run_report.ReportingTests.test_browser_diagnostic_never_passes",
+    "test_run_report.ReportingTests.test_browser_diagnostic_rejects_untrusted_fields",
     "test_run_report.ReportingTests.test_browser_exact",
     "test_run_report.ReportingTests.test_bundle_allowlist",
     "test_run_report.ReportingTests.test_duplicate_unit",

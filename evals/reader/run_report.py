@@ -124,9 +124,31 @@ def classify_unit(raw, expected, code):
             "elapsed_s": raw.get("elapsed_s") if isinstance(raw.get("elapsed_s"), (int, float)) else None}
 
 
+BROWSER_STAGES = {"preflight", "playwright_probe", "smoke_import", "server_start",
+                  "playwright_start", "browser_launch", "page_create", "page_navigation",
+                  "utf8_upload", "utf8_ready", "export_download", "export_decode",
+                  "cp1251_upload", "cp1251_review", "cp1251_retry", "page_reload", "result_write"}
+BROWSER_ERROR_KINDS = {"TimeoutError", "Error", "TargetClosedError", "OSError",
+                       "PermissionError", "FileNotFoundError", "ModuleNotFoundError",
+                       "ImportError", "ValueError", "JSONDecodeError", "KeyError",
+                       "TypeError", "RuntimeError", "OtherError"}
+
+
+def browser_diagnostic(stage, exc):
+    kind = type(exc).__name__
+    return {"status": "ERROR", "reason": "browser_stage_error",
+            "stage": stage if isinstance(stage, str) and stage in BROWSER_STAGES else "unknown",
+            "error_kind": kind if kind in BROWSER_ERROR_KINDS else "OtherError"}
+
+
 def classify_browser(raw, code):
     if not isinstance(raw, dict):
         return {"status": "ERROR", "reason": "missing_or_invalid_browser_report"}
+    if raw.get("status") == "ERROR" and code == 1:
+        stage, kind = raw.get("stage"), raw.get("error_kind")
+        return {"status": "ERROR", "reason": "browser_stage_error",
+                "stage": stage if isinstance(stage, str) and stage in BROWSER_STAGES else "unknown",
+                "error_kind": kind if isinstance(kind, str) and kind in BROWSER_ERROR_KINDS else "OtherError"}
     if raw.get("status") == "BLOCKED" and code == 2:
         return {"status": "BLOCKED", "reason": raw.get("reason") if raw.get("reason") in
                 {"playwright_not_installed", "chromium_not_installed"} else "browser_unavailable"}
@@ -140,28 +162,39 @@ def classify_browser(raw, code):
 
 
 def browser_child(out):
-    if importlib.util.find_spec("playwright") is None:
-        write_json(out, {"status": "BLOCKED", "reason": "playwright_not_installed"})
-        return 2
-    from playwright.sync_api import sync_playwright
-    from evals.reader.browser_smoke import run
-    with sync_playwright() as p:
-        bundled = Path(p.chromium.executable_path).is_file()
-    channel = None
-    if not bundled:
-        # Use installed Edge without downloading binaries. Windows only.
-        if sys.platform == "win32":
-            import os
-            candidates = [Path(os.environ[k]) / "Microsoft/Edge/Application/msedge.exe"
-                          for k in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")
-                          if os.environ.get(k)]
-            if any(path.is_file() for path in candidates):
-                channel = "msedge"
-        if channel is None:
-            write_json(out, {"status": "BLOCKED", "reason": "chromium_not_installed"})
+    stage = "preflight"
+    def mark(value):
+        nonlocal stage
+        stage = value
+    try:
+        if importlib.util.find_spec("playwright") is None:
+            write_json(out, {"status": "BLOCKED", "reason": "playwright_not_installed"})
             return 2
-    return run(None, out, channel=channel)
-
+        from playwright.sync_api import sync_playwright
+        from evals.reader.browser_smoke import run
+        mark("playwright_probe")
+        with sync_playwright() as p:
+            bundled = Path(p.chromium.executable_path).is_file()
+        channel = None
+        if not bundled:
+            # Use installed Edge without downloading binaries. Windows only.
+            if sys.platform == "win32":
+                import os
+                candidates = [Path(os.environ[k]) / "Microsoft/Edge/Application/msedge.exe"
+                              for k in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")
+                              if os.environ.get(k)]
+                if any(path.is_file() for path in candidates):
+                    channel = "msedge"
+            if channel is None:
+                write_json(out, {"status": "BLOCKED", "reason": "chromium_not_installed"})
+                return 2
+        return run(None, out, channel=channel, on_stage=mark)
+    except Exception as exc:
+        # Only controlled enum values leave the local log.
+        import traceback
+        traceback.print_exc()
+        write_json(out, browser_diagnostic(stage, exc))
+        return 1
 
 def child(out, stage, timeout):
     target = out / (stage + "_raw.json")
@@ -195,7 +228,7 @@ def gate(stages, before, after):
 def render_report(report):
     rows = "".join("<tr><td>"+html.escape(k)+"</td><td>"+html.escape(v["status"])+
                    "</td><td>"+str(v.get("passed","—"))+" / "+str(v.get("expected","—"))+
-                   "</td><td>"+html.escape(v.get("reason") or "")+"</td></tr>"
+                   "</td><td>"+html.escape(" / ".join(str(v[k]) for k in ("reason", "stage", "error_kind") if v.get(k)))+"</td></tr>"
                    for k,v in report["stages"].items())
     return f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>ALINA — отчёт испытаний</title>
 <style>body{{font:16px system-ui;max-width:980px;margin:40px auto;padding:0 20px;color:#243345}}h1{{font-size:30px}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ccd5de;padding:12px;text-align:left}}code{{overflow-wrap:anywhere}}.note{{background:#eef3f8;padding:18px}}</style>

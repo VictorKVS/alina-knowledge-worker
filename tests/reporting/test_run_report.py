@@ -1,12 +1,15 @@
 """Synthetic reporting gate tests."""
 import json
+import contextlib
+import io
+from unittest.mock import patch
 from pathlib import Path
 import tempfile
 import unittest
 import zipfile
 
 from evals.reader.run_report import (
-    EXPECTED_BROWSER, bundle, classify_browser, classify_unit, gate, sha,
+    EXPECTED_BROWSER, browser_child, browser_diagnostic, bundle, classify_browser, classify_unit, gate, sha,
 )
 
 
@@ -43,6 +46,34 @@ class ReportingTests(unittest.TestCase):
         self.assertEqual(classify_browser(raw,0)["status"],"PASS")
         checks.pop(next(iter(checks)))
         self.assertEqual(classify_browser(raw,0)["status"],"FAIL")
+
+    def test_browser_diagnostic_allowlist(self):
+        raw=browser_diagnostic("browser_launch",PermissionError("PRIVATE TOKEN"))
+        self.assertEqual(raw,{"status":"ERROR","reason":"browser_stage_error",
+                              "stage":"browser_launch","error_kind":"PermissionError"})
+        self.assertEqual(classify_browser(raw,1),raw)
+
+    def test_browser_diagnostic_rejects_untrusted_fields(self):
+        raw={"status":"ERROR","stage":"PRIVATE TOKEN","error_kind":["SECRET"],"message":"SECRET"}
+        self.assertEqual(classify_browser(raw,1),{"status":"ERROR","reason":"browser_stage_error",
+                                                  "stage":"unknown","error_kind":"OtherError"})
+
+    def test_browser_diagnostic_never_passes(self):
+        raw=browser_diagnostic("utf8_ready",TimeoutError("secret"))
+        self.assertEqual(classify_browser(raw,0)["status"],"FAIL")
+        self.assertEqual(gate({"browser":classify_browser(raw,1)},
+                              {"sha":"a","clean":True},{"sha":"a","clean":True}),("FAIL",1))
+
+    def test_browser_child_exception_writes_safe_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)/"result.json"
+            with patch("evals.reader.run_report.importlib.util.find_spec",
+                       side_effect=PermissionError("PRIVATE TOKEN")), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(browser_child(out),1)
+            raw=json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(raw,{"status":"ERROR","reason":"browser_stage_error",
+                                   "stage":"preflight","error_kind":"PermissionError"})
+            self.assertNotIn("PRIVATE",out.read_text(encoding="utf-8"))
 
     def test_gate_fail(self):
         state={"sha":"a","clean":True}
