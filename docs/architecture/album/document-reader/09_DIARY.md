@@ -63,3 +63,6 @@
 
 ## DR-DIARY-017 — 27.12.2026
 [O/SA/ARCH] Согласован DR-08; main-part абзацы и прямоугольные таблицы, raw style ID и кандидаты заголовков, структурные локаторы. [DEV] ZIP/XML stdlib, два worker, оригинальный SHA, ограничения пакета и отказ сложных структур, UI. [QA] 19 новых reader tests, 3 browser checks, Linux 92+30+6 PASS, 6/12 format, 6 UNSUPPORTED; DOCX exact 192/192, 7/7, 0.13248 s. [Evidence](../../../../evals/reader/evidence/linux-docx-20261227/REPORT.json); [паспорт](IMPLEMENTATION_DOCX_V01.md). Browser BLOCKED, Windows NOT_RUN; layout, списки/сноски/merged/nested tables и G1b не закрыты. [ECON] 0 ₽, без новых зависимостей. Далее Windows и DR-09.
+
+## DR-DIARY-018 — 27.12.2026
+[O/QA] Windows DR-08 подтверждён: [evidence](../../../../evals/reader/evidence/windows-docx-20261227/REPORT.json), 151/157 PASS, 6 UNSUPPORTED, 12/12 generation, 17/17 browser. DOCX 192/192, 7/7, read 0.45541 s; PDF и TXT регрессии на данном наборе не выявлены. CRC/2 SHA, 122 unit IDs, manifest/fixture/canonical hash сверены. [SA/ARCH] Далее DR-09 OCR, сравнение CER/WER и контроль отказа; реальный corpus и G1b open. [DEV] Код не изменён. [ECON] Новых закупок для фиксации нет.

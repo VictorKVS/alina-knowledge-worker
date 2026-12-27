@@ -57,3 +57,5 @@ DR-07 реализован в ограниченном text-layer пилоте: 
 Windows DR-07: [отчёт](../../../../evals/reader/evidence/windows-pdf-20261227/REPORT.json), 128/135 PASS, browser 14/14, 5/12 format PASS, 7 unsupported, REVIEW_REQUIRED/2. Узкий синтетический text-layer gate подтверждён на двух ОС; G1b/real corpus/OCR/qualification открыты. Следующий DR-08.
 
 DR-08 ограниченный DOCX main-part реализован: [паспорт](IMPLEMENTATION_DOCX_V01.md), [evidence](../../../../evals/reader/evidence/linux-docx-20261227/REPORT.json); Linux 92+30+6 PASS, 6/12 format PASS, 6 unsupported, browser BLOCKED. Windows, сложная структура/реальные документы и независимая квалификация открыты. Следующий DR-09 OCR.
+
+Windows DR-08: [отчёт](../../../../evals/reader/evidence/windows-docx-20261227/REPORT.json), 151/157 PASS, browser 17/17, 6/12 format PASS, 6 unsupported, REVIEW_REQUIRED/2. Узкий синтетический DOCX gate подтверждён на двух ОС, сложная структура/реальные документы и независимая квалификация открыты. Следующий DR-09 OCR.

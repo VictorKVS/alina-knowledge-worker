@@ -40,3 +40,5 @@ flowchart TD
 Windows DR-07 [evidence](../../../../evals/reader/evidence/windows-pdf-20261227/REPORT.json): 12/12 генерация, 5/12 чтение, 7 UNSUPPORTED. PDF_TEXT exact 192/192, 7/7, read 0.661129 s; PDF_SCAN OCR_REQUIRED. Эталон GOLD-001 неизменён. Следом DOCX.
 
 DR-08: [результат](../../../../evals/reader/evidence/linux-docx-20261227/REPORT.json), GOLD-001 неизменён. DOCX 192/192, 7/7, exact, 0.13248 s; структурная проверка простых таблиц отдельно. 6/12 читаются, 6/12 capability gaps; unit coverage не byte coverage. Windows нового профиля NOT_RUN.
+
+Windows DR-08 [evidence](../../../../evals/reader/evidence/windows-docx-20261227/REPORT.json): 12/12 генерация, 6/12 чтение, 6 UNSUPPORTED. DOCX exact 192/192, 7/7, read 0.45541 s; PDF/TXT exact на прежнем эталоне. GOLD-001 неизменён. Далее OCR.

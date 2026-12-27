@@ -71,3 +71,5 @@ DR-07: 14 новых reader tests, 3 новых browser checks; 73 reader + 30 r
 Windows DR-07: 73+30+14+6+5=128/135 PASS; 7 format UNSUPPORTED, REVIEW_REQUIRED/2. [Отчёт](../../../../evals/reader/evidence/windows-pdf-20261227/REPORT.json), CRC/2 SHA, 103 unit IDs, manifest/fixture/canonical hash сверены. Браузер 14/14; новый PDF-профиль прошёл синтетический сценарий. Далее DR-08.
 
 DR-08: 19 новых reader tests + 3 новых browser checks; 92 reader + 30 reporting + 17 browser + 6 load + 12 format = 157 сценариев. Linux 92/92 + 30/30 + 6/6, 6/12 format PASS, 6 unsupported, browser BLOCKED, REVIEW_REQUIRED/2. [Evidence](../../../../evals/reader/evidence/linux-docx-20261227/REPORT.json).
+
+Windows DR-08: 92+30+17+6+6=151/157 PASS; 6 format UNSUPPORTED, REVIEW_REQUIRED/2. [Отчёт](../../../../evals/reader/evidence/windows-docx-20261227/REPORT.json), CRC/2 SHA, 122 unit IDs, manifest/fixture/canonical hash сверены. Браузер 17/17. Следом DR-09.
