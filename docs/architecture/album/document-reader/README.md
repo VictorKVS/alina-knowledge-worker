@@ -92,3 +92,6 @@ Windows 0eacd1d OWNER_REPORTED clean: 188/188 reader, 63/63 reporting, 20/20 bro
 
 ## DR-15.08 — ODP
 Windows a8cd8b1 OWNER_REPORTED clean: 204/204 reader, 64/64 reporting, 20/20 browser, formats 13/16; ODS PASS, OCR 3 FAIL. Новый [ограниченный ODP-пилот](IMPLEMENTATION_ODP_V01.md): ODF 1.2–1.4, document-order slide/shape/paragraph locators, simple lists; без рендеринга, notes/complex content отказ. Linux 14/17 formats PASS, 3 OCR BLOCKED; Windows ODP NOT_RUN, qualification NOT_PERFORMED.
+
+## DR-15.08 — подтверждение Windows / DR-09.04
+Windows bc9ab9cac1afb25318de1ae3e063f15b50f2b7cc OWNER_REPORTED clean: Python 3.12.10, 218/218 reader, 65/65 reporting, 20/20 browser, 14/17 formats; ODP 1577 bytes/0.430048 s, similarity 1.0, missing lines []; OCR PDF_SCAN/PNG/JPEG FAIL, CER 0.005235602094240838, WER 0.03125, missing reference line 6. Полный архив не проверялся. [DR-09.04](DR_09_04_OCR_GLYPH_EXPERIMENT.md): isolated glyph challenger. Linux 5/18 target correct (S 0/6, 5 2/6, $ 3/6), 13 review, 0 wrong accept из 996 случаев, 978 safe rejection; FAIL. 8/8 новых контрактных тестов PASS. Production OCR unchanged, DR-DEF-009-01 OPEN. Windows/full-regression NOT_RUN; qualification NOT_PERFORMED.
