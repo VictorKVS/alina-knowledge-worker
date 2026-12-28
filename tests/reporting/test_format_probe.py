@@ -1,4 +1,5 @@
 import io
+import copy
 import json
 import tempfile
 import unittest
@@ -65,6 +66,19 @@ class FormatTests(unittest.TestCase):
         self.assertEqual(stage["passed"],sum(x["status"]=="PASS" for x in result["rows"]))
         self.assertTrue(all(x["status"]=="PASS" for x in result["rows"] if x["id"] in {"HTML","DOCX","PDF_TEXT","TXT_UTF8","TXT_UTF8_BOM","TXT_CP1251","TXT_UTF16LE"}))
         self.assertEqual(classify_formats(result,0)["status"],"FAIL")
+
+    def test_html_gate_required(self):
+        result=run_suite()
+        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2
+        for key in ("html_unit_gate","exact_text"):
+            bad=copy.deepcopy(result)
+            row=next(x for x in bad["rows"] if x["id"]=="HTML")
+            self.assertEqual(row["status"],"PASS",row)
+            if key=="html_unit_gate":
+                row[key]=False
+            else:
+                row["comparison"][key]=False
+            self.assertEqual(classify_formats(bad,code)["status"],"ERROR")
 
     def test_ocr_metrics(self):
         self.assertEqual(ocr_metrics("a b\n","a c\n"),{"cer":1/3,"wer":1/2})

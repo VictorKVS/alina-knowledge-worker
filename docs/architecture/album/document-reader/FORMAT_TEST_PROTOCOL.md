@@ -52,3 +52,5 @@ DR-09.01 Windows 0/24 PASS, [Windows AB evidence](../../../../evals/reader/evide
 DR-09.02 Windows: 5/24 PASS, D GOLD 3/3, SYMBOL 0/3, S→5, $ сохранён. [Windows model AB evidence](../../../../evals/reader/evidence/windows-ocr-model-20261228/REPORT.json). DR-09.03 — 3 документа (добавлен DIGIT-001 с подлинной 5), три формата, три чтения BEST плюс вычисляемое строгое 2/3; 36 наблюдений, кандидат только 9/9; отказ при несовпадении структуры/отсутствии большинства. [Паспорт DR-09.03](DR_09_03_OCR_LINE_EXPERIMENT.md).
 
 DR-15.01: HTML из прежней неизменённой синтетики GOLD-001, 403 bytes, 192/192 символа, 7/7 строк, source SHA; обязательный gate HTML_STATIC_LEXICAL_UNIT_COVERAGE_ONLY, unit coverage 1, повторная сверка, byte coverage N/A. Linux 7/12 PASS, 2 UNSUPPORTED, 3 OCR BLOCKED. [Паспорт](IMPLEMENTATION_HTML_V01.md), Windows NOT_RUN.
+
+DR-15.01 follow-up: HTML требует exact_text=true, а родительский classify_formats дополнительно проверяет html_unit_gate=true. Подмена каждого поля отдельно → ERROR.

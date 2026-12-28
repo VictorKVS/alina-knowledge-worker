@@ -123,6 +123,7 @@
     "test_format_probe.FormatTests.test_comparison_detects_missing_line",
     "test_format_probe.FormatTests.test_dependencies_not_success",
     "test_format_probe.FormatTests.test_docx_epub_original_containers",
+    "test_format_probe.FormatTests.test_html_gate_required",
     "test_format_probe.FormatTests.test_missing_case_not_pass",
     "test_format_probe.FormatTests.test_newline_policy",
     "test_format_probe.FormatTests.test_ocr_metrics",

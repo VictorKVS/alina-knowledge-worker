@@ -211,7 +211,7 @@ def run_case(case, gold, folder):
     actual="".join(block["raw_text"] for block in rep["extraction"]["blocks"])
     m=compare(gold["text"],actual,gold["critical_lines"])
     row.update(comparison=m,source_sha_match=meta.get("source_sha256")==digest(raw))
-    ok=(m["exact_text"] if case in TXT_CASES else m["normalized_equal"]) and not m["missing_line_ids"] and row["source_sha_match"]
+    ok=(m["exact_text"] if case in TXT_CASES or case=="HTML" else m["normalized_equal"]) and not m["missing_line_ids"] and row["source_sha_match"]
     if case in TXT_CASES:
         ok=ok and meta.get("coverage")==1 and rep["quality"].get("roundtrip_sha256_match") is True
     if case=="PDF_TEXT":

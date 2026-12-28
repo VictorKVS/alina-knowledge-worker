@@ -13,3 +13,6 @@ Worker читает неизменный snapshot SHA-256 по строгой к
 0 ₽ дополнительных закупок, ни одного нового пакета/LLM; локальный CPU. Стоимость владения/промышленная пропускная способность не измерены.
 ## Запуск владельцем
 `git pull --ff-only origin feature/document-reader-txt-v0.1`, затем `powershell -NoProfile -ExecutionPolicy Bypass -File .\RUN_DOCUMENT_READER.ps1 -Formats`. Краткий вывод и статусы; передача архива не требуется для первичной сверки.
+
+## Дополнительный контроль отчёта
+Родительский classify_formats проверяет exact_text и html_unit_gate, не принимает подменённый PASS. Выполнены 10/10 format reporting и повторно 14/14 HTML reader, [evidence](../../../../evals/reader/evidence/linux-html-pilot-20261228/RESULT_GATE.md). Полный регрессионный прогон 118/118 относится к предыдущей ревизии адаптера; Windows NOT_RUN.

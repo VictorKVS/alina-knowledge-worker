@@ -87,3 +87,5 @@ DR-09.02: 104 reader +51 reporting +20 browser +6 load +12 formats = 193 сце�
 DR-09.03: 104 reader +57 reporting +20 browser +6 load +12 formats = 199 сценариев основного QA. 36 отдельных наблюдений -OcrLineAB, D агрегирует A-C, не отдельный OCR вызов. Windows DR-09.02 5/24, [Windows model AB evidence](../../../../evals/reader/evidence/windows-ocr-model-20261228/REPORT.json). Linux 104+57+6 PASS, 6/12 formats; 36 BLOCKED. [Паспорт DR-09.03](DR_09_03_OCR_LINE_EXPERIMENT.md). Windows line experiment NOT_RUN.
 
 DR-15.01: manifest 118 reader (+14) +57 reporting +20 browser +6 load +12 formats = 213 запланированных сценариев. Локально реально выполнены 118 reader +9 format reporting (подмножество 57) и 12 форматов: 7 PASS, 2 UNSUPPORTED, 3 OCR BLOCKED. Остальные reporting/load/browser/Windows NOT_RUN в данном шаге. [Паспорт HTML](IMPLEMENTATION_HTML_V01.md).
+
+DR-15.01 follow-up: 118 reader +58 reporting +20 browser +6 load +12 formats = 214 запланированных. Повторно 14/14 новых HTML reader и 10/10 format reporting PASS, включая отказ при подмене HTML gate / exact_text; остальные тесты после follow-up не перезапускались.
