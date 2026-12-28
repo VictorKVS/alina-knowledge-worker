@@ -53,3 +53,16 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(r["capabilities"]["TXT"]["status"],"AVAILABLE")
         self.assertEqual(r["capabilities"]["OCR_IMAGE"]["status"],"BLOCKED")
         self.assertEqual(r["capabilities"]["PDF"]["status"],"AVAILABLE")
+
+    def test_requirements_registry_pins(self):
+        import json
+        root=p.ROOT
+        pins={}
+        for name in ("reader-pdf.txt","reader-ocr.txt","reader-qa.txt"):
+            for line in (root/"requirements"/name).read_text().splitlines():
+                if "==" in line:
+                    k,v=line.split("==");pins[k.lower()]=v
+        components=json.loads(p.REGISTRY.read_text())["components"]
+        for c in components:
+            if c["kind"]=="package":
+                self.assertEqual(pins[c.get("distribution",c["name"]).lower()],c["expected"])

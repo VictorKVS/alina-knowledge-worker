@@ -53,3 +53,5 @@ DR-09: Pillow 13.0.0, pypdfium2 5.13.0, pypdf 6.21.4 закреплены для
 
 ## DR-ENV-01 — инвентаризация при старте
 [Паспорт DR-ENV-01](DR_ENV_01_RUNTIME_PREFLIGHT.md); машинный реестр requirements/reader-runtime.json (14 компонентов). Состояние Windows не предполагается из прежних прогонов. Фактический результат сохраняется в data/reader-preflight/LATEST.json и в QA bundle. Docker/Ollama/FFmpeg — presence only, не зависимости текущего Reader. Не ставим новые пакеты автоматически. [Linux evidence](../../../../evals/reader/evidence/linux-preflight-20261228/REPORT.json).
+
+DR-ENV-02: владелец подтверждает Tesseract 5.4.0, rus/eng; версии Python библиотек не совпадают в выбранном окружении. Для устранения дрейфа reader-qa.txt (ReportLab 4.4.10, Playwright 1.62.0, pypdf 6.21.4, Pillow 13.0.0, pypdfium2 5.13.0) и отдельная .venv-alina-reader. [Паспорт DR-ENV-02](DR_ENV_02_SETUP.md). Установка исключительно явно; обычный запуск проверяет, не устанавливает. Windows setup не испытан.

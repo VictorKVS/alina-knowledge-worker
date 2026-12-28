@@ -53,3 +53,6 @@
 
 ## Проверка установленного окружения
 [Паспорт DR-ENV-01](DR_ENV_01_RUNTIME_PREFLIGHT.md) · [Linux evidence](../../../../evals/reader/evidence/linux-preflight-20261228/REPORT.json). Запуск RUN_DOCUMENT_READER.ps1 -Preflight проверяет только окружение; обычный старт и QA также проверяют его автоматически. Для нескольких локальных Python venv необходимо передать -PythonPath. Текущий проектный OCR data каталог подхватывается в новой сессии автоматически, если не переопределён TESSDATA_PREFIX.
+
+### Установка согласованного окружения
+[Паспорт DR-ENV-02](DR_ENV_02_SETUP.md). SETUP_READER_ENV.ps1 -Test создаёт или переиспользует .venv-alina-reader, устанавливает закреплённые зависимости, проверяет pip check и preflight, запускает комплекс только при готовности. -InstallBrowser разрешает дополнительную загрузку Chromium. Обычный RUN_DOCUMENT_READER.ps1 не устанавливает программ.

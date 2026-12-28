@@ -5,3 +5,4 @@ config.json
 *.sqlite*
 *.log
 .env*
+.venv-alina-reader/

@@ -34,3 +34,6 @@ git pull --ff-only origin feature/document-reader-txt-v0.1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\RUN_DOCUMENT_READER.ps1 -Preflight
 ```
 Для нескольких окружений передать прежний -PythonPath. Для полного QA вместо -Preflight указать -Test -Formats -Load. Проектный data/ocr-tessdata с двумя traineddata и configs/tsv определяется автоматически в новых сессиях, если TESSDATA_PREFIX не задан явно. Закупки 0 ₽. Windows не подтверждён; проверка хешей native binary и language files, CVE и независимая квалификация остаются отдельными задачами.
+
+## Дополнение DR-ENV-02
+[Паспорт DR-ENV-02](DR_ENV_02_SETUP.md): отдельное управляемое окружение, предпочтительное при обычном запуске, явный -PythonPath имеет приоритет. ReportLab 4.4.10 и Playwright 1.62.0 теперь закреплены в реестре. Windows 28.12.2026: нативный OCR доступен, Python зависимости не согласованы; setup предстоит.
