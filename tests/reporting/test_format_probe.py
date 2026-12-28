@@ -63,7 +63,7 @@ class FormatTests(unittest.TestCase):
         stage=classify_formats(result,code)
         self.assertEqual(stage["status"],"FAIL" if code==1 else "BLOCKED")
         self.assertEqual(stage["passed"],sum(x["status"]=="PASS" for x in result["rows"]))
-        self.assertTrue(all(x["status"]=="PASS" for x in result["rows"] if x["id"] in {"DOCX","PDF_TEXT","TXT_UTF8","TXT_UTF8_BOM","TXT_CP1251","TXT_UTF16LE"}))
+        self.assertTrue(all(x["status"]=="PASS" for x in result["rows"] if x["id"] in {"HTML","DOCX","PDF_TEXT","TXT_UTF8","TXT_UTF8_BOM","TXT_CP1251","TXT_UTF16LE"}))
         self.assertEqual(classify_formats(result,0)["status"],"FAIL")
 
     def test_ocr_metrics(self):

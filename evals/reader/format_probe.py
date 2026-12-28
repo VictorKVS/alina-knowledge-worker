@@ -36,7 +36,7 @@ READ_ERRORS = {"UNSUPPORTED_FORMAT", "ENCODING_UNKNOWN", "ENCODING_INVALID",
                "ENCODING_CONFLICT", "BINARY_OR_CONTROL_CONTENT", "EMPTY_INPUT",
                "LIMIT_EXCEEDED", "WORKER_TIMEOUT", "WORKER_FAILED",
                "STORE_OR_RUNTIME_ERROR", "PROVENANCE_OR_COVERAGE_INVALID", "PDF_OCR_REQUIRED",
-               "PDF_DEPENDENCY_MISSING", "PDF_INVALID", "PDF_COMPLEX_CONTENT", "PDF_ENCRYPTED", "PDF_TEXT_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID", "OCR_DEPENDENCY_MISSING", "OCR_LANGUAGE_MISSING", "OCR_EMPTY", "OCR_INVALID_OUTPUT", "OCR_INVALID_IMAGE", "OCR_COMPLEX_IMAGE", "OCR_TIMEOUT", "OCR_ENGINE_ERROR"}
+               "PDF_DEPENDENCY_MISSING", "PDF_INVALID", "PDF_COMPLEX_CONTENT", "PDF_ENCRYPTED", "PDF_TEXT_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID", "HTML_INVALID", "HTML_COMPLEX_CONTENT", "HTML_TEXT_INVALID", "OCR_DEPENDENCY_MISSING", "OCR_LANGUAGE_MISSING", "OCR_EMPTY", "OCR_INVALID_OUTPUT", "OCR_INVALID_IMAGE", "OCR_COMPLEX_IMAGE", "OCR_TIMEOUT", "OCR_ENGINE_ERROR"}
 
 
 def digest(raw):
@@ -223,6 +223,10 @@ def run_case(case, gold, folder):
         q=rep["quality"]
         row["docx_unit_gate"]=q.get("unit_coverage")==1 and q.get("repeat_extraction_match") is True and q.get("byte_coverage") is None and meta.get("units")==len(gold["critical_lines"])
         ok=ok and row["docx_unit_gate"]
+    if case=="HTML":
+        q=rep["quality"]
+        row["html_unit_gate"]=q.get("scope")=="HTML_STATIC_LEXICAL_UNIT_COVERAGE_ONLY" and q.get("unit_coverage")==1 and q.get("repeat_extraction_match") is True and q.get("byte_coverage") is None and meta.get("units")==len(gold["critical_lines"])
+        ok=ok and row["html_unit_gate"]
     if case in OCR_CASES:
         q=rep["quality"];e=rep["extraction"]
         row["ocr_gate"]=q.get("scope")=="OCR_CANDIDATE_ONLY" and q.get("page_coverage")==1 and q.get("byte_coverage") is None and q.get("recognition_accuracy")=="NOT_ASSESSED" and q.get("repeat_extraction_match") is True

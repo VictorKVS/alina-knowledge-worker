@@ -65,3 +65,6 @@
 
 ## DR-09.03 — построчное OCR и согласование
 [Windows model AB evidence](../../../../evals/reader/evidence/windows-ocr-model-20261228/REPORT.json): BEST upscale точен для GOLD 3/3, но ошибается на контрольном символе S→5; общий 5/24, defect OPEN. [Паспорт DR-09.03](DR_09_03_OCR_LINE_EXPERIMENT.md). RUN_DOCUMENT_READER.ps1 -OcrLineAB использует уже установленные BEST и три эталона (включая истинную цифру 5), 36 наблюдений; не меняет production.
+
+## DR-15.01 — статический HTML/HTM (пилот)
+[Паспорт](IMPLEMENTATION_HTML_V01.md): ограниченный профиль без сети/JS, лексические структурные единицы с локаторами и повторной сверкой. Linux 118/118 reader, 9/9 format reporting, HTML GOLD-001 exact 192/192, 7/7 строк; 7/12 матрицы, RTF/EPUB UNSUPPORTED, OCR BLOCKED (rus). Windows и браузер HTML NOT_RUN, DR-DEF-009-01 OPEN. Предшествующие данные о неподдерживаемом HTML исторические. Полный DR-15 и DR-17 не завершены.
