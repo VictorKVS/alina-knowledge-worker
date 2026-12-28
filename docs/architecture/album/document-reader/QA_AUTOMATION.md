@@ -93,3 +93,5 @@ DR-15.01 follow-up: 118 reader +58 reporting +20 browser +6 load +12 formats = 2
 DR-15.02: manifest 133 reader (+15) +59 reporting (+1) +20 browser +6 load +12 formats = 230 запланированных. Фактически Linux 133/133 reader, 59/59 reporting, 8/12 formats, UI JS syntax PASS; browser/load/Windows новой ревизии NOT_RUN. HTML/RTF добавлены в preflight как dependency-only (Python stdlib, не функциональная квалификация). [Паспорт RTF](IMPLEMENTATION_RTF_V01.md).
 
 DR-15.03: manifest 148 reader (+15) +60 reporting (+1) +20 browser +6 load +12 formats = 246 запланированных. Фактически Linux 148/148 reader, 60/60 reporting, 9/12 formats, UI JS syntax PASS; browser/load/Windows новой ревизии NOT_RUN. EPUB preflight dependency-only. [Паспорт EPUB](IMPLEMENTATION_EPUB_V01.md).
+
+DR-15.03.1: manifest 149 reader (+1) +60 reporting +20 browser +6 load +12 formats = 247 запланированных. Windows предыдущего SHA 147/148 reader, reporting PASS, browser/formats не запущены (OWNER_REPORTED). Linux после fix 149/149 reader, 60/60 reporting, 16/16 EPUB, 9/12 formats; Windows retest NOT_RUN.

@@ -28,6 +28,7 @@
     "test_epub.EPUBTests.test_http_preview_export",
     "test_epub.EPUBTests.test_multiple_renditions",
     "test_epub.EPUBTests.test_nav_link_and_script",
+    "test_epub.EPUBTests.test_original_name_even_when_zipinfo_normalizes",
     "test_epub.EPUBTests.test_spine_dangling_duplicate_non_linear",
     "test_epub.EPUBTests.test_spine_order_and_member_locators",
     "test_epub.EPUBTests.test_traversal_and_symlink",

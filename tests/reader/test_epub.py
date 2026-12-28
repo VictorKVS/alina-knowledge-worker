@@ -9,9 +9,10 @@ import tempfile
 import threading
 import unittest
 import zipfile
+from unittest.mock import patch
 
 from src.alina_reader.core import ReaderError
-from src.alina_reader.epub_text import extract_epub, verify_epub, MAX_XML
+from src.alina_reader.epub_text import extract_epub, verify_epub, inspect, MAX_XML
 from src.alina_reader.service import ReaderService
 from src.alina_reader.server import ReaderHTTPServer
 from evals.reader.format_probe import FIXTURE, generate, run_case
@@ -37,6 +38,10 @@ def archive(items=None,compress_mime=False,symlink=False):
     with zipfile.ZipFile(stream,"w") as z:
         for name,value in items.items():
             entry=zipfile.ZipInfo(name,(1980,1,1,0,0,0))
+            # The negative fixture must contain the requested raw member name
+            # even on Windows, where ZipInfo normalizes native separators.
+            entry.filename=name
+            entry.orig_filename=name
             if name=="mimetype" and compress_mime:
                 entry.compress_type=zipfile.ZIP_DEFLATED
             elif name!="mimetype":
@@ -101,10 +106,26 @@ class EPUBTests(unittest.TestCase):
         self.rejected(archive(f),"EPUB_INVALID")
 
     def test_traversal_and_symlink(self):
-        for name in ("../escape.xhtml","/root.xhtml","OPS/a/../escape.xhtml","OPS/a\\b.xhtml","OPS/a%20b.xhtml"):
-            f=files();f[name]="x"
-            self.rejected(archive(f),"EPUB_UNSAFE_PATH")
+        for name in ("../escape.xhtml","/root.xhtml","OPS/a/../escape.xhtml","OPS/a\\b.xhtml","OPS/a%20b.xhtml","OPS/a\x00b.xhtml"):
+            with self.subTest(member=repr(name)):
+                f=files();f[name]="x";raw=archive(f)
+                with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                    self.assertEqual(z.infolist()[-1].orig_filename,name)
+                self.rejected(raw,"EPUB_UNSAFE_PATH")
         self.rejected(archive(symlink=True),"EPUB_UNSAFE_PATH")
+
+    def test_original_name_even_when_zipinfo_normalizes(self):
+        name="OPS/a\\b.xhtml";f=files();f[name]="x"
+        # Emulate Windows on Linux without changing the environment globally
+        # outside this context. Exercise writer and reader normalization.
+        with patch.object(zipfile.os,"sep","\\"):
+            raw=archive(f)
+            with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                member=z.infolist()[-1]
+                self.assertEqual(member.orig_filename,name)
+                self.assertEqual(member.filename,"OPS/a/b.xhtml")
+                with self.assertRaisesRegex(ReaderError,"EPUB_UNSAFE_PATH"):
+                    inspect(z)
 
     def test_duplicate_case_and_unlisted(self):
         f=files();f["OPS/A.xhtml"]="x"

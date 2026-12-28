@@ -64,8 +64,13 @@ def inspect(z):
         reject("LIMIT_EXCEEDED")
     names=set(); folded=set(); files=set()
     for x in infos:
-        n=safe_path(x.filename[:-1] if x.is_dir() else x.filename)
-        if n.casefold() in folded or x.orig_filename!=x.filename:
+        # ZipInfo may normalize backslashes on Windows and truncate at NUL.
+        # Validate the archive spelling BEFORE using the normalized name.
+        original=x.orig_filename
+        n=safe_path(original[:-1] if original.endswith("/") else original)
+        if original!=x.filename:
+            reject("EPUB_UNSAFE_PATH")
+        if n.casefold() in folded:
             reject("EPUB_INVALID")
         names.add(n);folded.add(n.casefold())
         if x.flag_bits&1 or x.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED):

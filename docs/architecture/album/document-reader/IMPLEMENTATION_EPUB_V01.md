@@ -13,3 +13,6 @@ Scope: строгий текстовый EPUB3, один rendition, ASCII relati
 0 ₽ новых закупок, без новых зависимостей/LLM/конвертеров. Стоимость промышленной эксплуатации не измерена.
 ## Запуск владельцем
 `git pull --ff-only origin feature/document-reader-txt-v0.1`; `powershell -NoProfile -ExecutionPolicy Bypass -File .\RUN_DOCUMENT_READER.ps1 -Formats`. Краткая сводка из нового REPORT.json без архива.
+
+## DR-15.03.1 — межплатформенный контроль исходного ZIP member
+DR-DEF-015-01: Windows 147/148, тест traversal_and_symlink, код EPUB_COMPLEX_CONTENT вместо EPUB_UNSAFE_PATH при REVIEW_REQUIRED. Имитация Windows os.sep в Linux воспроизвела нормализацию имени самим генератором ZIP до записи, вследствие чего старый парсер отвергал другой тип нарушения. Новый fixture сохраняет исходное имя принудительно и проверяет его после открытия; исходный orig_filename проверяется до filename. Любое различие между ними → EPUB_UNSAFE_PATH. Добавлены NUL и имитация Windows; duplicate case остаётся EPUB_INVALID. 149/149 reader, 60/60 reporting, 16/16 EPUB; 9/12 format PASS. [Evidence](../../../../evals/reader/evidence/linux-epub-path-fix-20261228/RESULT.md). Windows retest NOT_RUN, defect FIXED_LOCAL_PENDING_WINDOWS; квалификация NOT_PERFORMED.

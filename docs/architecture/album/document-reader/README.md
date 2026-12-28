@@ -74,3 +74,6 @@
 
 ## DR-15.03 — EPUB (text-only spine pilot)
 [Паспорт](IMPLEMENTATION_EPUB_V01.md). Windows DR-15.02 OWNER_REPORTED: reader/reporting PASS, RTF/HTML gates True, 8/12 formats, OCR FAIL. Linux DR-15.03: 148 reader +60 reporting PASS; 9/12 formats, EPUB GOLD-001 192/192, 7/7. 3 OCR BLOCKED (rus). Ограниченный EPUB3, без DRM/сложных ресурсов, Windows EPUB и независимая квалификация NOT_RUN. Исторический статус EPUB UNSUPPORTED не является текущим.
+
+## DR-15.03.1 — исправление межплатформенного пути ZIP
+Windows DR-15.03 OWNER_REPORTED: 147/148 reader, reporting PASS; тест traversal_and_symlink получил другой код при безопасном отказе; browser/formats NOT_RUN. Исправлен исходный ZIP member name до нормализации, переносимый negative fixture; Linux 149/149 reader, 60/60 reporting, 9/12 format PASS. Windows retest NOT_RUN. DR-DEF-015-01 FIXED_LOCAL_PENDING_WINDOWS, DR-DEF-009-01 OPEN.
