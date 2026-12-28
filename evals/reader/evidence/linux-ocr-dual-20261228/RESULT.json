@@ -1,0 +1,84 @@
+{
+  "schema": "alina.reader.dual.ocr.qa.v1",
+  "scope": "LOCAL_SYNTHETIC_DUAL_PROBE_SUMMARY_ONLY",
+  "run_id": "20261228T201502Z-b234a614",
+  "qualification": "NOT_PERFORMED",
+  "production_promotion": "NOT_PERFORMED",
+  "git_before": {
+    "sha": null,
+    "clean": null
+  },
+  "git_after": {
+    "sha": null,
+    "clean": null
+  },
+  "system": "Linux",
+  "platform_version": "#1 SMP Fri Nov 20 00:21:14 UTC 2026",
+  "python": "3.12.16",
+  "pillow": "13.0.0",
+  "probe_sha256": "bf8e34b8971bf53489c91a47be193e3696f3a6b35ac0f1dffa8f13235bc29e0d",
+  "bridge_sha256": "982ed649eb76ed4abff09fa333884aeb7a44b91a423989e8bf0d88a258991254",
+  "exit_code": 2,
+  "status": "BLOCKED",
+  "engines": {
+    "TESSERACT": {
+      "passed": 0,
+      "expected": 12,
+      "blocked": 12,
+      "errors": 0,
+      "critical_exact": 0,
+      "critical_measured": 0,
+      "critical_expected": 45,
+      "cer_macro": null,
+      "wer_macro": null,
+      "elapsed_s": 0.001
+    },
+    "WINDOWS_OCR": {
+      "passed": 0,
+      "expected": 12,
+      "blocked": 12,
+      "errors": 0,
+      "critical_exact": 0,
+      "critical_measured": 0,
+      "critical_expected": 45,
+      "cer_macro": null,
+      "wer_macro": null,
+      "elapsed_s": 0.001
+    }
+  },
+  "paired": {
+    "same_exact": 0,
+    "same_wrong": 0,
+    "different": 0,
+    "unavailable": 12
+  },
+  "eligible_for_further_validation": [],
+  "tesseract": {
+    "reason": "OCR_LANGUAGE_MISSING"
+  },
+  "font_hashes": {
+    "DejaVuSans.ttf": "57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e",
+    "DejaVuSerif.ttf": "8cb29f7db250ebb2551a6ce2c1e0bfd5a0eb520e9e233370db0493e82e1f36f7"
+  },
+  "base_reference": "ac985c1a16d6eadbcf7631454e376b59862067b3",
+  "new_unit_tests": "10/10 PASS",
+  "new_unit_elapsed_s": 1.152,
+  "full_regression": "NOT_RUN",
+  "input_pairs_verified": 12,
+  "standalone_english_smoke": {
+    "scope": "OUTSIDE_MATRIX",
+    "version": "5.5.0",
+    "language": "eng",
+    "fixture": "EN-ORDER",
+    "profile": "CLEAN",
+    "status": "FAIL",
+    "cer": 0.019417475728155338,
+    "wer": 0.15,
+    "critical_exact": 3,
+    "critical_total": 4,
+    "critical_failed_line_ids": [
+      4
+    ]
+  },
+  "note": "Local isolated files; no git checkout. WinRT not run on Linux. No owner documents."
+}
