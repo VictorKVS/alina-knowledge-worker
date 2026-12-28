@@ -1,0 +1,82 @@
+{
+  "schema": "alina.reader.dual.ocr.qa.v1",
+  "scope": "OWNER_REPORT_VERIFIED_SYNTHETIC_DUAL_OCR_SUMMARY_ONLY",
+  "run_id": "20261228T203321Z-0f5b47b8",
+  "qualification": "NOT_PERFORMED",
+  "production_promotion": "NOT_PERFORMED",
+  "git_before": {
+    "sha": "d86f5eb1432c8f95e98cc0306fbacfaeab58d37e",
+    "clean": true
+  },
+  "git_after": {
+    "sha": "d86f5eb1432c8f95e98cc0306fbacfaeab58d37e",
+    "clean": true
+  },
+  "system": "Windows",
+  "platform_version": "10.0.26300",
+  "python": "3.12.10",
+  "pillow": "13.0.0",
+  "probe_sha256": "fdf20961eeebf63bfbbcf64734186dd328ec9c9f898e26f8f17905ad8d15ddda",
+  "bridge_sha256": "da1ecbd737c9313d6e13cd69c0ebc33a330dcfe41a124f0ad8c94c3ba81be479",
+  "exit_code": 1,
+  "status": "FAIL",
+  "engines": {
+    "TESSERACT": {
+      "passed": 0,
+      "expected": 12,
+      "blocked": 0,
+      "errors": 0,
+      "critical_exact": 24,
+      "critical_measured": 45,
+      "critical_expected": 45,
+      "cer_macro": 0.03623943356853591,
+      "wer_macro": 0.18333333333333332,
+      "elapsed_s": 4.21
+    },
+    "WINDOWS_OCR": {
+      "passed": 6,
+      "expected": 12,
+      "blocked": 0,
+      "errors": 0,
+      "critical_exact": 36,
+      "critical_measured": 45,
+      "critical_expected": 45,
+      "cer_macro": 0.018197820270874545,
+      "wer_macro": 0.0587719298245614,
+      "elapsed_s": 9.882
+    }
+  },
+  "paired": {
+    "same_exact": 0,
+    "same_wrong": 0,
+    "different": 12,
+    "unavailable": 0
+  },
+  "eligible_for_further_validation": [],
+  "tesseract": {
+    "version": "v5.4.0.20240606",
+    "language": "rus+eng",
+    "psm": 6
+  },
+  "font_hashes": {
+    "arial.ttf": "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404",
+    "times.ttf": "0bf1b21b27b370039b60eca23d532c3fe3fb308750d8f13816db70a6cb666804"
+  },
+  "source_report_sha256": "a754aaa9acf3bdb721fc187b6d3e72d0e0da07448c1f75b562f3297a0c24125c",
+  "verification": {
+    "matrix_identity": "PASS",
+    "summary_recomputed": "PASS",
+    "source_hashes_lf_or_crlf": "MATCH",
+    "actual_language_primary": "PASS",
+    "input_pair_hashes": "MATCH_IN_REPORT",
+    "raw_images_not_available": true,
+    "independent_reexecution": "NOT_PERFORMED"
+  },
+  "critical_line_oracle_upper_bound": {
+    "any_engine_exact": 40,
+    "both_exact": 20,
+    "neither_exact": 5,
+    "total": 45,
+    "note": "Uses reference labels after OCR, not a deployable method."
+  }
+}
