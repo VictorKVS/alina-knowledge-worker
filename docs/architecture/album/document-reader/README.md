@@ -89,3 +89,6 @@ Windows d8e4f91 clean retest OWNER_REPORTED: 174/174 reader, 62/62 reporting, 20
 
 ## DR-15.07 — ODS
 Windows 0eacd1d OWNER_REPORTED clean: 188/188 reader, 63/63 reporting, 20/20 browser, formats 12/15; ODT PASS, OCR 3 FAIL. Новый [ограниченный ODS-пилот](IMPLEMENTATION_ODS_V01.md): ODF 1.2–1.4, sheet/cell coordinates, bounded repeated rows/cells, typed lexical values, formula/cache/display отдельно, no calculation. Windows ODS NOT_RUN, qualification NOT_PERFORMED.
+
+## DR-15.08 — ODP
+Windows a8cd8b1 OWNER_REPORTED clean: 204/204 reader, 64/64 reporting, 20/20 browser, formats 13/16; ODS PASS, OCR 3 FAIL. Новый [ограниченный ODP-пилот](IMPLEMENTATION_ODP_V01.md): ODF 1.2–1.4, document-order slide/shape/paragraph locators, simple lists; без рендеринга, notes/complex content отказ. Linux 14/17 formats PASS, 3 OCR BLOCKED; Windows ODP NOT_RUN, qualification NOT_PERFORMED.
