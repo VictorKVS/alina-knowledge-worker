@@ -53,6 +53,7 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(r["capabilities"]["TXT"]["status"],"AVAILABLE")
         self.assertEqual(r["capabilities"]["HTML"]["status"],"AVAILABLE")
         self.assertEqual(r["capabilities"]["RTF"]["status"],"AVAILABLE")
+        self.assertEqual(r["capabilities"]["EPUB"]["status"],"AVAILABLE")
         self.assertEqual(r["capabilities"]["OCR_IMAGE"]["status"],"BLOCKED")
         self.assertEqual(r["capabilities"]["PDF"]["status"],"AVAILABLE")
 

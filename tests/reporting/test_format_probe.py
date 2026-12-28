@@ -48,7 +48,8 @@ class FormatTests(unittest.TestCase):
 
     def test_original_format_rejected(self):
         with tempfile.TemporaryDirectory() as d:
-            r=run_case("EPUB",self.gold,Path(d))
+            with patch.dict(CASES,{"EPUB":(".unsupported","auto")}):
+                r=run_case("EPUB",self.gold,Path(d))
         self.assertEqual(r["generation"],"PASS")
         self.assertEqual(r["status"],"UNSUPPORTED")
         self.assertTrue(r["safe_rejection"])
@@ -60,16 +61,16 @@ class FormatTests(unittest.TestCase):
     def test_suite_counts_and_gate(self):
         result=run_suite()
         self.assertEqual(set(x["id"] for x in result["rows"]),set(CASES))
-        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2
+        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2 if any(x["status"] in {"UNSUPPORTED","BLOCKED"} for x in result["rows"]) else 0
         stage=classify_formats(result,code)
-        self.assertEqual(stage["status"],"FAIL" if code==1 else "BLOCKED")
+        self.assertEqual(stage["status"],"FAIL" if code==1 else "BLOCKED" if code==2 else "PASS")
         self.assertEqual(stage["passed"],sum(x["status"]=="PASS" for x in result["rows"]))
-        self.assertTrue(all(x["status"]=="PASS" for x in result["rows"] if x["id"] in {"RTF","HTML","DOCX","PDF_TEXT","TXT_UTF8","TXT_UTF8_BOM","TXT_CP1251","TXT_UTF16LE"}))
-        self.assertEqual(classify_formats(result,0)["status"],"FAIL")
+        self.assertTrue(all(x["status"]=="PASS" for x in result["rows"] if x["id"] in {"EPUB","RTF","HTML","DOCX","PDF_TEXT","TXT_UTF8","TXT_UTF8_BOM","TXT_CP1251","TXT_UTF16LE"}))
+        self.assertEqual(classify_formats(result,0)["status"],"FAIL" if code else "PASS")
 
     def test_html_gate_required(self):
         result=run_suite()
-        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2
+        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2 if any(x["status"] in {"UNSUPPORTED","BLOCKED"} for x in result["rows"]) else 0
         for key in ("html_unit_gate","exact_text"):
             bad=copy.deepcopy(result)
             row=next(x for x in bad["rows"] if x["id"]=="HTML")
@@ -82,7 +83,7 @@ class FormatTests(unittest.TestCase):
 
     def test_rtf_gate_required(self):
         result=run_suite()
-        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2
+        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2 if any(x["status"] in {"UNSUPPORTED","BLOCKED"} for x in result["rows"]) else 0
         for key in ("rtf_unit_gate","exact_text"):
             bad=copy.deepcopy(result)
             row=next(x for x in bad["rows"] if x["id"]=="RTF")
@@ -91,6 +92,17 @@ class FormatTests(unittest.TestCase):
                 row[key]=False
             else:
                 row["comparison"][key]=False
+            self.assertEqual(classify_formats(bad,code)["status"],"ERROR")
+
+    def test_epub_gate_required(self):
+        result=run_suite()
+        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2 if any(x["status"] in {"UNSUPPORTED","BLOCKED"} for x in result["rows"]) else 0
+        for key in ("epub_unit_gate","exact_text"):
+            bad=copy.deepcopy(result)
+            row=next(x for x in bad["rows"] if x["id"]=="EPUB")
+            self.assertEqual(row["status"],"PASS",row)
+            if key=="epub_unit_gate": row[key]=False
+            else: row["comparison"][key]=False
             self.assertEqual(classify_formats(bad,code)["status"],"ERROR")
 
     def test_ocr_metrics(self):

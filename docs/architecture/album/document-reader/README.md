@@ -71,3 +71,6 @@
 
 ## DR-15.02 — RTF (лексический пилот)
 [Паспорт](IMPLEMENTATION_RTF_V01.md). Windows DR-15.01 по сводке владельца: 118 reader +58 reporting +20 browser PASS, HTML PASS, 7/12 formats; OCR 3 FAIL, RTF/EPUB неподдерживались. Linux DR-15.02: 133 reader +59 reporting PASS; 8/12 formats, RTF GOLD-001 exact 192/192, 7/7 строк. EPUB UNSUPPORTED, OCR BLOCKED (rus). Ограниченный RTF1 без сложных destinations/OLE/font tables; Windows RTF и независимая квалификация NOT_RUN. Предшествующее описание неподдерживаемого RTF историческое.
+
+## DR-15.03 — EPUB (text-only spine pilot)
+[Паспорт](IMPLEMENTATION_EPUB_V01.md). Windows DR-15.02 OWNER_REPORTED: reader/reporting PASS, RTF/HTML gates True, 8/12 formats, OCR FAIL. Linux DR-15.03: 148 reader +60 reporting PASS; 9/12 formats, EPUB GOLD-001 192/192, 7/7. 3 OCR BLOCKED (rus). Ограниченный EPUB3, без DRM/сложных ресурсов, Windows EPUB и независимая квалификация NOT_RUN. Исторический статус EPUB UNSUPPORTED не является текущим.

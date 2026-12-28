@@ -21,6 +21,9 @@ def main():
         elif formats == ["rtf"]:
             from .rtf_text import extract_rtf
             payload = extract_rtf(Path(source), hint, int(max_chars))
+        elif formats == ["epub"]:
+            from .epub_text import extract_epub
+            payload = extract_epub(Path(source), hint, int(max_chars))
         elif formats in (["ocr-pdf"],["png"],["jpeg"]):
             from .ocr import extract_ocr
             payload=extract_ocr(Path(source),"pdf" if formats==["ocr-pdf"] else formats[0],hint,int(max_chars))
