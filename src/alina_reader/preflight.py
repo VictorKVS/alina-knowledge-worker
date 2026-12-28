@@ -120,6 +120,10 @@ def inventory():
             r = ocr[c["id"]]
         elif kind == "browser":
             r = probe_browser()
+        elif kind == "optional_model":
+            best=ROOT/"data"/"ocr-tessdata-best"
+            present=all((best/n).is_file() for n in ("rus.traineddata","eng.traineddata","configs/tsv"))
+            r=result("PRESENT" if present else "NOT_FOUND",reason="experimental_files_only")
         elif kind == "presence":
             r = result("PRESENT" if shutil.which(c["command"]) else "NOT_FOUND",reason="path_only_no_service_test")
         elif kind == "command":

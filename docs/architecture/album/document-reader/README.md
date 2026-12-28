@@ -59,3 +59,6 @@
 
 ## DR-09.01 OCR: ошибка в формуле и сравнительный эксперимент
 [Windows evidence](../../../../evals/reader/evidence/windows-ocr-20261228/REPORT.json); 177/183 PASS (три OCR формата ошиблись в одном символе S→$, три формата не поддерживаются). [Паспорт DR-09.01](DR_09_01_OCR_SYMBOL_EXPERIMENT.md). RUN_DOCUMENT_READER.ps1 -OcrAB создаёт один ZIP сравнительных наблюдений. Ни один новый профиль не активируется автоматически.
+
+## DR-09.02 — сравнение FAST/BEST и предобработки
+[Windows AB evidence](../../../../evals/reader/evidence/windows-ocr-ab-20261228/REPORT.json): 0/24 языки/PSM; ни один режим не выбран. [Паспорт DR-09.02](DR_09_02_OCR_MODEL_EXPERIMENT.md). Явный SETUP_OCR_BEST.ps1 -Test скачивает две модели из Tesseract tessdata_best 4.1.0 в отдельный каталог, запускает 24 сравнения. Python, Tesseract, основную FAST конфигурацию не переустанавливает. BEST не обязательная зависимость.

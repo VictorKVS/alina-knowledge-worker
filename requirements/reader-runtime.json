@@ -14,6 +14,7 @@
     {"id":"browser","name":"Chromium / Edge","profiles":["QA_BROWSER"],"kind":"browser"},
     {"id":"docker","name":"Docker CLI","profiles":["FUTURE_GRAPHRAG"],"kind":"presence","command":"docker"},
     {"id":"ollama","name":"Ollama CLI","profiles":["FUTURE_LLM"],"kind":"presence","command":"ollama"},
+    {"id":"ocr_best","name":"Tesseract BEST rus+eng","profiles":["EXPERIMENT_OCR"],"kind":"optional_model"},
     {"id":"ffmpeg","name":"FFmpeg","profiles":["FUTURE_MEDIA"],"kind":"presence","command":"ffmpeg"}
   ]
 }

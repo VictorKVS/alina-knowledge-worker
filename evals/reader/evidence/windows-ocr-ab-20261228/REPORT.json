@@ -1,0 +1,1099 @@
+{
+  "schema": "alina.reader.qa.v1",
+  "run_id": "20261228T111041Z-dd8687e3",
+  "status": "FAIL",
+  "exit_code": 1,
+  "git_before": {
+    "sha": "36397edf96b4987a2b6c370c544eef79fc503f72",
+    "clean": true
+  },
+  "git_after": {
+    "sha": "36397edf96b4987a2b6c370c544eef79fc503f72",
+    "clean": true
+  },
+  "python": "3.12.10",
+  "system": "Windows",
+  "scope": "SYNTHETIC_OCR_AB_ONLY",
+  "qualification": "NOT_PERFORMED",
+  "preflight": {
+    "schema": "alina.reader.dependencies.v1",
+    "registry_sha256": "8f51204932ac56b676472ede850d276da102cfb8aece6d2b0c9b32dfb254d58a",
+    "checked_at": "2026-12-28T11:10:43.439681+00:00",
+    "ocr_data_mode": "EXPLICIT_ENV",
+    "components": [
+      {
+        "id": "python",
+        "name": "Python",
+        "profiles": [
+          "TXT",
+          "PDF",
+          "DOCX",
+          "OCR",
+          "QA"
+        ],
+        "expected": ">=3.11",
+        "status": "AVAILABLE",
+        "version": "3.12.10",
+        "reason": null
+      },
+      {
+        "id": "git",
+        "name": "Git",
+        "profiles": [
+          "QA"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": "2.56.1.windows.2",
+        "reason": null
+      },
+      {
+        "id": "pypdf",
+        "name": "pypdf",
+        "profiles": [
+          "PDF",
+          "QA"
+        ],
+        "expected": "6.21.4",
+        "status": "AVAILABLE",
+        "version": "6.21.4",
+        "reason": null
+      },
+      {
+        "id": "pillow",
+        "name": "Pillow",
+        "profiles": [
+          "OCR",
+          "QA"
+        ],
+        "expected": "13.0.0",
+        "status": "AVAILABLE",
+        "version": "13.0.0",
+        "reason": null
+      },
+      {
+        "id": "pdfium",
+        "name": "pypdfium2",
+        "profiles": [
+          "OCR_PDF",
+          "QA_FULL"
+        ],
+        "expected": "5.13.0",
+        "status": "AVAILABLE",
+        "version": "5.13.0",
+        "reason": null
+      },
+      {
+        "id": "tesseract",
+        "name": "Tesseract OCR",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": "v5.4.0.20240606",
+        "reason": null
+      },
+      {
+        "id": "rus",
+        "name": "Tesseract rus",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": null
+      },
+      {
+        "id": "eng",
+        "name": "Tesseract eng",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": null
+      },
+      {
+        "id": "reportlab",
+        "name": "ReportLab",
+        "profiles": [
+          "QA"
+        ],
+        "expected": "4.4.10",
+        "status": "AVAILABLE",
+        "version": "4.4.10",
+        "reason": null
+      },
+      {
+        "id": "playwright",
+        "name": "Playwright",
+        "profiles": [
+          "QA_BROWSER"
+        ],
+        "expected": "1.62.0",
+        "status": "AVAILABLE",
+        "version": "1.62.0",
+        "reason": null
+      },
+      {
+        "id": "browser",
+        "name": "Chromium / Edge",
+        "profiles": [
+          "QA_BROWSER"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": "edge_found_not_launched"
+      },
+      {
+        "id": "docker",
+        "name": "Docker CLI",
+        "profiles": [
+          "FUTURE_GRAPHRAG"
+        ],
+        "expected": null,
+        "status": "PRESENT",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      },
+      {
+        "id": "ollama",
+        "name": "Ollama CLI",
+        "profiles": [
+          "FUTURE_LLM"
+        ],
+        "expected": null,
+        "status": "PRESENT",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      },
+      {
+        "id": "ffmpeg",
+        "name": "FFmpeg",
+        "profiles": [
+          "FUTURE_MEDIA"
+        ],
+        "expected": null,
+        "status": "NOT_FOUND",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      }
+    ],
+    "capabilities": {
+      "TXT": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "DOCX": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "PDF": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "OCR_IMAGE": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "OCR_PDF": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "QA_FULL": {
+        "status": "AVAILABLE",
+        "blockers": []
+      }
+    },
+    "scope": "DEPENDENCY_CHECK_ONLY"
+  },
+  "stages": {
+    "ocr_ab": {
+      "status": "FAIL",
+      "passed": 0,
+      "expected": 24
+    }
+  },
+  "ocr_ab": {
+    "scope": "SYNTHETIC_2X2_DIRECT_ADAPTER",
+    "rows": [
+      {
+        "variant": "A",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "c02a448f0a9263c23fe3af8fef9e6cb05e5c43fef5028bcb2ad0d015e2f8753d",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.482532
+      },
+      {
+        "variant": "B",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "c02a448f0a9263c23fe3af8fef9e6cb05e5c43fef5028bcb2ad0d015e2f8753d",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.424579
+      },
+      {
+        "variant": "C",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "c02a448f0a9263c23fe3af8fef9e6cb05e5c43fef5028bcb2ad0d015e2f8753d",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 191,
+          "character_similarity": 0.992126,
+          "critical_lines_found": 5,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            5,
+            6
+          ],
+          "edits": {
+            "deleted": 1,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "9e7496b7a94f43165807c710655fdc60ee754cf2f1139a755661a00a8790d4bf"
+        },
+        "cer": 0.010471204188481676,
+        "wer": 0.0625,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.438366
+      },
+      {
+        "variant": "D",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "c02a448f0a9263c23fe3af8fef9e6cb05e5c43fef5028bcb2ad0d015e2f8753d",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 191,
+          "character_similarity": 0.992126,
+          "critical_lines_found": 5,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            5,
+            6
+          ],
+          "edits": {
+            "deleted": 1,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "9e7496b7a94f43165807c710655fdc60ee754cf2f1139a755661a00a8790d4bf"
+        },
+        "cer": 0.010471204188481676,
+        "wer": 0.0625,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.445501
+      },
+      {
+        "variant": "A",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "473e8b064c2af4c78e5a265e4d343ced3f5b9a8fd1eeda84e47c0cd6f23b565f",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.509059
+      },
+      {
+        "variant": "B",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "473e8b064c2af4c78e5a265e4d343ced3f5b9a8fd1eeda84e47c0cd6f23b565f",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.444726
+      },
+      {
+        "variant": "C",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "473e8b064c2af4c78e5a265e4d343ced3f5b9a8fd1eeda84e47c0cd6f23b565f",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 191,
+          "character_similarity": 0.992126,
+          "critical_lines_found": 5,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            5,
+            6
+          ],
+          "edits": {
+            "deleted": 1,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "9e7496b7a94f43165807c710655fdc60ee754cf2f1139a755661a00a8790d4bf"
+        },
+        "cer": 0.010471204188481676,
+        "wer": 0.0625,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.452892
+      },
+      {
+        "variant": "D",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "473e8b064c2af4c78e5a265e4d343ced3f5b9a8fd1eeda84e47c0cd6f23b565f",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 191,
+          "character_similarity": 0.992126,
+          "critical_lines_found": 5,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            5,
+            6
+          ],
+          "edits": {
+            "deleted": 1,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "9e7496b7a94f43165807c710655fdc60ee754cf2f1139a755661a00a8790d4bf"
+        },
+        "cer": 0.010471204188481676,
+        "wer": 0.0625,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.5855
+      },
+      {
+        "variant": "A",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "7272bf98e7e582af654ce63ef66addd068eede2ff08c7820ea6b3aac73bef231",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.705175
+      },
+      {
+        "variant": "B",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "7272bf98e7e582af654ce63ef66addd068eede2ff08c7820ea6b3aac73bef231",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.691107
+      },
+      {
+        "variant": "C",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "7272bf98e7e582af654ce63ef66addd068eede2ff08c7820ea6b3aac73bef231",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 191,
+          "character_similarity": 0.992126,
+          "critical_lines_found": 5,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            5,
+            6
+          ],
+          "edits": {
+            "deleted": 1,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "9e7496b7a94f43165807c710655fdc60ee754cf2f1139a755661a00a8790d4bf"
+        },
+        "cer": 0.010471204188481676,
+        "wer": 0.0625,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.702527
+      },
+      {
+        "variant": "D",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "7272bf98e7e582af654ce63ef66addd068eede2ff08c7820ea6b3aac73bef231",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 191,
+          "character_similarity": 0.992126,
+          "critical_lines_found": 5,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            5,
+            6
+          ],
+          "edits": {
+            "deleted": 1,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "9e7496b7a94f43165807c710655fdc60ee754cf2f1139a755661a00a8790d4bf"
+        },
+        "cer": 0.010471204188481676,
+        "wer": 0.0625,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.710905
+      },
+      {
+        "variant": "A",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "a3629781e4216be61e665ae7658d73524e883ed1890ff4ae8e6b3eea697fadac",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.387353
+      },
+      {
+        "variant": "B",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "a3629781e4216be61e665ae7658d73524e883ed1890ff4ae8e6b3eea697fadac",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.388587
+      },
+      {
+        "variant": "C",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "a3629781e4216be61e665ae7658d73524e883ed1890ff4ae8e6b3eea697fadac",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.39517
+      },
+      {
+        "variant": "D",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "a3629781e4216be61e665ae7658d73524e883ed1890ff4ae8e6b3eea697fadac",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.387677
+      },
+      {
+        "variant": "A",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "999bdfd598ec21d5ef6a83782852717298a338cd0cf566f6df8d69de336a7834",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.39747
+      },
+      {
+        "variant": "B",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "999bdfd598ec21d5ef6a83782852717298a338cd0cf566f6df8d69de336a7834",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.416743
+      },
+      {
+        "variant": "C",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "999bdfd598ec21d5ef6a83782852717298a338cd0cf566f6df8d69de336a7834",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.980769,
+          "critical_lines_found": 3,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 2,
+            "replaced_actual": 2
+          },
+          "text_sha256": "61cbcec2fcc8500d71ce0ccb3d97c8d3cb1450e80f22e6c8d6045fcb7ed5d9fc"
+        },
+        "cer": 0.019230769230769232,
+        "wer": 0.09523809523809523,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.451545
+      },
+      {
+        "variant": "D",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "999bdfd598ec21d5ef6a83782852717298a338cd0cf566f6df8d69de336a7834",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.980769,
+          "critical_lines_found": 3,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 2,
+            "replaced_actual": 2
+          },
+          "text_sha256": "61cbcec2fcc8500d71ce0ccb3d97c8d3cb1450e80f22e6c8d6045fcb7ed5d9fc"
+        },
+        "cer": 0.019230769230769232,
+        "wer": 0.09523809523809523,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.405324
+      },
+      {
+        "variant": "A",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "06c99a385e869a43034f9e71d41bd3cb5a1697b0b05daae3ea086ec8950220f0",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.980769,
+          "critical_lines_found": 3,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 2,
+            "replaced_actual": 2
+          },
+          "text_sha256": "61cbcec2fcc8500d71ce0ccb3d97c8d3cb1450e80f22e6c8d6045fcb7ed5d9fc"
+        },
+        "cer": 0.019230769230769232,
+        "wer": 0.09523809523809523,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.702529
+      },
+      {
+        "variant": "B",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "06c99a385e869a43034f9e71d41bd3cb5a1697b0b05daae3ea086ec8950220f0",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.980769,
+          "critical_lines_found": 3,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 2,
+            "replaced_actual": 2
+          },
+          "text_sha256": "61cbcec2fcc8500d71ce0ccb3d97c8d3cb1450e80f22e6c8d6045fcb7ed5d9fc"
+        },
+        "cer": 0.019230769230769232,
+        "wer": 0.09523809523809523,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.673468
+      },
+      {
+        "variant": "C",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "06c99a385e869a43034f9e71d41bd3cb5a1697b0b05daae3ea086ec8950220f0",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 1,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            1,
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 1,
+            "inserted": 1,
+            "replaced_expected": 2,
+            "replaced_actual": 2
+          },
+          "text_sha256": "565a3e14c08454efcc70d7b0616f21788d6d94c3fa7e1925993c2388bc3b3084"
+        },
+        "cer": 0.038461538461538464,
+        "wer": 0.23809523809523808,
+        "actual_text": "Контрол ьная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: S and $ are different\n",
+        "elapsed_s": 0.636861
+      },
+      {
+        "variant": "D",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "06c99a385e869a43034f9e71d41bd3cb5a1697b0b05daae3ea086ec8950220f0",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.903846,
+          "critical_lines_found": 1,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            1,
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 1,
+            "inserted": 0,
+            "replaced_expected": 9,
+            "replaced_actual": 10
+          },
+          "text_sha256": "a40630b8e8c1db2105b852ee7a07f127cbdc908f7a28845407158d78e687fe0f"
+        },
+        "cer": 0.10576923076923077,
+        "wer": 0.23809523809523808,
+        "actual_text": "KoHTpon ьная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: S and $ are different\n",
+        "elapsed_s": 0.638941
+      }
+    ],
+    "variants": {
+      "A": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 3.184
+      },
+      "B": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 3.039
+      },
+      "C": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 3.077
+      },
+      "D": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 3.174
+      }
+    },
+    "eligible_for_further_validation": [],
+    "production_promotion": "NOT_PERFORMED",
+    "fixture_sha256": "a24c4993e67a450b04391080c06f56932eaf8eb0b355de1bf8b638e31ba3ac54",
+    "qualification": "NOT_PERFORMED"
+  }
+}

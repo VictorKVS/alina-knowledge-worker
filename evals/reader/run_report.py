@@ -328,8 +328,11 @@ def render_report(report):
     ab_table=""
     if report.get("ocr_ab"):
         a=report["ocr_ab"]
-        entries="".join("<tr>"+"".join("<td>"+html.escape(str(v))+"</td>" for v in (r["variant"],r["fixture"],r["format"],r["language"],r["psm"],r["status"],r.get("cer","—"),r.get("wer","—"),r.get("elapsed_s","—")))+"</tr>" for r in a["rows"])
-        ab_table="<h2>Сравнение OCR</h2><p>Кандидаты для дальнейшего испытания: "+html.escape(str(a["eligible_for_further_validation"]))+"</p><table><thead><tr><th>Вариант</th><th>Эталон</th><th>Формат</th><th>Языки</th><th>PSM</th><th>Результат</th><th>CER</th><th>WER</th><th>Секунды</th></tr></thead><tbody>"+entries+"</tbody></table><p>Эксперимент не меняет рабочую конфигурацию.</p>"
+        entries="".join("<tr>"+"".join("<td>"+html.escape(str(v))+"</td>" for v in (r["variant"],r["fixture"],r["format"],r["language"],r["psm"],r.get("model","—"),r.get("preprocess","—"),r["status"],r.get("cer","—"),r.get("wer","—"),r.get("elapsed_s","—")))+"</tr>" for r in a["rows"])
+        ab_table="<h2>Сравнение OCR</h2><p>Кандидаты для дальнейшего испытания: "+html.escape(str(a["eligible_for_further_validation"]))+"</p><table><thead><tr><th>Вариант</th><th>Эталон</th><th>Формат</th><th>Языки</th><th>PSM</th><th>Модель</th><th>Подготовка</th><th>Результат</th><th>CER</th><th>WER</th><th>Секунды</th></tr></thead><tbody>"+entries+"</tbody></table><p>Эксперимент не меняет рабочую конфигурацию.</p>"
+        preview=a.get("symbol_preview_png_base64")
+        if isinstance(preview,str) and len(preview)<=340000 and re.fullmatch(r"[A-Za-z0-9+/=]+",preview):
+            ab_table+='<h3>Синтетический контроль SYMBOL-001 — исходное изображение</h3><img style="max-width:100%" alt="SYMBOL-001" src="data:image/png;base64,'+preview+'">'
     return f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>ALINA — отчёт испытаний</title>
 <style>body{{font:16px system-ui;max-width:980px;margin:40px auto;padding:0 20px;color:#243345}}h1{{font-size:30px}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ccd5de;padding:12px;text-align:left}}code{{overflow-wrap:anywhere}}.note{{background:#eef3f8;padding:18px}}</style>
 <h1>ALINA — автоматизированные испытания</h1><h2>{html.escape(report["status"])}</h2>

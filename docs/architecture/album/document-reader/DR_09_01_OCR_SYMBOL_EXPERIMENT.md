@@ -25,3 +25,6 @@ git pull --ff-only origin feature/document-reader-txt-v0.1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\RUN_DOCUMENT_READER.ps1 -OcrAB
 ```
 Передать REPORT_BUNDLE.zip. Даже если вариант 6/6, статус REVIEW_REQUIRED: отдельная проверка production и расширенного корпуса обязательна. Если нет точного варианта, следующий эксперимент — предобработка/раздельное распознавание формул; не ослаблять oracle.
+
+## Результат Windows
+[Windows AB evidence](../../../../evals/reader/evidence/windows-ocr-ab-20261228/REPORT.json): 0/24, A/B 1.544% CER macro, C 1.966%, D 3.088%. Язык/PSM не устраняют S→$. Закрыт эксперимент без кандидата; дефект остаётся. Следом [Паспорт DR-09.02](DR_09_02_OCR_MODEL_EXPERIMENT.md).
