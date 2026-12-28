@@ -68,3 +68,6 @@
 
 ## DR-15.01 — статический HTML/HTM (пилот)
 [Паспорт](IMPLEMENTATION_HTML_V01.md): ограниченный профиль без сети/JS, лексические структурные единицы с локаторами и повторной сверкой. Linux 118/118 reader, 9/9 format reporting, HTML GOLD-001 exact 192/192, 7/7 строк; 7/12 матрицы, RTF/EPUB UNSUPPORTED, OCR BLOCKED (rus). Windows и браузер HTML NOT_RUN, DR-DEF-009-01 OPEN. Предшествующие данные о неподдерживаемом HTML исторические. Полный DR-15 и DR-17 не завершены.
+
+## DR-15.02 — RTF (лексический пилот)
+[Паспорт](IMPLEMENTATION_RTF_V01.md). Windows DR-15.01 по сводке владельца: 118 reader +58 reporting +20 browser PASS, HTML PASS, 7/12 formats; OCR 3 FAIL, RTF/EPUB неподдерживались. Linux DR-15.02: 133 reader +59 reporting PASS; 8/12 formats, RTF GOLD-001 exact 192/192, 7/7 строк. EPUB UNSUPPORTED, OCR BLOCKED (rus). Ограниченный RTF1 без сложных destinations/OLE/font tables; Windows RTF и независимая квалификация NOT_RUN. Предшествующее описание неподдерживаемого RTF историческое.

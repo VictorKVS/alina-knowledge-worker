@@ -54,3 +54,5 @@ DR-09.02 Windows: 5/24 PASS, D GOLD 3/3, SYMBOL 0/3, S→5, $ сохранён. 
 DR-15.01: HTML из прежней неизменённой синтетики GOLD-001, 403 bytes, 192/192 символа, 7/7 строк, source SHA; обязательный gate HTML_STATIC_LEXICAL_UNIT_COVERAGE_ONLY, unit coverage 1, повторная сверка, byte coverage N/A. Linux 7/12 PASS, 2 UNSUPPORTED, 3 OCR BLOCKED. [Паспорт](IMPLEMENTATION_HTML_V01.md), Windows NOT_RUN.
 
 DR-15.01 follow-up: HTML требует exact_text=true, а родительский classify_formats дополнительно проверяет html_unit_gate=true. Подмена каждого поля отдельно → ERROR.
+
+Windows HTML DR-15.01: OWNER_REPORTED, run 20261228T124101Z-23623dbd, 7/12 PASS (HTML gate True), PDF_SCAN/PNG/JPEG FAIL; полный SHA отчёта не сверён. DR-15.02: RTF оригинальный GOLD-001 806 bytes, exact_text=true, 192/192, 7/7, source SHA; обязательный RTF_LEXICAL_PARAGRAPH_COVERAGE_ONLY, unit_coverage=1, repeat=true, byte_coverage=null, родитель проверяет rtf_unit_gate и exact_text. Linux 8/12 PASS, 1 UNSUPPORTED, 3 OCR BLOCKED. [Паспорт](IMPLEMENTATION_RTF_V01.md). Windows NOT_RUN.

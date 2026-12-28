@@ -51,6 +51,8 @@ class PreflightTests(unittest.TestCase):
         with patch.object(p,"probe_ocr",return_value={k:p.result("MISSING") for k in ("tesseract","rus","eng")}),patch.object(p,"probe_package",return_value=p.result("AVAILABLE")),patch.object(p,"probe_browser",return_value=p.result("MISSING")):
             r=p.inventory()
         self.assertEqual(r["capabilities"]["TXT"]["status"],"AVAILABLE")
+        self.assertEqual(r["capabilities"]["HTML"]["status"],"AVAILABLE")
+        self.assertEqual(r["capabilities"]["RTF"]["status"],"AVAILABLE")
         self.assertEqual(r["capabilities"]["OCR_IMAGE"]["status"],"BLOCKED")
         self.assertEqual(r["capabilities"]["PDF"]["status"],"AVAILABLE")
 

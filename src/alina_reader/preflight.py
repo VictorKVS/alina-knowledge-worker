@@ -140,7 +140,7 @@ def inventory():
             raise ValueError("unknown probe kind")
         rows.append({"id":c["id"],"name":c["name"],"profiles":c["profiles"],"expected":c.get("expected"),**r})
     byid = {r["id"]:r["status"] for r in rows}
-    groups = {"TXT":["python"],"DOCX":["python"],"PDF":["python","pypdf"],
+    groups = {"TXT":["python"],"DOCX":["python"],"HTML":["python"],"RTF":["python"],"PDF":["python","pypdf"],
               "OCR_IMAGE":["python","pillow","tesseract","rus","eng"],
               "OCR_PDF":["python","pypdf","pillow","pdfium","tesseract","rus","eng"],
               "QA_FULL":["python","git","pypdf","pillow","pdfium","tesseract","rus","eng","reportlab","playwright","browser"]}

@@ -48,7 +48,7 @@ class FormatTests(unittest.TestCase):
 
     def test_original_format_rejected(self):
         with tempfile.TemporaryDirectory() as d:
-            r=run_case("RTF",self.gold,Path(d))
+            r=run_case("EPUB",self.gold,Path(d))
         self.assertEqual(r["generation"],"PASS")
         self.assertEqual(r["status"],"UNSUPPORTED")
         self.assertTrue(r["safe_rejection"])
@@ -64,7 +64,7 @@ class FormatTests(unittest.TestCase):
         stage=classify_formats(result,code)
         self.assertEqual(stage["status"],"FAIL" if code==1 else "BLOCKED")
         self.assertEqual(stage["passed"],sum(x["status"]=="PASS" for x in result["rows"]))
-        self.assertTrue(all(x["status"]=="PASS" for x in result["rows"] if x["id"] in {"HTML","DOCX","PDF_TEXT","TXT_UTF8","TXT_UTF8_BOM","TXT_CP1251","TXT_UTF16LE"}))
+        self.assertTrue(all(x["status"]=="PASS" for x in result["rows"] if x["id"] in {"RTF","HTML","DOCX","PDF_TEXT","TXT_UTF8","TXT_UTF8_BOM","TXT_CP1251","TXT_UTF16LE"}))
         self.assertEqual(classify_formats(result,0)["status"],"FAIL")
 
     def test_html_gate_required(self):
@@ -75,6 +75,19 @@ class FormatTests(unittest.TestCase):
             row=next(x for x in bad["rows"] if x["id"]=="HTML")
             self.assertEqual(row["status"],"PASS",row)
             if key=="html_unit_gate":
+                row[key]=False
+            else:
+                row["comparison"][key]=False
+            self.assertEqual(classify_formats(bad,code)["status"],"ERROR")
+
+    def test_rtf_gate_required(self):
+        result=run_suite()
+        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2
+        for key in ("rtf_unit_gate","exact_text"):
+            bad=copy.deepcopy(result)
+            row=next(x for x in bad["rows"] if x["id"]=="RTF")
+            self.assertEqual(row["status"],"PASS",row)
+            if key=="rtf_unit_gate":
                 row[key]=False
             else:
                 row["comparison"][key]=False
