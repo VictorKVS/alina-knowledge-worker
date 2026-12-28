@@ -134,7 +134,7 @@ def prepare(job, out):
             shutil.rmtree(staging)
 
 
-def approve(job, out, confirmed_pages, operator):
+def approve(job, out, confirmed_pages, operator, *, expected_review_sha256=None):
     """Full-page attestation, even if OCR omitted an entire line.
     All pages must be explicitly confirmed; no per-token substitution.
     Original draft is immutable by contract. No automatic knowledge release.
@@ -152,6 +152,8 @@ def approve(job, out, confirmed_pages, operator):
         require(bounded(out / p["image"], LIMIT_PNG) == png)
         require(bounded(out / p["draft"], MAX_CHARS * 4) == draft)
         raw = bounded(out / p["review"], MAX_CHARS * 4)
+        if expected_review_sha256 is not None:
+            require(expected_review_sha256.get(p["page"]) == digest(raw))
         txt = raw.decode("utf-8-sig", errors="strict")
         require(bool(txt.strip()) and not BAD_CONTROL.search(txt) and "\ufffd" not in txt
                 and "\x0c" not in txt)
@@ -163,6 +165,8 @@ def approve(job, out, confirmed_pages, operator):
                          "reviewed_text_sha256": digest(txt.encode("utf-8")),
                          "changed": txt.encode("utf-8") != draft, "reviewed_text": txt})
     require(bool(pages) and m == manifest(receipt, pages))
+    if expected_review_sha256 is not None:
+        require(set(expected_review_sha256) == {p["page"] for p in pages})
     require(isinstance(confirmed_pages, list) and all(type(n) is int for n in confirmed_pages)
             and confirmed_pages == [p["page"] for p in pages])
     result = {"schema": SCHEMA, "status": "HUMAN_ATTESTED", "run_id": m["run_id"],
