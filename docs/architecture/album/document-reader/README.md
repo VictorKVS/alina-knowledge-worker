@@ -80,3 +80,6 @@ Windows DR-15.03 OWNER_REPORTED: 147/148 reader, reporting PASS; тест traver
 
 ## DR-15.04 — XLSX
 Windows 9d3a242 OWNER_REPORTED: 149/149 reader, 60/60 reporting, 20/20 browser, 9/12 formats; EPUB path regression исправлена в синтетическом Windows retest, OCR 3 FAIL. Новый [ограниченный XLSX-пилот](IMPLEMENTATION_XLSX_V01.md): Linux 161/161 reader, 61/61 reporting, 10/13 formats (3 OCR BLOCKED). Формулы читаются как текст, кэш не подтверждён. Windows XLSX NOT_RUN; независимая квалификация NOT_PERFORMED.
+
+## DR-15.05 — PPTX
+Windows bbae5be OWNER_REPORTED: 161/161 reader, 61/61 reporting, 20/20 browser, formats 10/13; XLSX PASS, OCR 3 FAIL. Новый [ограниченный PPTX-пилот](IMPLEMENTATION_PPTX_V01.md): порядок слайдов, текст прямых фигур и абзацев, source locators, без визуального рендеринга/выполнения; Linux 11/14 formats PASS, 3 OCR BLOCKED. Windows PPTX NOT_RUN, qualification NOT_PERFORMED.
