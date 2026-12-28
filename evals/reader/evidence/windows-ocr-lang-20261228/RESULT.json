@@ -1,0 +1,89 @@
+{
+  "schema": "alina.reader.lang.ocr.qa.v1",
+  "scope": "OWNER_REPORT_VERIFIED_SYNTHETIC_WINRT_LANGUAGE_AGREEMENT_SUMMARY_ONLY",
+  "run_id": "20261228T205432Z-0435c934",
+  "qualification": "NOT_PERFORMED",
+  "production_promotion": "NOT_PERFORMED",
+  "git_before": {
+    "sha": "bff6cb04b66e4ad0a6426c88db321b34a4946bc9",
+    "clean": true
+  },
+  "git_after": {
+    "sha": "bff6cb04b66e4ad0a6426c88db321b34a4946bc9",
+    "clean": true
+  },
+  "system": "Windows",
+  "platform_version": "10.0.26300",
+  "python": "3.12.10",
+  "pillow": "13.0.0",
+  "thresholds": {
+    "min_iou": 0.5,
+    "min_coverage": 0.8
+  },
+  "probe_sha256": "be437f4ed677e26dd336142158715ea6c406097020abf1d93aaa985dedc46131",
+  "bridge_sha256": "e79b4c904ca8d37124fc46c718530c2ac3ba10cf073a88daddc88a28a1d55c15",
+  "exit_code": 2,
+  "status": "BLOCKED",
+  "language_metrics": {
+    "ru-RU": {
+      "passed": 0,
+      "measured": 10,
+      "blocked": 2,
+      "errors": 0,
+      "elapsed_s": 8.81,
+      "cer_macro": 0.04168449678288401,
+      "wer_macro": 0.14592636895268474,
+      "expected": 12
+    },
+    "en-US": {
+      "passed": 0,
+      "measured": 10,
+      "blocked": 2,
+      "errors": 0,
+      "elapsed_s": 9.446,
+      "cer_macro": 0.3135657333958686,
+      "wer_macro": 0.32278375863902176,
+      "expected": 12
+    }
+  },
+  "agreement_metrics": {
+    "reference_lines": 60,
+    "accepted": 6,
+    "correct_accept": 5,
+    "wrong_accept": 1,
+    "uncovered_reference": 55,
+    "coverage": null,
+    "precision": 0.8333333333333334
+  },
+  "pages": {
+    "agreed": 0,
+    "review": 10,
+    "unavailable": 2,
+    "structure_review": 1,
+    "text_review": 9,
+    "expected": 12
+  },
+  "eligible_for_further_validation": false,
+  "font_hashes": {
+    "arial.ttf": "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404",
+    "times.ttf": "0bf1b21b27b370039b60eca23d532c3fe3fb308750d8f13816db70a6cb666804"
+  },
+  "source_report_sha256": "0f2752a867f5ccc177c937f3c3c2cab8857eeda9b5713701e40551c434bae259",
+  "verification": {
+    "matrix_identity": "PASS",
+    "summary_recomputed": "PASS",
+    "source_hashes_lf_or_crlf": "MATCH",
+    "geometry_and_language_contract": "PASS_FOR_MEASURED_ROWS",
+    "raw_images_not_available": true,
+    "independent_reexecution": "NOT_PERFORMED"
+  },
+  "observed_wrong_accept": [
+    {
+      "fixture": "LANG-NOTICE",
+      "profile": "JPEG45",
+      "line": 4,
+      "expected": "Fee: $ 56; X = 5 * 8.",
+      "accepted": "Fee: $ * 8."
+    }
+  ]
+}
