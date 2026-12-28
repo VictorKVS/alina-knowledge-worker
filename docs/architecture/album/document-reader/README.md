@@ -50,3 +50,6 @@
 
 ## DR-09 — OCR пилот (28.12.2026)
 [паспорт DR-09](IMPLEMENTATION_OCR_V01.md) · [Linux-отчёт](../../../../evals/reader/evidence/linux-ocr-20261228/REPORT.json). TXT, PDF text, ограниченный DOCX уже имеют 6/12 точных результатов GOLD-001; PNG/JPEG/PDF scan — реализованные OCR-кандидаты, двуязычная проверка заблокирована отсутствием rus на Linux; Windows NOT_RUN. RTF/HTML/EPUB предстоят. Предыдущий TXT-only раздел исторический.
+
+## Проверка установленного окружения
+[Паспорт DR-ENV-01](DR_ENV_01_RUNTIME_PREFLIGHT.md) · [Linux evidence](../../../../evals/reader/evidence/linux-preflight-20261228/REPORT.json). Запуск RUN_DOCUMENT_READER.ps1 -Preflight проверяет только окружение; обычный старт и QA также проверяют его автоматически. Для нескольких локальных Python venv необходимо передать -PythonPath. Текущий проектный OCR data каталог подхватывается в новой сессии автоматически, если не переопределён TESSDATA_PREFIX.

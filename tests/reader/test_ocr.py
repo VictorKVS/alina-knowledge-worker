@@ -44,7 +44,7 @@ class OCRTests(unittest.TestCase):
             check_pixels(10000,10000)
 
     def test_missing_engine(self):
-        with patch("src.alina_reader.ocr.shutil.which",return_value=None),patch("src.alina_reader.ocr.os.name","posix"):
+        with patch("src.alina_reader.preflight.shutil.which",return_value=None),patch("src.alina_reader.preflight.os.name","posix"):
             with self.assertRaises(ReaderError) as cm: get_engine()
         self.assertEqual(cm.exception.code,"OCR_DEPENDENCY_MISSING")
 

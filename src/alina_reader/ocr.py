@@ -34,10 +34,9 @@ def check_image_header(path,format_name):
 
 def get_engine(language=LANG):
     # Config is operator-controlled, never an upload field.
-    binary=shutil.which("tesseract")
-    if not binary and os.name=="nt":
-        candidate=Path(os.environ.get("ProgramFiles","C:/Program Files"))/"Tesseract-OCR"/"tesseract.exe"
-        if candidate.is_file(): binary=str(candidate)
+    from .preflight import tesseract_binary, configure_local_ocr
+    configure_local_ocr()
+    binary=tesseract_binary()
     if not binary:
         reject("OCR_DEPENDENCY_MISSING")
     try:

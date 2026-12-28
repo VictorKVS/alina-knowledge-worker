@@ -297,6 +297,11 @@ def render_report(report):
                    "</td><td>"+str(v.get("passed","—"))+" / "+str(v.get("expected","—"))+
                    "</td><td>"+html.escape(" / ".join(str(v[k]) for k in ("reason", "stage", "error_kind") if v.get(k)))+"</td></tr>"
                    for k,v in report["stages"].items())
+    preflight_rows = report.get("preflight",{}).get("components",[])
+    preflight_table = ""
+    if preflight_rows:
+        entries = "".join("<tr>"+"".join("<td>"+html.escape(str(v or "—"))+"</td>" for v in (r["name"],r["status"],r.get("version"),r.get("expected"),r.get("reason")))+"</tr>" for r in preflight_rows)
+        preflight_table = "<h2>Проверка программного окружения</h2><table><thead><tr><th>Компонент</th><th>Наличие</th><th>Версия</th><th>Ожидание</th><th>Диагностика</th></tr></thead><tbody>"+entries+"</tbody></table><p>Наличие не означает прохождение функционального испытания.</p>"
     load_rows = report["stages"].get("load",{}).get("cases",[])
     load_table = ""
     if load_rows:
@@ -326,6 +331,7 @@ def render_report(report):
 <p>Git SHA: <code>{html.escape(str(report["git_before"]["sha"]))}</code></p>
 <p>Чистое дерево: {html.escape(str(report["git_before"]["clean"]))}; Python {html.escape(report["python"])}; {html.escape(report["system"])}</p>
 <table><thead><tr><th>Этап</th><th>Статус</th><th>Успех / всего</th><th>Причина</th></tr></thead><tbody>{rows}</tbody></table>
+{preflight_table}
 {load_table}
 {format_table}
 <p class="note">Только синтетические испытания. Реальные документы, производственная нагрузка и независимая квалификация не проверялись. Полные локальные логи не вложены в ZIP. Код завершения: {report["exit_code"]}.</p></html>"""
@@ -352,6 +358,10 @@ def run(run_id, skip_browser=False, load=False, formats=False):
     out = ROOT / "data" / "reader-test-evidence" / run_id
     out.mkdir(parents=True, exist_ok=False)
     before = git_state()
+    from src.alina_reader.preflight import inventory, save, show
+    preflight = inventory()
+    save(preflight, ROOT / "data" / "reader-preflight" / "LATEST.json")
+    show(preflight)
     stages = {}
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for name in ("reader", "reporting"):
@@ -383,11 +393,13 @@ def run(run_id, skip_browser=False, load=False, formats=False):
             stages["formats"]={"status":"ERROR","reason":problem} if problem else classify_formats(raw,code)
     after = git_state()
     status, code = gate(stages, before, after)
+    if code == 0 and preflight["capabilities"]["QA_FULL"]["status"] != "AVAILABLE":
+        status, code = "REVIEW_REQUIRED", 2
     report = {"schema":"alina.reader.qa.v1", "run_id":run_id, "scope":"SYNTHETIC_LOCAL",
               "qualification":"NOT_PERFORMED", "status":status, "exit_code":code,
               "git_before":before, "git_after":after, "python":platform.python_version(),
               "system":platform.system(), "manifest_sha256":sha(MANIFEST),
-              "stages":stages, "real_documents":"NOT_RUN", "load_test":stages.get("load",{}).get("status","NOT_RUN")}
+              "preflight":preflight, "stages":stages, "real_documents":"NOT_RUN", "load_test":stages.get("load",{}).get("status","NOT_RUN")}
     fixture = Path(__file__).with_name("fixtures") / "GOLD-001.json"
     try:
         gold = json.loads(fixture.read_text(encoding="utf-8"))

@@ -50,3 +50,6 @@ pypdf 6.21.4 закреплён в отдельном requirements/reader-pdf.tx
 DR-08: выбран stdlib ZIP/XML для ограниченного DOCX, python-docx остаётся кандидатом для сравнения расширенной структуры, no new dependencies. [ADR и паспорт](IMPLEMENTATION_DOCX_V01.md). Реальный корпус, сложная структура, OS sandbox и независимая квалификация открыты.
 
 DR-09: Pillow 13.0.0, pypdfium2 5.13.0, pypdf 6.21.4 закреплены для узкого OCR-пилота. Native Tesseract 5.5.0 реально испытан на eng; обязательный rus+eng отсутствует в Linux. Windows setup — через https://tesseract-ocr.github.io/tessdoc/Installation, выбрать rus/eng. Хеши бинаря/языковых файлов, CVE и лицензии конкретных поставок требуют проверки перед квалификацией. [паспорт DR-09](IMPLEMENTATION_OCR_V01.md).
+
+## DR-ENV-01 — инвентаризация при старте
+[Паспорт DR-ENV-01](DR_ENV_01_RUNTIME_PREFLIGHT.md); машинный реестр requirements/reader-runtime.json (14 компонентов). Состояние Windows не предполагается из прежних прогонов. Фактический результат сохраняется в data/reader-preflight/LATEST.json и в QA bundle. Docker/Ollama/FFmpeg — presence only, не зависимости текущего Reader. Не ставим новые пакеты автоматически. [Linux evidence](../../../../evals/reader/evidence/linux-preflight-20261228/REPORT.json).

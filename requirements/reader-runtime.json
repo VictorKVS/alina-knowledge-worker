@@ -1,0 +1,19 @@
+{
+  "schema": "alina.reader.dependencies.v1",
+  "components": [
+    {"id":"python","name":"Python","profiles":["TXT","PDF","DOCX","OCR","QA"],"expected":">=3.11","kind":"python"},
+    {"id":"git","name":"Git","profiles":["QA"],"kind":"command","command":"git"},
+    {"id":"pypdf","name":"pypdf","profiles":["PDF","QA"],"kind":"package","module":"pypdf","expected":"6.21.4"},
+    {"id":"pillow","name":"Pillow","profiles":["OCR","QA"],"kind":"package","distribution":"Pillow","module":"PIL.Image","expected":"13.0.0"},
+    {"id":"pdfium","name":"pypdfium2","profiles":["OCR_PDF","QA_FULL"],"kind":"package","module":"pypdfium2","expected":"5.13.0"},
+    {"id":"tesseract","name":"Tesseract OCR","profiles":["OCR","QA_FULL"],"kind":"ocr"},
+    {"id":"rus","name":"Tesseract rus","profiles":["OCR","QA_FULL"],"kind":"language"},
+    {"id":"eng","name":"Tesseract eng","profiles":["OCR","QA_FULL"],"kind":"language"},
+    {"id":"reportlab","name":"ReportLab","profiles":["QA"],"kind":"package","module":"reportlab"},
+    {"id":"playwright","name":"Playwright","profiles":["QA_BROWSER"],"kind":"package","module":"playwright.sync_api"},
+    {"id":"browser","name":"Chromium / Edge","profiles":["QA_BROWSER"],"kind":"browser"},
+    {"id":"docker","name":"Docker CLI","profiles":["FUTURE_GRAPHRAG"],"kind":"presence","command":"docker"},
+    {"id":"ollama","name":"Ollama CLI","profiles":["FUTURE_LLM"],"kind":"presence","command":"ollama"},
+    {"id":"ffmpeg","name":"FFmpeg","profiles":["FUTURE_MEDIA"],"kind":"presence","command":"ffmpeg"}
+  ]
+}

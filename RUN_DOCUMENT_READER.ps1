@@ -5,6 +5,7 @@ param(
     [switch]$NoBrowser,
     [switch]$Test,
     [switch]$Load,
+    [switch]$Preflight,
     [switch]$Formats
 )
 $ErrorActionPreference = "Continue"
@@ -14,6 +15,19 @@ try {
     if ($PythonPath) {
         $python = (Resolve-Path -LiteralPath $PythonPath -ErrorAction Stop).Path
     } else {
+        $local = @()
+        foreach ($dir in (Get-ChildItem -Directory -Force | Where-Object { $_.Name -like ".venv*" -or $_.Name -like "venv*" })) {
+            $candidate = Join-Path $dir.FullName "Scripts\python.exe"
+            if (Test-Path -LiteralPath $candidate) {
+                $local += $candidate
+            }
+        }
+        if ($local.Count -eq 1) {
+            $python = $local[0]
+        } elseif ($local.Count -gt 1) {
+            $local | ForEach-Object { Write-Host $_ }
+            throw "Multiple project Python environments. Specify -PythonPath."
+        } else {
         $launcher = Get-Command py.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($launcher) {
             $python = $launcher.Source
@@ -24,8 +38,13 @@ try {
             $python = $cmd.Source
         }
     }
+        }
     & $python @prefix -c "import sys; print(sys.version); sys.exit(0 if sys.version_info >= (3,11) else 1)"
     if ($LASTEXITCODE -ne 0) { throw "Select Python 3.11+ with -PythonPath (Python 3.12 preferred)." }
+    if ($Preflight) {
+        & $python @prefix -B -m src.alina_reader.preflight
+        exit $LASTEXITCODE
+    }
     if ($Test -or $Load -or $Formats) {
         $runId = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ") + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
         $out = Join-Path $PSScriptRoot ("data\reader-test-evidence\" + $runId)

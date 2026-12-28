@@ -13,6 +13,12 @@ def main():
     parser.add_argument("--data-dir", type=Path, default=Path("data") / "reader")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
+    from .preflight import inventory, save, show, ROOT
+    report = inventory()
+    save(report, ROOT / "data" / "reader-preflight" / "LATEST.json")
+    show(report)
+    if report["capabilities"]["TXT"]["status"] != "AVAILABLE":
+        return 2
     server = ReaderHTTPServer(args.port, ReaderService(args.data_dir))
     url = server.origin + "/#token=" + server.token
     print("ALINA Document Reader (TXT pilot; no LLM, local only).")
@@ -30,4 +36,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
