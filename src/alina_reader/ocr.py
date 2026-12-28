@@ -86,11 +86,12 @@ def parse_tsv(raw,w,h):
     except (ValueError,TypeError,KeyError,UnicodeError,AttributeError): reject("OCR_INVALID_OUTPUT")
 
 
-def recognize_image(image,engine,language=LANG):
+def recognize_image(image,engine,language=LANG,psm=6):
+    if psm not in (6,11): reject("OCR_INVALID_OUTPUT")
     w,h=image.size; check_pixels(w,h)
     f=io.BytesIO();image.convert("RGB").save(f,format="PNG")
     try:
-        p=subprocess.run([engine,"stdin","stdout","-l",language,"--psm","6","tsv"],
+        p=subprocess.run([engine,"stdin","stdout","-l",language,"--psm",str(psm),"tsv"],
                          input=f.getvalue(),capture_output=True,timeout=TIMEOUT,check=True)
         return parse_tsv(p.stdout,w,h)
     except subprocess.TimeoutExpired: reject("OCR_TIMEOUT")
@@ -161,7 +162,7 @@ def raster_pages(path,format_name):
     except Exception: reject("PDF_INVALID")
 
 
-def extract_ocr(path,format_name,hint="auto",max_chars=MAX_CHARS,language=LANG):
+def extract_ocr(path,format_name,hint="auto",max_chars=MAX_CHARS,language=LANG,psm=6):
     if hint!="auto": reject("ENCODING_INVALID")
     engine=version=None
     blocks=[]; pages=[]; chars=0; lines=0
@@ -169,7 +170,7 @@ def extract_ocr(path,format_name,hint="auto",max_chars=MAX_CHARS,language=LANG):
         try:
             w,h=image.size
             if engine is None: engine,version=get_engine(language)
-            found=recognize_image(image,engine,language)
+            found=recognize_image(image,engine,language,psm)
         finally: image.close()
         text="".join(t for t,_,_ in found); chars+=len(text);lines+=len(found)
         if chars>max_chars: reject("LIMIT_EXCEEDED")
@@ -182,13 +183,13 @@ def extract_ocr(path,format_name,hint="auto",max_chars=MAX_CHARS,language=LANG):
     if not pages: reject("OCR_EMPTY")
     return {"format":format_name,"encoding":"OCR_TEXT","bom_hex":"","bytes":path.stat().st_size,
             "input_sha256":sha256_file(path),"characters":chars,"lines":lines,"page_count":len(pages),
-            "pages":pages,"blocks":blocks,"ocr_engine":"tesseract","ocr_version":version,"ocr_languages":language}
+            "pages":pages,"blocks":blocks,"ocr_engine":"tesseract","ocr_version":version,"ocr_languages":language,"ocr_psm":psm}
 
 
 def verify_ocr(path,payload,repeated,expected_sha,max_chars):
     try:
         if (payload!=repeated or payload["encoding"]!="OCR_TEXT" or payload["bom_hex"]!="" or
-            payload["format"] not in ("pdf","png","jpeg") or payload["ocr_languages"]!=LANG or
+            payload["format"] not in ("pdf","png","jpeg") or payload["ocr_languages"]!=LANG or payload.get("ocr_psm")!=6 or
             payload["ocr_engine"]!="tesseract" or payload["input_sha256"]!=expected_sha or
             sha256_file(path)!=expected_sha or payload["bytes"]!=path.stat().st_size):
             raise ValueError()

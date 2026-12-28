@@ -20,3 +20,6 @@ git pull --ff-only origin feature/document-reader-txt-v0.1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\SETUP_READER_ENV.ps1 -Test
 ```
 Если после setup только browser MISSING, повторить с -InstallBrowser -Test (явное разрешение загрузки). При успехе QA открывает папку, передать один REPORT_BUNDLE.zip. При остановке preflight открыть data/reader-preflight/LATEST.json. Далее обычный запуск не ставит пакеты, использует выделенную venv.
+
+## Windows setup подтверждён
+По [Windows evidence](../../../../evals/reader/evidence/windows-ocr-20261228/REPORT.json): 11 обязательных компонентов доступны, pip check PASS (консоль владельца); 104+41+20+6 PASS, 6/12 formats, FAIL/1 по OCR-факту. Установщик и preflight работают, требуется исправление качества OCR, не переустановка. [Паспорт DR-09.01](DR_09_01_OCR_SYMBOL_EXPERIMENT.md).

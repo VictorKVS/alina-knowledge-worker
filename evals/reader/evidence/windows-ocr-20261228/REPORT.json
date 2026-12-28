@@ -1,0 +1,1395 @@
+{
+  "schema": "alina.reader.qa.v1",
+  "run_id": "20261228T105519Z-c9b55fff",
+  "scope": "SYNTHETIC_LOCAL",
+  "qualification": "NOT_PERFORMED",
+  "status": "FAIL",
+  "exit_code": 1,
+  "git_before": {
+    "sha": "c539d3f9f88238216db26718482553764d92be1f",
+    "clean": true
+  },
+  "git_after": {
+    "sha": "c539d3f9f88238216db26718482553764d92be1f",
+    "clean": true
+  },
+  "python": "3.12.10",
+  "system": "Windows",
+  "manifest_sha256": "d24f3b31946e1f5332c8982d69e9c9f5375290ea16846f1e70d5399a6a07a14e",
+  "preflight": {
+    "schema": "alina.reader.dependencies.v1",
+    "registry_sha256": "8f51204932ac56b676472ede850d276da102cfb8aece6d2b0c9b32dfb254d58a",
+    "checked_at": "2026-12-28T10:55:21.006020+00:00",
+    "ocr_data_mode": "EXPLICIT_ENV",
+    "components": [
+      {
+        "id": "python",
+        "name": "Python",
+        "profiles": [
+          "TXT",
+          "PDF",
+          "DOCX",
+          "OCR",
+          "QA"
+        ],
+        "expected": ">=3.11",
+        "status": "AVAILABLE",
+        "version": "3.12.10",
+        "reason": null
+      },
+      {
+        "id": "git",
+        "name": "Git",
+        "profiles": [
+          "QA"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": "2.56.1.windows.2",
+        "reason": null
+      },
+      {
+        "id": "pypdf",
+        "name": "pypdf",
+        "profiles": [
+          "PDF",
+          "QA"
+        ],
+        "expected": "6.21.4",
+        "status": "AVAILABLE",
+        "version": "6.21.4",
+        "reason": null
+      },
+      {
+        "id": "pillow",
+        "name": "Pillow",
+        "profiles": [
+          "OCR",
+          "QA"
+        ],
+        "expected": "13.0.0",
+        "status": "AVAILABLE",
+        "version": "13.0.0",
+        "reason": null
+      },
+      {
+        "id": "pdfium",
+        "name": "pypdfium2",
+        "profiles": [
+          "OCR_PDF",
+          "QA_FULL"
+        ],
+        "expected": "5.13.0",
+        "status": "AVAILABLE",
+        "version": "5.13.0",
+        "reason": null
+      },
+      {
+        "id": "tesseract",
+        "name": "Tesseract OCR",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": "v5.4.0.20240606",
+        "reason": null
+      },
+      {
+        "id": "rus",
+        "name": "Tesseract rus",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": null
+      },
+      {
+        "id": "eng",
+        "name": "Tesseract eng",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": null
+      },
+      {
+        "id": "reportlab",
+        "name": "ReportLab",
+        "profiles": [
+          "QA"
+        ],
+        "expected": "4.4.10",
+        "status": "AVAILABLE",
+        "version": "4.4.10",
+        "reason": null
+      },
+      {
+        "id": "playwright",
+        "name": "Playwright",
+        "profiles": [
+          "QA_BROWSER"
+        ],
+        "expected": "1.62.0",
+        "status": "AVAILABLE",
+        "version": "1.62.0",
+        "reason": null
+      },
+      {
+        "id": "browser",
+        "name": "Chromium / Edge",
+        "profiles": [
+          "QA_BROWSER"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": "edge_found_not_launched"
+      },
+      {
+        "id": "docker",
+        "name": "Docker CLI",
+        "profiles": [
+          "FUTURE_GRAPHRAG"
+        ],
+        "expected": null,
+        "status": "PRESENT",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      },
+      {
+        "id": "ollama",
+        "name": "Ollama CLI",
+        "profiles": [
+          "FUTURE_LLM"
+        ],
+        "expected": null,
+        "status": "PRESENT",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      },
+      {
+        "id": "ffmpeg",
+        "name": "FFmpeg",
+        "profiles": [
+          "FUTURE_MEDIA"
+        ],
+        "expected": null,
+        "status": "NOT_FOUND",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      }
+    ],
+    "capabilities": {
+      "TXT": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "DOCX": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "PDF": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "OCR_IMAGE": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "OCR_PDF": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "QA_FULL": {
+        "status": "AVAILABLE",
+        "blockers": []
+      }
+    },
+    "scope": "DEPENDENCY_CHECK_ONLY"
+  },
+  "stages": {
+    "reader": {
+      "status": "PASS",
+      "reason": null,
+      "expected": 104,
+      "passed": 104,
+      "tests": [
+        {
+          "id": "test_docx.DOCXTests.test_bad_zip",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_character_limit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_dtd_rejected",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_expanded_size_limit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_external_relationship_rejected",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_footnote_ref_rejected",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_gold_exact",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_heading_style",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_http_docx_table_preview_export",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_locator_mismatch",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_macro_part_rejected",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_merged_cells_rejected",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_multiple_paragraphs_and_tables",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_numbering_rejected",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_realistic_package_without_new_dependency",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_repeat_mismatch",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_table_order_and_coordinates",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_tabs_breaks_empty_paragraph",
+          "status": "PASS"
+        },
+        {
+          "id": "test_docx.DOCXTests.test_wrong_extension_content",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_candidate_bad_locator",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_candidate_not_accuracy",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_candidate_tamper",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_missing_engine",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_missing_language_refuses_export",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_pixel_limit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_service_candidate",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_tsv",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_tsv_empty",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_tsv_invalid_box",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_tsv_nan",
+          "status": "PASS"
+        },
+        {
+          "id": "test_ocr.OCRTests.test_wrong_signature",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_annotation",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_blank_page_refuses_whole_document",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_char_limit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_decoded_content_budget",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_encrypted_refused",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_gold_exact",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_http_pdf_upload_preview_export",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_invalid_pdf",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_page_limit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_page_locator_tamper",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_repeat_mismatch",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_scan_text_layer_refused",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_two_pages",
+          "status": "PASS"
+        },
+        {
+          "id": "test_pdf.PDFTests.test_wrong_hint",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_cross_origin",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_http_complete_preview_export",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_missing_origin",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_no_token",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_non_ready_cannot_preview",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_oversize",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_transfer_encoding",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_ui_uses_text_content_and_no_external_assets",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_unknown_run",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_wrong_host",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.HTTPTests.test_wrong_token",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_binary_nul",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_bom_only",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_byte_budget",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_character_budget",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_chunk_boundary_multibyte",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_commit_failure_no_done",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_conflicting_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_control_character",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_corrupt_utf8",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_cp1251_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_cp1251_requires_hint",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_empty",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_export_tamper_denied",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_cp1251",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf16be_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf16be_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf16le_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf16le_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf32be_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf32be_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf32le_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf32le_explicit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf8",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_gold001_utf8_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_html_as_inert_text",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_incomplete_upload",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_invalid_codec",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_locator_tamper",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_malformed_bom_encoding",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_mixed_newline_and_long_line",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_no_document_text_in_trace",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_pagination",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_pdf_disguised",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_prior_session_not_exposed",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_snapshot_changed_after_worker",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_tampered_worker_result",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_unsupported_extension",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf16_explicit_without_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf16be_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf16le_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf32be_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf32le_bom_precedence",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf8_bom",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_utf8_russian_english",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_whitespace",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_worker_busy",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_worker_timeout",
+          "status": "PASS"
+        },
+        {
+          "id": "test_reader.ReaderTests.test_zip_disguised",
+          "status": "PASS"
+        }
+      ],
+      "elapsed_s": 19.032
+    },
+    "reporting": {
+      "status": "PASS",
+      "reason": null,
+      "expected": 41,
+      "passed": 41,
+      "tests": [
+        {
+          "id": "test_format_probe.FormatTests.test_comparison_detects_missing_line",
+          "status": "PASS"
+        },
+        {
+          "id": "test_format_probe.FormatTests.test_dependencies_not_success",
+          "status": "PASS"
+        },
+        {
+          "id": "test_format_probe.FormatTests.test_docx_epub_original_containers",
+          "status": "PASS"
+        },
+        {
+          "id": "test_format_probe.FormatTests.test_missing_case_not_pass",
+          "status": "PASS"
+        },
+        {
+          "id": "test_format_probe.FormatTests.test_newline_policy",
+          "status": "PASS"
+        },
+        {
+          "id": "test_format_probe.FormatTests.test_ocr_metrics",
+          "status": "PASS"
+        },
+        {
+          "id": "test_format_probe.FormatTests.test_original_format_rejected",
+          "status": "PASS"
+        },
+        {
+          "id": "test_format_probe.FormatTests.test_suite_counts_and_gate",
+          "status": "PASS"
+        },
+        {
+          "id": "test_format_probe.FormatTests.test_txt_encodings",
+          "status": "PASS"
+        },
+        {
+          "id": "test_load_probe.LoadTests.test_bad_metrics_fail",
+          "status": "PASS"
+        },
+        {
+          "id": "test_load_probe.LoadTests.test_byte_gate",
+          "status": "PASS"
+        },
+        {
+          "id": "test_load_probe.LoadTests.test_exact_generator",
+          "status": "PASS"
+        },
+        {
+          "id": "test_load_probe.LoadTests.test_incomplete_is_failure",
+          "status": "PASS"
+        },
+        {
+          "id": "test_load_probe.LoadTests.test_safe_case_filters_extra_fields",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_capability_isolated",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_explicit_config_precedence",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_import_error",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_missing_package",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_ocr_lang_separate",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_ocr_missing",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_project_local_ocr",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_requirements_registry_pins",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_version_mismatch",
+          "status": "PASS"
+        },
+        {
+          "id": "test_preflight.PreflightTests.test_version_path_not_reported",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_blocked",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_child_exception_writes_safe_report",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_diagnostic_allowlist",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_diagnostic_never_passes",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_diagnostic_rejects_untrusted_fields",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_exact",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_locator_terminal_ready",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_browser_locator_unexpected_state",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_bundle_allowlist",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_duplicate_unit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_exact_unit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_exit_mismatch",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_gate_blocked_dirty_and_drift",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_gate_fail",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_gate_pass",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_missing_unit",
+          "status": "PASS"
+        },
+        {
+          "id": "test_run_report.ReportingTests.test_skipped_unit",
+          "status": "PASS"
+        }
+      ],
+      "elapsed_s": 8.688
+    },
+    "browser": {
+      "status": "PASS",
+      "passed": 20,
+      "expected": 20,
+      "checks": {
+        "token_removed_from_address": true,
+        "utf8_text_visible": true,
+        "markup_inert": true,
+        "coverage_100": true,
+        "sha_matches": true,
+        "download_exact_text": true,
+        "ambiguous_encoding_review": true,
+        "cp1251_retry": true,
+        "pdf_page_preview": true,
+        "pdf_export_gate": true,
+        "pdf_scan_candidate": true,
+        "png_candidate": true,
+        "jpeg_candidate": true,
+        "ocr_export_gate": true,
+        "docx_unit_preview": true,
+        "docx_export_gate": true,
+        "docx_complex_refused": true,
+        "no_external_requests": true,
+        "no_page_errors": true,
+        "reload_without_token_denied": true
+      },
+      "reason": null
+    },
+    "load": {
+      "status": "PASS",
+      "reason": null,
+      "expected": 6,
+      "passed": 6,
+      "cases": [
+        {
+          "id": "GOLD-002",
+          "characters": 10000,
+          "expected_gate": "READY",
+          "status": "PASS",
+          "checks": {
+            "gate": true,
+            "source_hash": true,
+            "text_hash": true,
+            "coverage": true,
+            "characters": true,
+            "markers": true,
+            "roundtrip": true
+          },
+          "read_s": 0.192153,
+          "verified_s": 0.192686,
+          "declared_bytes": 14790,
+          "body_bytes": 14790,
+          "export_bytes": 16930,
+          "retained_store_bytes": 34492,
+          "input_sha256": "368f66b93484a0d7db7ecaf9be393726c3409c0adae0463172d92870f18190c0",
+          "reader_error": null,
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 21770240,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-003",
+          "characters": 100000,
+          "expected_gate": "READY",
+          "status": "PASS",
+          "checks": {
+            "gate": true,
+            "source_hash": true,
+            "text_hash": true,
+            "coverage": true,
+            "characters": true,
+            "markers": true,
+            "roundtrip": true
+          },
+          "read_s": 0.201319,
+          "verified_s": 0.203801,
+          "declared_bytes": 148173,
+          "body_bytes": 148173,
+          "export_bytes": 158068,
+          "retained_store_bytes": 309011,
+          "input_sha256": "d2f4398d1dbdf16d14c31c17b42b528c03fd2be845a7c45d9796d3ffce80ada9",
+          "reader_error": null,
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 22388736,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-004",
+          "characters": 1000000,
+          "expected_gate": "READY",
+          "status": "PASS",
+          "checks": {
+            "gate": true,
+            "source_hash": true,
+            "text_hash": true,
+            "coverage": true,
+            "characters": true,
+            "markers": true,
+            "roundtrip": true
+          },
+          "read_s": 0.276263,
+          "verified_s": 0.298118,
+          "declared_bytes": 1481896,
+          "body_bytes": 1481896,
+          "export_bytes": 1570354,
+          "retained_store_bytes": 3055030,
+          "input_sha256": "417fd39ab25876dfccf2893184e29fff92ad4224939f755640ee30e8b6215715",
+          "reader_error": null,
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 31322112,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-005",
+          "characters": 5000000,
+          "expected_gate": "READY",
+          "status": "PASS",
+          "checks": {
+            "gate": true,
+            "source_hash": true,
+            "text_hash": true,
+            "coverage": true,
+            "characters": true,
+            "markers": true,
+            "roundtrip": true
+          },
+          "read_s": 0.675594,
+          "verified_s": 0.781378,
+          "declared_bytes": 7409618,
+          "body_bytes": 7409618,
+          "export_bytes": 7850028,
+          "retained_store_bytes": 15262427,
+          "input_sha256": "40780d0b553e3468122ad4f54882f69aedb1215321defb56b0d0fb9477535d05",
+          "reader_error": null,
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 75010048,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-006-CHAR",
+          "characters": 5000001,
+          "expected_gate": "REJECT",
+          "status": "PASS",
+          "checks": {
+            "limit_rejected": true,
+            "no_published_source": true,
+            "no_export": true,
+            "no_staging": true
+          },
+          "read_s": 0.228978,
+          "verified_s": 0.229397,
+          "declared_bytes": 7409619,
+          "body_bytes": 7409619,
+          "export_bytes": 0,
+          "retained_store_bytes": 1931,
+          "input_sha256": "f461fc2b00619f50fb92ef7f755e9c80bf594436b61b4e477d5c3abfb05666e1",
+          "reader_error": "LIMIT_EXCEEDED",
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 49414144,
+            "child_peak_bytes": null
+          }
+        },
+        {
+          "id": "GOLD-006-BYTE",
+          "characters": null,
+          "expected_gate": "REJECT",
+          "status": "PASS",
+          "checks": {
+            "limit_rejected": true,
+            "no_published_source": true,
+            "no_export": true,
+            "no_staging": true
+          },
+          "read_s": 0.004797,
+          "verified_s": 0.005172,
+          "declared_bytes": 52428801,
+          "body_bytes": 0,
+          "export_bytes": 0,
+          "retained_store_bytes": 1896,
+          "input_sha256": null,
+          "reader_error": "LIMIT_EXCEEDED",
+          "memory": {
+            "method": "windows_peak_working_set_self",
+            "self_peak_bytes": 20930560,
+            "child_peak_bytes": null
+          }
+        }
+      ],
+      "repetitions": 1,
+      "scope": "SYNTHETIC_SEQUENTIAL_SERVICE"
+    },
+    "formats": {
+      "status": "FAIL",
+      "reason": "format_deficiencies_or_generation_blockers",
+      "expected": 12,
+      "passed": 6,
+      "counts": {
+        "BLOCKED": 0,
+        "ERROR": 0,
+        "FAIL": 3,
+        "PASS": 6,
+        "UNSUPPORTED": 3
+      },
+      "fixture_sha256": "a24c4993e67a450b04391080c06f56932eaf8eb0b355de1bf8b638e31ba3ac54",
+      "canonical_utf8_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+      "generator_dependencies": {
+        "Pillow": "13.0.0",
+        "reportlab": "4.4.10"
+      },
+      "cases": [
+        {
+          "id": "TXT_UTF8",
+          "extension": ".txt",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "PASS",
+          "reader_error": null,
+          "comparison": {
+            "exact_text": true,
+            "normalized_equal": true,
+            "expected_characters": 192,
+            "actual_characters": 192,
+            "character_similarity": 1.0,
+            "critical_lines_found": 7,
+            "critical_lines_total": 7,
+            "missing_line_ids": [],
+            "edits": {
+              "deleted": 0,
+              "inserted": 0,
+              "replaced_expected": 0,
+              "replaced_actual": 0
+            },
+            "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+          },
+          "generation_s": 1.8e-05,
+          "input_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+          "input_bytes": 288,
+          "read_s": 0.183354,
+          "gate": "READY",
+          "source_sha_match": true
+        },
+        {
+          "id": "TXT_UTF8_BOM",
+          "extension": ".txt",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "PASS",
+          "reader_error": null,
+          "comparison": {
+            "exact_text": true,
+            "normalized_equal": true,
+            "expected_characters": 192,
+            "actual_characters": 192,
+            "character_similarity": 1.0,
+            "critical_lines_found": 7,
+            "critical_lines_total": 7,
+            "missing_line_ids": [],
+            "edits": {
+              "deleted": 0,
+              "inserted": 0,
+              "replaced_expected": 0,
+              "replaced_actual": 0
+            },
+            "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+          },
+          "generation_s": 1.4e-05,
+          "input_sha256": "eaa49a916a595320a7a643b448692b91453323468d7d3995fdb3f717b9785253",
+          "input_bytes": 291,
+          "read_s": 0.183629,
+          "gate": "READY",
+          "source_sha_match": true
+        },
+        {
+          "id": "TXT_CP1251",
+          "extension": ".txt",
+          "encoding_hint": "cp1251",
+          "generation": "PASS",
+          "status": "PASS",
+          "reader_error": null,
+          "comparison": {
+            "exact_text": true,
+            "normalized_equal": true,
+            "expected_characters": 192,
+            "actual_characters": 192,
+            "character_similarity": 1.0,
+            "critical_lines_found": 7,
+            "critical_lines_total": 7,
+            "missing_line_ids": [],
+            "edits": {
+              "deleted": 0,
+              "inserted": 0,
+              "replaced_expected": 0,
+              "replaced_actual": 0
+            },
+            "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+          },
+          "generation_s": 1.7e-05,
+          "input_sha256": "783a009510daf36dd11e96278c132eada074e2d3e1947892f89710cad63fd3ed",
+          "input_bytes": 192,
+          "read_s": 0.183554,
+          "gate": "READY",
+          "source_sha_match": true
+        },
+        {
+          "id": "TXT_UTF16LE",
+          "extension": ".txt",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "PASS",
+          "reader_error": null,
+          "comparison": {
+            "exact_text": true,
+            "normalized_equal": true,
+            "expected_characters": 192,
+            "actual_characters": 192,
+            "character_similarity": 1.0,
+            "critical_lines_found": 7,
+            "critical_lines_total": 7,
+            "missing_line_ids": [],
+            "edits": {
+              "deleted": 0,
+              "inserted": 0,
+              "replaced_expected": 0,
+              "replaced_actual": 0
+            },
+            "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+          },
+          "generation_s": 0.000449,
+          "input_sha256": "b2a9a988424049f3acb5d6f390df79b9f84cdd7de9bd0ff5e57e520cf1b09e37",
+          "input_bytes": 386,
+          "read_s": 0.356019,
+          "gate": "READY",
+          "source_sha_match": true
+        },
+        {
+          "id": "DOCX",
+          "extension": ".docx",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "PASS",
+          "reader_error": null,
+          "comparison": {
+            "exact_text": true,
+            "normalized_equal": true,
+            "expected_characters": 192,
+            "actual_characters": 192,
+            "character_similarity": 1.0,
+            "critical_lines_found": 7,
+            "critical_lines_total": 7,
+            "missing_line_ids": [],
+            "edits": {
+              "deleted": 0,
+              "inserted": 0,
+              "replaced_expected": 0,
+              "replaced_actual": 0
+            },
+            "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+          },
+          "generation_s": 0.00019,
+          "input_sha256": "c481d635f017d446330181e6bc330ca2c2cff0128d05bf312f77dabdf3cabeed",
+          "input_bytes": 1732,
+          "read_s": 0.428542,
+          "gate": "READY",
+          "source_sha_match": true,
+          "docx_unit_gate": true
+        },
+        {
+          "id": "RTF",
+          "extension": ".rtf",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "UNSUPPORTED",
+          "reader_error": "UNSUPPORTED_FORMAT",
+          "comparison": null,
+          "generation_s": 0.000117,
+          "input_sha256": "c66f1a9b1635bdb85023aa9ffca4484274f85bb829a0e195f693831d8b1400ec",
+          "input_bytes": 806,
+          "read_s": 0.00483,
+          "gate": "BLOCKED",
+          "safe_rejection": true
+        },
+        {
+          "id": "HTML",
+          "extension": ".html",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "UNSUPPORTED",
+          "reader_error": "UNSUPPORTED_FORMAT",
+          "comparison": null,
+          "generation_s": 2.1e-05,
+          "input_sha256": "100aca9c69495b87aba2f79d8556b1ec464614a61f219ae1d7c91177c5e1f8ca",
+          "input_bytes": 403,
+          "read_s": 0.00431,
+          "gate": "BLOCKED",
+          "safe_rejection": true
+        },
+        {
+          "id": "EPUB",
+          "extension": ".epub",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "UNSUPPORTED",
+          "reader_error": "UNSUPPORTED_FORMAT",
+          "comparison": null,
+          "generation_s": 0.000163,
+          "input_sha256": "4fd045f85cc8d2f6c92de4eb4e56c2b4672720515055e6790cbabcc221018c3c",
+          "input_bytes": 1916,
+          "read_s": 0.005894,
+          "gate": "BLOCKED",
+          "safe_rejection": true
+        },
+        {
+          "id": "PDF_TEXT",
+          "extension": ".pdf",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "PASS",
+          "reader_error": null,
+          "comparison": {
+            "exact_text": true,
+            "normalized_equal": true,
+            "expected_characters": 192,
+            "actual_characters": 192,
+            "character_similarity": 1.0,
+            "critical_lines_found": 7,
+            "critical_lines_total": 7,
+            "missing_line_ids": [],
+            "edits": {
+              "deleted": 0,
+              "inserted": 0,
+              "replaced_expected": 0,
+              "replaced_actual": 0
+            },
+            "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+          },
+          "generation_s": 0.067577,
+          "input_sha256": "0da3bca88a5d5f544d86ee4ec81b545149920d2769166d9e512abe879b66bc63",
+          "input_bytes": 47698,
+          "read_s": 0.630483,
+          "gate": "READY",
+          "source_sha_match": true,
+          "pdf_page_gate": true,
+          "pdf_parser_version": "6.21.4"
+        },
+        {
+          "id": "PDF_SCAN",
+          "extension": ".pdf",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "FAIL",
+          "reader_error": null,
+          "comparison": {
+            "exact_text": false,
+            "normalized_equal": false,
+            "expected_characters": 192,
+            "actual_characters": 192,
+            "character_similarity": 0.994764,
+            "critical_lines_found": 6,
+            "critical_lines_total": 7,
+            "missing_line_ids": [
+              6
+            ],
+            "edits": {
+              "deleted": 0,
+              "inserted": 0,
+              "replaced_expected": 1,
+              "replaced_actual": 1
+            },
+            "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+          },
+          "generation_s": 0.055272,
+          "input_sha256": "7272bf98e7e582af654ce63ef66addd068eede2ff08c7820ea6b3aac73bef231",
+          "input_bytes": 38700,
+          "read_s": 2.614789,
+          "gate": "READY",
+          "source_sha_match": true,
+          "ocr_gate": true,
+          "ocr_version": "v5.4.0.20240606",
+          "ocr_languages": "rus+eng",
+          "cer": 0.005235602094240838,
+          "wer": 0.03125
+        },
+        {
+          "id": "PNG",
+          "extension": ".png",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "FAIL",
+          "reader_error": null,
+          "comparison": {
+            "exact_text": false,
+            "normalized_equal": false,
+            "expected_characters": 192,
+            "actual_characters": 192,
+            "character_similarity": 0.994764,
+            "critical_lines_found": 6,
+            "critical_lines_total": 7,
+            "missing_line_ids": [
+              6
+            ],
+            "edits": {
+              "deleted": 0,
+              "inserted": 0,
+              "replaced_expected": 1,
+              "replaced_actual": 1
+            },
+            "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+          },
+          "generation_s": 0.023891,
+          "input_sha256": "c02a448f0a9263c23fe3af8fef9e6cb05e5c43fef5028bcb2ad0d015e2f8753d",
+          "input_bytes": 37104,
+          "read_s": 1.907743,
+          "gate": "READY",
+          "source_sha_match": true,
+          "ocr_gate": true,
+          "ocr_version": "v5.4.0.20240606",
+          "ocr_languages": "rus+eng",
+          "cer": 0.005235602094240838,
+          "wer": 0.03125
+        },
+        {
+          "id": "JPEG",
+          "extension": ".jpg",
+          "encoding_hint": "auto",
+          "generation": "PASS",
+          "status": "FAIL",
+          "reader_error": null,
+          "comparison": {
+            "exact_text": false,
+            "normalized_equal": false,
+            "expected_characters": 192,
+            "actual_characters": 192,
+            "character_similarity": 0.994764,
+            "critical_lines_found": 6,
+            "critical_lines_total": 7,
+            "missing_line_ids": [
+              6
+            ],
+            "edits": {
+              "deleted": 0,
+              "inserted": 0,
+              "replaced_expected": 1,
+              "replaced_actual": 1
+            },
+            "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+          },
+          "generation_s": 0.008248,
+          "input_sha256": "473e8b064c2af4c78e5a265e4d343ced3f5b9a8fd1eeda84e47c0cd6f23b565f",
+          "input_bytes": 59621,
+          "read_s": 1.556264,
+          "gate": "READY",
+          "source_sha_match": true,
+          "ocr_gate": true,
+          "ocr_version": "v5.4.0.20240606",
+          "ocr_languages": "rus+eng",
+          "cer": 0.005235602094240838,
+          "wer": 0.03125
+        }
+      ],
+      "scope": "SYNTHETIC_ORIGINAL_FORMAT_SERVICE"
+    }
+  },
+  "real_documents": "NOT_RUN",
+  "load_test": "PASS",
+  "golden_document": {
+    "id": "GOLD-001",
+    "fixture_sha256": "a24c4993e67a450b04391080c06f56932eaf8eb0b355de1bf8b638e31ba3ac54",
+    "canonical_utf8_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+  }
+}

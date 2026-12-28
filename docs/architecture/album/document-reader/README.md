@@ -56,3 +56,6 @@
 
 ### Установка согласованного окружения
 [Паспорт DR-ENV-02](DR_ENV_02_SETUP.md). SETUP_READER_ENV.ps1 -Test создаёт или переиспользует .venv-alina-reader, устанавливает закреплённые зависимости, проверяет pip check и preflight, запускает комплекс только при готовности. -InstallBrowser разрешает дополнительную загрузку Chromium. Обычный RUN_DOCUMENT_READER.ps1 не устанавливает программ.
+
+## DR-09.01 OCR: ошибка в формуле и сравнительный эксперимент
+[Windows evidence](../../../../evals/reader/evidence/windows-ocr-20261228/REPORT.json); 177/183 PASS (три OCR формата ошиблись в одном символе S→$, три формата не поддерживаются). [Паспорт DR-09.01](DR_09_01_OCR_SYMBOL_EXPERIMENT.md). RUN_DOCUMENT_READER.ps1 -OcrAB создаёт один ZIP сравнительных наблюдений. Ни один новый профиль не активируется автоматически.

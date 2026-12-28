@@ -61,3 +61,5 @@ DR-08 ограниченный DOCX main-part реализован: [паспо�
 Windows DR-08: [отчёт](../../../../evals/reader/evidence/windows-docx-20261227/REPORT.json), 151/157 PASS, browser 17/17, 6/12 format PASS, 6 unsupported, REVIEW_REQUIRED/2. Узкий синтетический DOCX gate подтверждён на двух ОС, сложная структура/реальные документы и независимая квалификация открыты. Следующий DR-09 OCR.
 
 DR-09: ограниченный OCR-кандидат реализован, [паспорт DR-09](IMPLEMENTATION_OCR_V01.md), [Linux-отчёт](../../../../evals/reader/evidence/linux-ocr-20261228/REPORT.json). Linux 104+31+6 PASS, 6/12 format PASS, 3 BLOCKED (OCR_LANGUAGE_MISSING), 3 UNSUPPORTED, browser BLOCKED, REVIEW_REQUIRED/2. Отдельный английский адаптер 3/3 exact; двуязычная проверка и Windows NOT_RUN. Не считать 9/12 закрытыми до evidence.
+
+Windows DR-09: [Windows evidence](../../../../evals/reader/evidence/windows-ocr-20261228/REPORT.json); 177/183 PASS, OCR 3 FAIL по одной замене S→$, 3 UNSUPPORTED, общий FAIL/1. Среда установки успешно проверена, квалификация открыта. Следом [Паспорт DR-09.01](DR_09_01_OCR_SYMBOL_EXPERIMENT.md), не ослабляем критерии и не объявляем OCR готовым.

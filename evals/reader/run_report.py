@@ -325,6 +325,11 @@ def render_report(report):
                       "<th>Формат</th><th>Генерация</th><th>Байт</th><th>Чтение, с</th>"
                       "<th>Результат</th><th>Причина</th><th>Сходство 0–1</th><th>Пропущенные строки</th><th>CER</th><th>WER</th>"
                       "</tr></thead><tbody>"+detail+"</tbody></table><p>—: текст не получен или метрика не измерена.</p>")
+    ab_table=""
+    if report.get("ocr_ab"):
+        a=report["ocr_ab"]
+        entries="".join("<tr>"+"".join("<td>"+html.escape(str(v))+"</td>" for v in (r["variant"],r["fixture"],r["format"],r["language"],r["psm"],r["status"],r.get("cer","—"),r.get("wer","—"),r.get("elapsed_s","—")))+"</tr>" for r in a["rows"])
+        ab_table="<h2>Сравнение OCR</h2><p>Кандидаты для дальнейшего испытания: "+html.escape(str(a["eligible_for_further_validation"]))+"</p><table><thead><tr><th>Вариант</th><th>Эталон</th><th>Формат</th><th>Языки</th><th>PSM</th><th>Результат</th><th>CER</th><th>WER</th><th>Секунды</th></tr></thead><tbody>"+entries+"</tbody></table><p>Эксперимент не меняет рабочую конфигурацию.</p>"
     return f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>ALINA — отчёт испытаний</title>
 <style>body{{font:16px system-ui;max-width:980px;margin:40px auto;padding:0 20px;color:#243345}}h1{{font-size:30px}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ccd5de;padding:12px;text-align:left}}code{{overflow-wrap:anywhere}}.note{{background:#eef3f8;padding:18px}}</style>
 <h1>ALINA — автоматизированные испытания</h1><h2>{html.escape(report["status"])}</h2>
@@ -334,6 +339,7 @@ def render_report(report):
 {preflight_table}
 {load_table}
 {format_table}
+{ab_table}
 <p class="note">Только синтетические испытания. Реальные документы, производственная нагрузка и независимая квалификация не проверялись. Полные локальные логи не вложены в ZIP. Код завершения: {report["exit_code"]}.</p></html>"""
 
 

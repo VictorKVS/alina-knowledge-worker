@@ -1,0 +1,502 @@
+{
+  "schema": "alina.reader.qa.v1",
+  "run_id": "20261228T120000Z-ab000001",
+  "status": "REVIEW_REQUIRED",
+  "exit_code": 2,
+  "git_before": {
+    "sha": "ff6001b642e590f6b1dea36334f7e06f611fd079",
+    "clean": false
+  },
+  "git_after": {
+    "sha": "ff6001b642e590f6b1dea36334f7e06f611fd079",
+    "clean": false
+  },
+  "python": "3.12.16",
+  "system": "Linux",
+  "scope": "SYNTHETIC_OCR_AB_ONLY",
+  "qualification": "NOT_PERFORMED",
+  "preflight": {
+    "schema": "alina.reader.dependencies.v1",
+    "registry_sha256": "6f63b255195a545034d558b7153ae32295947897176e3e9f393bbffcc8e1e626",
+    "checked_at": "2026-12-28T11:05:29.827471+00:00",
+    "ocr_data_mode": "ENGINE_DEFAULT",
+    "components": [
+      {
+        "id": "python",
+        "name": "Python",
+        "profiles": [
+          "TXT",
+          "PDF",
+          "DOCX",
+          "OCR",
+          "QA"
+        ],
+        "expected": ">=3.11",
+        "status": "AVAILABLE",
+        "version": "3.12.16",
+        "reason": null
+      },
+      {
+        "id": "git",
+        "name": "Git",
+        "profiles": [
+          "QA"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": "2.56.1",
+        "reason": null
+      },
+      {
+        "id": "pypdf",
+        "name": "pypdf",
+        "profiles": [
+          "PDF",
+          "QA"
+        ],
+        "expected": "6.21.4",
+        "status": "AVAILABLE",
+        "version": "6.21.4",
+        "reason": null
+      },
+      {
+        "id": "pillow",
+        "name": "Pillow",
+        "profiles": [
+          "OCR",
+          "QA"
+        ],
+        "expected": "13.0.0",
+        "status": "AVAILABLE",
+        "version": "13.0.0",
+        "reason": null
+      },
+      {
+        "id": "pdfium",
+        "name": "pypdfium2",
+        "profiles": [
+          "OCR_PDF",
+          "QA_FULL"
+        ],
+        "expected": "5.13.0",
+        "status": "AVAILABLE",
+        "version": "5.13.0",
+        "reason": null
+      },
+      {
+        "id": "tesseract",
+        "name": "Tesseract OCR",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": "5.5.0",
+        "reason": null
+      },
+      {
+        "id": "rus",
+        "name": "Tesseract rus",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "MISSING",
+        "version": null,
+        "reason": "language_not_listed"
+      },
+      {
+        "id": "eng",
+        "name": "Tesseract eng",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": null
+      },
+      {
+        "id": "reportlab",
+        "name": "ReportLab",
+        "profiles": [
+          "QA"
+        ],
+        "expected": "4.4.10",
+        "status": "AVAILABLE",
+        "version": "4.4.10",
+        "reason": null
+      },
+      {
+        "id": "playwright",
+        "name": "Playwright",
+        "profiles": [
+          "QA_BROWSER"
+        ],
+        "expected": "1.62.0",
+        "status": "AVAILABLE",
+        "version": "1.62.0",
+        "reason": null
+      },
+      {
+        "id": "browser",
+        "name": "Chromium / Edge",
+        "profiles": [
+          "QA_BROWSER"
+        ],
+        "expected": null,
+        "status": "MISSING",
+        "version": null,
+        "reason": "browser_binary_not_found"
+      },
+      {
+        "id": "docker",
+        "name": "Docker CLI",
+        "profiles": [
+          "FUTURE_GRAPHRAG"
+        ],
+        "expected": null,
+        "status": "NOT_FOUND",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      },
+      {
+        "id": "ollama",
+        "name": "Ollama CLI",
+        "profiles": [
+          "FUTURE_LLM"
+        ],
+        "expected": null,
+        "status": "NOT_FOUND",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      },
+      {
+        "id": "ffmpeg",
+        "name": "FFmpeg",
+        "profiles": [
+          "FUTURE_MEDIA"
+        ],
+        "expected": null,
+        "status": "PRESENT",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      }
+    ],
+    "capabilities": {
+      "TXT": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "DOCX": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "PDF": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "OCR_IMAGE": {
+        "status": "BLOCKED",
+        "blockers": [
+          "rus"
+        ]
+      },
+      "OCR_PDF": {
+        "status": "BLOCKED",
+        "blockers": [
+          "rus"
+        ]
+      },
+      "QA_FULL": {
+        "status": "BLOCKED",
+        "blockers": [
+          "rus",
+          "browser"
+        ]
+      }
+    },
+    "scope": "DEPENDENCY_CHECK_ONLY"
+  },
+  "stages": {
+    "ocr_ab": {
+      "status": "BLOCKED",
+      "passed": 0,
+      "expected": 24
+    }
+  },
+  "ocr_ab": {
+    "scope": "SYNTHETIC_2X2_DIRECT_ADAPTER",
+    "rows": [
+      {
+        "variant": "A",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "B",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "C",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "D",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "A",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "B",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "C",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "D",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "A",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "B",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "C",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "D",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "A",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "B",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "C",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "D",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "A",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "B",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "C",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "D",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "A",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "B",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "language": "eng+rus",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "C",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "language": "rus+eng",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      },
+      {
+        "variant": "D",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "language": "eng+rus",
+        "psm": 11,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "status": "BLOCKED",
+        "reason": "OCR_LANGUAGE_MISSING"
+      }
+    ],
+    "variants": {
+      "A": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 0
+      },
+      "B": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 0
+      },
+      "C": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 0
+      },
+      "D": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 0
+      }
+    },
+    "eligible_for_further_validation": [],
+    "production_promotion": "NOT_PERFORMED",
+    "fixture_sha256": "705765c71f0cb93b244699926cdce90155a6aab948336d9aa55705c923ca5fee",
+    "qualification": "NOT_PERFORMED"
+  }
+}

@@ -6,6 +6,7 @@ param(
     [switch]$Test,
     [switch]$Load,
     [switch]$Preflight,
+    [switch]$OcrAB,
     [switch]$Formats
 )
 $ErrorActionPreference = "Continue"
@@ -50,12 +51,16 @@ try {
         & $python @prefix -B -m src.alina_reader.preflight
         exit $LASTEXITCODE
     }
-    if ($Test -or $Load -or $Formats) {
+    if ($OcrAB -or $Test -or $Load -or $Formats) {
         $runId = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ") + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
         $out = Join-Path $PSScriptRoot ("data\reader-test-evidence\" + $runId)
-        $qaArgs = @("-B", "-m", "evals.reader.run_report", "--run-id", $runId)
-        if ($Load) { $qaArgs += "--load" }
-        if ($Formats) { $qaArgs += "--formats" }
+        if ($OcrAB) {
+            $qaArgs = @("-B", "-m", "evals.reader.ocr_ab_probe", "--run-id", $runId)
+        } else {
+            $qaArgs = @("-B", "-m", "evals.reader.run_report", "--run-id", $runId)
+            if ($Load) { $qaArgs += "--load" }
+            if ($Formats) { $qaArgs += "--formats" }
+        }
         & $python @prefix @qaArgs
         $code = $LASTEXITCODE
         Write-Host "READER AUTOMATED REPORT EXIT CODE: $code"
