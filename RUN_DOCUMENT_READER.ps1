@@ -11,6 +11,7 @@ param(
     [switch]$OcrLineAB,
     [switch]$OcrGlyph,
     [switch]$OcrDual,
+    [switch]$OcrLang,
     [switch]$Formats
 )
 $ErrorActionPreference = "Continue"
@@ -55,10 +56,12 @@ try {
         & $python @prefix -B -m src.alina_reader.preflight
         exit $LASTEXITCODE
     }
-    if ($OcrDual -or $OcrGlyph -or $OcrLineAB -or $OcrModelAB -or $OcrAB -or $Test -or $Load -or $Formats) {
+    if ($OcrLang -or $OcrDual -or $OcrGlyph -or $OcrLineAB -or $OcrModelAB -or $OcrAB -or $Test -or $Load -or $Formats) {
         $runId = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ") + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
         $out = Join-Path $PSScriptRoot ("data\reader-test-evidence\" + $runId)
-        if ($OcrDual) {
+        if ($OcrLang) {
+            $qaArgs = @("-B", "-m", "evals.reader.ocr_lang_probe", "--run-id", $runId)
+        } elseif ($OcrDual) {
             $qaArgs = @("-B", "-m", "evals.reader.ocr_dual_probe", "--run-id", $runId)
         } elseif ($OcrGlyph) {
             $qaArgs = @("-B", "-m", "evals.reader.ocr_glyph_probe", "--run-id", $runId)

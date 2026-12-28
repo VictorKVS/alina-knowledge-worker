@@ -1,0 +1,76 @@
+{
+  "schema": "alina.reader.lang.ocr.qa.v1",
+  "scope": "LOCAL_SYNTHETIC_WINRT_LANGUAGE_AGREEMENT_SUMMARY_ONLY",
+  "run_id": "20261228T205053Z-78c4d1dc",
+  "qualification": "NOT_PERFORMED",
+  "production_promotion": "NOT_PERFORMED",
+  "git_before": {
+    "sha": null,
+    "clean": null
+  },
+  "git_after": {
+    "sha": null,
+    "clean": null
+  },
+  "system": "Linux",
+  "platform_version": "#1 SMP Fri Nov 20 00:21:14 UTC 2026",
+  "python": "3.12.16",
+  "pillow": "13.0.0",
+  "thresholds": {
+    "min_iou": 0.5,
+    "min_coverage": 0.8
+  },
+  "probe_sha256": "8e5fe1636f964e6b8bf4fa69c5a47a13ba2f48f08c1a43918af8ccfe90bbc2ca",
+  "bridge_sha256": "69a2fee8c3427fe78f43665c46128b4e1ecc327af893a816a3e26960cf5601ef",
+  "exit_code": 2,
+  "status": "BLOCKED",
+  "language_metrics": {
+    "ru-RU": {
+      "passed": 0,
+      "measured": 0,
+      "blocked": 12,
+      "errors": 0,
+      "elapsed_s": 0.0,
+      "cer_macro": null,
+      "wer_macro": null,
+      "expected": 12
+    },
+    "en-US": {
+      "passed": 0,
+      "measured": 0,
+      "blocked": 12,
+      "errors": 0,
+      "elapsed_s": 0.0,
+      "cer_macro": null,
+      "wer_macro": null,
+      "expected": 12
+    }
+  },
+  "agreement_metrics": {
+    "reference_lines": 60,
+    "accepted": 0,
+    "correct_accept": 0,
+    "wrong_accept": 0,
+    "uncovered_reference": 60,
+    "coverage": null,
+    "precision": null
+  },
+  "pages": {
+    "agreed": 0,
+    "review": 0,
+    "unavailable": 12,
+    "structure_review": 0,
+    "text_review": 0,
+    "expected": 12
+  },
+  "eligible_for_further_validation": false,
+  "font_hashes": {
+    "DejaVuSans.ttf": "57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e",
+    "DejaVuSerif.ttf": "8cb29f7db250ebb2551a6ce2c1e0bfd5a0eb520e9e233370db0493e82e1f36f7"
+  },
+  "base_reference": "842a657ac298bf5ce237a8e440c3845e8158ddfe",
+  "new_unit_tests": "15/15 PASS",
+  "new_unit_elapsed_s": 0.866,
+  "full_regression": "NOT_RUN",
+  "note": "Local isolated files; no git checkout. WinRT geometry bridge not run on Linux. No owner documents."
+}
