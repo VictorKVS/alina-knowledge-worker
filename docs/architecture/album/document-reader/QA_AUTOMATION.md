@@ -73,3 +73,5 @@ Windows DR-07: 73+30+14+6+5=128/135 PASS; 7 format UNSUPPORTED, REVIEW_REQUIRED/
 DR-08: 19 новых reader tests + 3 новых browser checks; 92 reader + 30 reporting + 17 browser + 6 load + 12 format = 157 сценариев. Linux 92/92 + 30/30 + 6/6, 6/12 format PASS, 6 unsupported, browser BLOCKED, REVIEW_REQUIRED/2. [Evidence](../../../../evals/reader/evidence/linux-docx-20261227/REPORT.json).
 
 Windows DR-08: 92+30+17+6+6=151/157 PASS; 6 format UNSUPPORTED, REVIEW_REQUIRED/2. [Отчёт](../../../../evals/reader/evidence/windows-docx-20261227/REPORT.json), CRC/2 SHA, 122 unit IDs, manifest/fixture/canonical hash сверены. Браузер 17/17. Следом DR-09.
+
+DR-09: 104 reader +31 reporting +20 browser +6 load +12 formats = 173 сценария полного профиля. Linux 104/104 +31/31 +6/6, 6/12 format PASS, 3 blocked, 3 unsupported; browser BLOCKED. [Linux-отчёт](../../../../evals/reader/evidence/linux-ocr-20261228/REPORT.json); [паспорт DR-09](IMPLEMENTATION_OCR_V01.md). HTML включает CER/WER, JSON — gate и версию OCR. Для Windows заранее поставить Tesseract rus+eng, отдельный requirements/reader-ocr.txt. Передать один REPORT_BUNDLE.zip.

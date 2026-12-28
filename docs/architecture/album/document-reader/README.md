@@ -47,3 +47,6 @@
 [Инвентаризация Windows 26.12.2026](WINDOWS_INVENTORY_20261226.md) — сведения владельца стенда, без установки; Windows unit/HTTP завершён по отчётам владельца, browser smoke предстоит.
 
 [Первый автоматизированный отчёт Windows](QA_WINDOWS_RESULT_20261226.md): 59/59; browser BLOCKED, общий REVIEW_REQUIRED.
+
+## DR-09 — OCR пилот (28.12.2026)
+[паспорт DR-09](IMPLEMENTATION_OCR_V01.md) · [Linux-отчёт](../../../../evals/reader/evidence/linux-ocr-20261228/REPORT.json). TXT, PDF text, ограниченный DOCX уже имеют 6/12 точных результатов GOLD-001; PNG/JPEG/PDF scan — реализованные OCR-кандидаты, двуязычная проверка заблокирована отсутствием rus на Linux; Windows NOT_RUN. RTF/HTML/EPUB предстоят. Предыдущий TXT-only раздел исторический.

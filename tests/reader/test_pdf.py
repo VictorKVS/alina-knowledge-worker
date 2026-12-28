@@ -73,8 +73,11 @@ class PDFTests(unittest.TestCase):
         self.assertEqual([(x["locator"]["page"],x["raw_text"].strip()) for x in b],[(1,"PAGE ONE"),(2,"PAGE TWO")])
         self.assertEqual([x["locator"]["char_start"] for x in b],[0,0])
 
-    def test_scan_refused(self):
-        self.refused(generate("PDF_SCAN",self.gold),"PDF_OCR_REQUIRED")
+    def test_scan_text_layer_refused(self):
+        path=self.root/"scan.pdf";path.write_bytes(generate("PDF_SCAN",self.gold))
+        with self.assertRaises(ReaderError) as cm:
+            extract_pdf(path)
+        self.assertEqual(cm.exception.code,"PDF_OCR_REQUIRED")
 
     def test_blank_page_refuses_whole_document(self):
         self.refused(multi_page(["Page 1",""]),"PDF_OCR_REQUIRED")

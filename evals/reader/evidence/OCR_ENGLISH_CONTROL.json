@@ -1,0 +1,32 @@
+{
+  "scope": "SYNTHETIC_ENG_DIRECT_ADAPTER_ONLY",
+  "language": "eng",
+  "reference_sha256": "c042b2526d862d108fdb1c1505f14a1d79e6c2f3ce4289853631350058dcb78e",
+  "qualification": "NOT_PERFORMED",
+  "rows": [
+    {
+      "case": "PNG",
+      "sha256": "1c4d86c3c39be4b64e56db0b48f4cddf1d482e4f628301d4c870622629f3c50c",
+      "version": "5.5.0",
+      "status": "PASS",
+      "cer": 0.0,
+      "wer": 0.0
+    },
+    {
+      "case": "JPEG",
+      "sha256": "48fc29bdeadc632fb7aac9bab51d4adcca57854e2f51a7ee526a0dbbe7606863",
+      "version": "5.5.0",
+      "status": "PASS",
+      "cer": 0.0,
+      "wer": 0.0
+    },
+    {
+      "case": "PDF_SCAN",
+      "sha256": "73aff30496c999558f079db36750bc99bceed0ef48e45193e69f4a92de6dcec7",
+      "version": "5.5.0",
+      "status": "PASS",
+      "cer": 0.0,
+      "wer": 0.0
+    }
+  ]
+}

@@ -42,3 +42,5 @@ Windows DR-07 [evidence](../../../../evals/reader/evidence/windows-pdf-20261227/
 DR-08: [результат](../../../../evals/reader/evidence/linux-docx-20261227/REPORT.json), GOLD-001 неизменён. DOCX 192/192, 7/7, exact, 0.13248 s; структурная проверка простых таблиц отдельно. 6/12 читаются, 6/12 capability gaps; unit coverage не byte coverage. Windows нового профиля NOT_RUN.
 
 Windows DR-08 [evidence](../../../../evals/reader/evidence/windows-docx-20261227/REPORT.json): 12/12 генерация, 6/12 чтение, 6 UNSUPPORTED. DOCX exact 192/192, 7/7, read 0.45541 s; PDF/TXT exact на прежнем эталоне. GOLD-001 неизменён. Далее OCR.
+
+DR-09: GOLD-001 неизменён. PNG/JPEG/PDF_SCAN получают OCR-кандидат при прохождении gate, CER/WER (edit distance, без подмены similarity), исходный SHA, 7/7 критических строк, normalized equality; требуется CER=WER=0 для PASS. [Linux-отчёт](../../../../evals/reader/evidence/linux-ocr-20261228/REPORT.json): 6 PASS, 3 BLOCKED (нет rus), 3 UNSUPPORTED; независимый английский контроль 3/3 exact на другом эталоне не увеличивает GOLD-001 pass. [паспорт DR-09](IMPLEMENTATION_OCR_V01.md).

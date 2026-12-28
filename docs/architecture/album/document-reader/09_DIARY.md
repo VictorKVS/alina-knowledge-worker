@@ -66,3 +66,6 @@
 
 ## DR-DIARY-018 — 27.12.2026
 [O/QA] Windows DR-08 подтверждён: [evidence](../../../../evals/reader/evidence/windows-docx-20261227/REPORT.json), 151/157 PASS, 6 UNSUPPORTED, 12/12 generation, 17/17 browser. DOCX 192/192, 7/7, read 0.45541 s; PDF и TXT регрессии на данном наборе не выявлены. CRC/2 SHA, 122 unit IDs, manifest/fixture/canonical hash сверены. [SA/ARCH] Далее DR-09 OCR, сравнение CER/WER и контроль отказа; реальный corpus и G1b open. [DEV] Код не изменён. [ECON] Новых закупок для фиксации нет.
+
+## DR-DIARY-019 — 28.12.2026
+[BA/SA] Чтение PNG/JPEG и простого скана PDF, кандидат OCR с локаторами и CER/WER. [ARCH] локальный Tesseract TSV, Pillow, PDFium; fallback только PDF_OCR_REQUIRED, повторный gate. [DEV] новый адаптер, UI, требования, диагностика и автоматический отчёт. [QA] 104/104 reader +31/31 reporting +6/6 load; 6/12 format PASS, 3 BLOCKED (rus), 3 UNSUPPORTED; browser BLOCKED. ENG отдельный adapter control 3/3 exact, не полноценное RU испытание. [Linux-отчёт](../../../../evals/reader/evidence/linux-ocr-20261228/REPORT.json); [паспорт DR-09](IMPLEMENTATION_OCR_V01.md). [SEC] сложные материалы, OS sandbox, хеши моделей, реальный корпус и квалификация открыты. [ECON] 0 ₽ новых закупок. Далее Windows rus+eng, затем RTF/HTML/EPUB по очереди.

@@ -48,3 +48,5 @@ F:\FATHER_KNOWLEDGE — пользовательский корпус, не пр
 pypdf 6.21.4 закреплён в отдельном requirements/reader-pdf.txt по реально испытанному Linux окружению, не в глобальном Python. Pillow/reportlab остаются QA генератором, не OCR. Пилотная версия не квалифицирована по CVE/лицензиям; G1b и G2 полного scope открыты. [Паспорт](IMPLEMENTATION_PDF_TEXT_V01.md) и [отчёт](../../../../evals/reader/evidence/linux-pdf-20261227/REPORT.json).
 
 DR-08: выбран stdlib ZIP/XML для ограниченного DOCX, python-docx остаётся кандидатом для сравнения расширенной структуры, no new dependencies. [ADR и паспорт](IMPLEMENTATION_DOCX_V01.md). Реальный корпус, сложная структура, OS sandbox и независимая квалификация открыты.
+
+DR-09: Pillow 13.0.0, pypdfium2 5.13.0, pypdf 6.21.4 закреплены для узкого OCR-пилота. Native Tesseract 5.5.0 реально испытан на eng; обязательный rus+eng отсутствует в Linux. Windows setup — через https://tesseract-ocr.github.io/tessdoc/Installation, выбрать rus/eng. Хеши бинаря/языковых файлов, CVE и лицензии конкретных поставок требуют проверки перед квалификацией. [паспорт DR-09](IMPLEMENTATION_OCR_V01.md).

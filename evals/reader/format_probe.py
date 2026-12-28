@@ -30,12 +30,13 @@ CASES = {
     "PDF_TEXT": (".pdf", "auto"), "PDF_SCAN": (".pdf", "auto"),
     "PNG": (".png", "auto"), "JPEG": (".jpg", "auto"),
 }
+OCR_CASES = {"PDF_SCAN","PNG","JPEG"}
 TXT_CASES = {k for k in CASES if k.startswith("TXT_")}
 READ_ERRORS = {"UNSUPPORTED_FORMAT", "ENCODING_UNKNOWN", "ENCODING_INVALID",
                "ENCODING_CONFLICT", "BINARY_OR_CONTROL_CONTENT", "EMPTY_INPUT",
                "LIMIT_EXCEEDED", "WORKER_TIMEOUT", "WORKER_FAILED",
                "STORE_OR_RUNTIME_ERROR", "PROVENANCE_OR_COVERAGE_INVALID", "PDF_OCR_REQUIRED",
-               "PDF_DEPENDENCY_MISSING", "PDF_INVALID", "PDF_COMPLEX_CONTENT", "PDF_ENCRYPTED", "PDF_TEXT_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID"}
+               "PDF_DEPENDENCY_MISSING", "PDF_INVALID", "PDF_COMPLEX_CONTENT", "PDF_ENCRYPTED", "PDF_TEXT_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID", "OCR_DEPENDENCY_MISSING", "OCR_LANGUAGE_MISSING", "OCR_EMPTY", "OCR_INVALID_OUTPUT", "OCR_INVALID_IMAGE", "OCR_COMPLEX_IMAGE", "OCR_TIMEOUT", "OCR_ENGINE_ERROR"}
 
 
 def digest(raw):
@@ -140,6 +141,7 @@ def compare(text, actual, critical):
     def normalized(s):
         return s.replace("\r\n","\n").replace("\r","\n").removesuffix("\n")
     a,b = normalized(text),normalized(actual)
+    if len(b)>10000: raise ValueError("unexpected golden output size")
     seq = difflib.SequenceMatcher(None, a, b, autojunk=False)
     edits = {k:0 for k in ("deleted","inserted","replaced_expected","replaced_actual")}
     for op,i,j,k,l in seq.get_opcodes():
@@ -154,6 +156,23 @@ def compare(text, actual, critical):
             "character_similarity":round(seq.ratio(),6),"critical_lines_found":len(found),
             "critical_lines_total":len(critical),"missing_line_ids":[i+1 for i in range(len(critical)) if i+1 not in found],
             "edits":edits,"text_sha256":digest(actual.encode("utf-8"))}
+
+
+def edit_distance(a,b):
+    if len(a)*len(b)>10_000_000: raise ValueError("metric budget exceeded")
+    prev=list(range(len(b)+1))
+    for i,x in enumerate(a,1):
+        curr=[i]
+        for j,y in enumerate(b,1):
+            curr.append(min(curr[-1]+1,prev[j]+1,prev[j-1]+(x!=y)))
+        prev=curr
+    return prev[-1]
+
+
+def ocr_metrics(expected,actual):
+    def norm(s): return s.replace("\r\n","\n").replace("\r","\n").removesuffix("\n")
+    a,b=norm(expected),norm(actual)
+    return {"cer":edit_distance(a,b)/len(a),"wer":edit_distance(a.split(),b.split())/len(a.split())}
 
 
 def run_case(case, gold, folder):
@@ -184,8 +203,8 @@ def run_case(case, gold, folder):
         except ReaderError:
             denied=True
         row["safe_rejection"]=denied and not (root/meta["run_id"]/"original.bin").exists() and not any(root.glob(".stage-*"))
-        row["status"]="UNSUPPORTED" if row["safe_rejection"] and ((case not in TXT_CASES and row["reader_error"]=="UNSUPPORTED_FORMAT") or (case=="PDF_SCAN" and row["reader_error"]=="PDF_OCR_REQUIRED")) else "FAIL"
-        if row["safe_rejection"] and row["reader_error"]=="PDF_DEPENDENCY_MISSING":
+        row["status"]="UNSUPPORTED" if row["safe_rejection"] and ((case not in TXT_CASES and row["reader_error"]=="UNSUPPORTED_FORMAT")) else "FAIL"
+        if row["safe_rejection"] and row["reader_error"] in {"PDF_DEPENDENCY_MISSING","OCR_DEPENDENCY_MISSING","OCR_LANGUAGE_MISSING"}:
             row["status"]="BLOCKED"
         return row
     rep=json.loads(svc.representation_bytes(meta["run_id"]))
@@ -204,9 +223,13 @@ def run_case(case, gold, folder):
         q=rep["quality"]
         row["docx_unit_gate"]=q.get("unit_coverage")==1 and q.get("repeat_extraction_match") is True and q.get("byte_coverage") is None and meta.get("units")==len(gold["critical_lines"])
         ok=ok and row["docx_unit_gate"]
-    # OCR is not yet a qualified path: a READY scan is unexpected.
-    if case=="PDF_SCAN":
-        ok=False
+    if case in OCR_CASES:
+        q=rep["quality"];e=rep["extraction"]
+        row["ocr_gate"]=q.get("scope")=="OCR_CANDIDATE_ONLY" and q.get("page_coverage")==1 and q.get("byte_coverage") is None and q.get("recognition_accuracy")=="NOT_ASSESSED" and q.get("repeat_extraction_match") is True
+        row["ocr_version"]=e["ocr_version"]
+        row["ocr_languages"]=e["ocr_languages"]
+        row.update(ocr_metrics(gold["text"],actual))
+        ok=ok and row["ocr_gate"] and row["cer"]==0 and row["wer"]==0
     row["status"]="PASS" if ok else "FAIL"
     return row
 

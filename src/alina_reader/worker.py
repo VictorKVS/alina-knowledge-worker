@@ -15,6 +15,9 @@ def main():
         elif formats == ["docx"]:
             from .docx_text import extract_docx
             payload = extract_docx(Path(source), hint, int(max_chars))
+        elif formats in (["ocr-pdf"],["png"],["jpeg"]):
+            from .ocr import extract_ocr
+            payload=extract_ocr(Path(source),"pdf" if formats==["ocr-pdf"] else formats[0],hint,int(max_chars))
         elif not formats:
             payload = extract_text(Path(source), hint, int(max_chars))
         else:

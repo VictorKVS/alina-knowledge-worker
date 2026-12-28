@@ -23,7 +23,7 @@ EXPECTED_BROWSER = {
     "token_removed_from_address", "utf8_text_visible", "markup_inert",
     "coverage_100", "sha_matches", "download_exact_text",
     "ambiguous_encoding_review", "cp1251_retry", "no_external_requests",
-    "no_page_errors", "reload_without_token_denied", "pdf_page_preview", "pdf_export_gate", "pdf_scan_refused", "docx_unit_preview", "docx_export_gate", "docx_complex_refused",
+    "no_page_errors", "reload_without_token_denied", "pdf_page_preview", "pdf_export_gate", "pdf_scan_candidate", "png_candidate", "jpeg_candidate", "ocr_export_gate", "docx_unit_preview", "docx_export_gate", "docx_complex_refused",
 }
 
 
@@ -127,7 +127,7 @@ def classify_unit(raw, expected, code):
 BROWSER_STAGES = {"preflight", "playwright_probe", "smoke_import", "server_start",
                   "playwright_start", "browser_launch", "page_create", "page_navigation",
                   "utf8_upload", "utf8_ready", "export_download", "export_decode",
-                  "cp1251_upload", "cp1251_review", "cp1251_retry", "pdf_upload", "pdf_export", "pdf_scan", "docx_upload", "docx_export", "docx_complex", "page_reload", "result_write"}
+                  "cp1251_upload", "cp1251_review", "cp1251_retry", "pdf_upload", "pdf_export", "pdf_scan", "pdf_scan_candidate", "png_candidate", "jpeg_candidate", "ocr_export", "docx_upload", "docx_export", "docx_complex", "page_reload", "result_write"}
 BROWSER_ERROR_KINDS = {"TimeoutError", "Error", "TargetClosedError", "OSError",
                        "PermissionError", "FileNotFoundError", "ModuleNotFoundError",
                        "ImportError", "ValueError", "JSONDecodeError", "KeyError",
@@ -236,7 +236,7 @@ def load_child(out):
 
 
 def classify_formats(raw, code):
-    from evals.reader.format_probe import CASES, TXT_CASES, FIXTURE, digest
+    from evals.reader.format_probe import CASES, TXT_CASES, OCR_CASES, FIXTURE, digest
     if not isinstance(raw,dict) or raw.get("profile")!="DR-QA-FORMAT-001":
         return {"status":"ERROR","reason":"missing_or_invalid_format_report"}
     rows=raw.get("rows")
@@ -259,10 +259,10 @@ def classify_formats(raw, code):
                 m.get("normalized_equal") is not True or m.get("missing_line_ids")!=[] or
                 m.get("critical_lines_found")!=len(gold["critical_lines"]) or
                 (r["id"] in TXT_CASES and m.get("exact_text") is not True) or
-                (r["id"]=="PDF_TEXT" and r.get("pdf_page_gate") is not True) or (r["id"]=="DOCX" and r.get("docx_unit_gate") is not True) or r["id"]=="PDF_SCAN"):
+                (r["id"]=="PDF_TEXT" and r.get("pdf_page_gate") is not True) or (r["id"]=="DOCX" and r.get("docx_unit_gate") is not True) or (r["id"] in OCR_CASES and (r.get("ocr_gate") is not True or r.get("cer")!=0 or r.get("wer")!=0 or r.get("ocr_languages")!="rus+eng"))):
                 return {"status":"ERROR","reason":"invalid_format_pass"}
         if status=="UNSUPPORTED" and (r["id"] in TXT_CASES or r.get("generation")!="PASS" or
-           (r.get("reader_error")!="UNSUPPORTED_FORMAT" and not (r["id"]=="PDF_SCAN" and r.get("reader_error")=="PDF_OCR_REQUIRED")) or r.get("safe_rejection") is not True or r.get("gate")=="READY"):
+           (r.get("reader_error")!="UNSUPPORTED_FORMAT") or r.get("safe_rejection") is not True or r.get("gate")=="READY"):
             return {"status":"ERROR","reason":"invalid_format_rejection"}
     count={k:sum(r["status"]==k for r in rows) for k in sorted(states)}
     expected_code=1 if count["FAIL"] or count["ERROR"] else 2 if count["UNSUPPORTED"] or count["BLOCKED"] else 0
@@ -315,10 +315,10 @@ def render_report(report):
             (r["id"],r["generation"],r.get("input_bytes","—"),r.get("read_s","—"),r["status"],
              r.get("reader_error") or r.get("reason") or "—",
              (r.get("comparison") or {}).get("character_similarity","—"),
-             (r.get("comparison") or {}).get("missing_line_ids","—")))+"</tr>" for r in format_rows)
+             (r.get("comparison") or {}).get("missing_line_ids","—"),r.get("cer","—"),r.get("wer","—")))+"</tr>" for r in format_rows)
         format_table=("<h2>Один документ — разные форматы</h2><table><thead><tr>"
                       "<th>Формат</th><th>Генерация</th><th>Байт</th><th>Чтение, с</th>"
-                      "<th>Результат</th><th>Причина</th><th>Сходство 0–1</th><th>Пропущенные строки</th>"
+                      "<th>Результат</th><th>Причина</th><th>Сходство 0–1</th><th>Пропущенные строки</th><th>CER</th><th>WER</th>"
                       "</tr></thead><tbody>"+detail+"</tbody></table><p>—: текст не получен или метрика не измерена.</p>")
     return f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>ALINA — отчёт испытаний</title>
 <style>body{{font:16px system-ui;max-width:980px;margin:40px auto;padding:0 20px;color:#243345}}h1{{font-size:30px}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ccd5de;padding:12px;text-align:left}}code{{overflow-wrap:anywhere}}.note{{background:#eef3f8;padding:18px}}</style>

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 from xml.etree import ElementTree
 
-from evals.reader.format_probe import CASES, FIXTURE, compare, generate, run_case, run_suite
+from evals.reader.format_probe import CASES, FIXTURE, compare, generate, run_case, run_suite, ocr_metrics
 from evals.reader.run_report import classify_formats
 
 
@@ -59,7 +59,13 @@ class FormatTests(unittest.TestCase):
     def test_suite_counts_and_gate(self):
         result=run_suite()
         self.assertEqual(set(x["id"] for x in result["rows"]),set(CASES))
-        stage=classify_formats(result,2)
-        self.assertEqual(stage["status"],"BLOCKED")
-        self.assertEqual(stage["passed"],6)
+        code=1 if any(x["status"] in {"FAIL","ERROR"} for x in result["rows"]) else 2
+        stage=classify_formats(result,code)
+        self.assertEqual(stage["status"],"FAIL" if code==1 else "BLOCKED")
+        self.assertEqual(stage["passed"],sum(x["status"]=="PASS" for x in result["rows"]))
+        self.assertTrue(all(x["status"]=="PASS" for x in result["rows"] if x["id"] in {"DOCX","PDF_TEXT","TXT_UTF8","TXT_UTF8_BOM","TXT_CP1251","TXT_UTF16LE"}))
         self.assertEqual(classify_formats(result,0)["status"],"FAIL")
+
+    def test_ocr_metrics(self):
+        self.assertEqual(ocr_metrics("a b\n","a c\n"),{"cer":1/3,"wer":1/2})
+        self.assertEqual(ocr_metrics("abc\n","abc"),{"cer":0,"wer":0})

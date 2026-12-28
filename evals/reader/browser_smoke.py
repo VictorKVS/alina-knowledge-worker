@@ -94,11 +94,17 @@ def run(chromium, out, channel=None, on_stage=lambda _: None):
                         page.locator("#export").click()
                     exported=json.loads(Path(downloaded.value.path()).read_text(encoding="utf-8"))
                     checks["pdf_export_gate"] = exported["quality"]["page_coverage"]==1 and exported["quality"]["byte_coverage"] is None and exported["quality"]["repeat_extraction_match"] is True
-                    on_stage("pdf_scan")
-                    page.locator("#file").set_input_files({"name":"scan.pdf","mimeType":"application/pdf","buffer":generate("PDF_SCAN",gold)})
-                    page.locator("#run").click()
-                    expect_status(page,"error")
-                    checks["pdf_scan_refused"] = "OCR" in page.locator("#status").inner_text() and not page.locator("#results").is_visible()
+                    for case,name,mime,key in [("PDF_SCAN","scan.pdf","application/pdf","pdf_scan_candidate"),("PNG","gold.png","image/png","png_candidate"),("JPEG","gold.jpg","image/jpeg","jpeg_candidate")]:
+                        on_stage(key)
+                        page.locator("#file").set_input_files({"name":name,"mimeType":mime,"buffer":generate(case,gold)})
+                        page.locator("#run").click()
+                        expect_status(page,"ready")
+                        checks[key] = "OCR" in page.locator("#coverage-label").inner_text() and "не точность" in page.locator(".locator").first.inner_text() and "НЕ подтверждена" in page.locator("#info").inner_text()
+                    on_stage("ocr_export")
+                    with page.expect_download() as downloaded:
+                        page.locator("#export").click()
+                    exported=json.loads(Path(downloaded.value.path()).read_text(encoding="utf-8"))
+                    checks["ocr_export_gate"] = exported["quality"]["scope"]=="OCR_CANDIDATE_ONLY" and exported["quality"]["recognition_accuracy"]=="NOT_ASSESSED" and exported["quality"]["byte_coverage"] is None
                     from evals.reader.format_probe import archive
                     import io, zipfile
                     docx=generate("DOCX",gold)
