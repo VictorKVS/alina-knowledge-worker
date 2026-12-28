@@ -83,3 +83,6 @@ Windows 9d3a242 OWNER_REPORTED: 149/149 reader, 60/60 reporting, 20/20 browser, 
 
 ## DR-15.05 — PPTX
 Windows bbae5be OWNER_REPORTED: 161/161 reader, 61/61 reporting, 20/20 browser, formats 10/13; XLSX PASS, OCR 3 FAIL. Новый [ограниченный PPTX-пилот](IMPLEMENTATION_PPTX_V01.md): порядок слайдов, текст прямых фигур и абзацев, source locators, без визуального рендеринга/выполнения; Linux 11/14 formats PASS, 3 OCR BLOCKED. Windows PPTX NOT_RUN, qualification NOT_PERFORMED.
+
+## DR-15.06 — ODT
+Windows d8e4f91 clean retest OWNER_REPORTED: 174/174 reader, 62/62 reporting, 20/20 browser, formats 11/14; PPTX PASS, OCR 3 FAIL. Новый [ограниченный ODT-пилот](IMPLEMENTATION_ODT_V01.md): ODF 1.2–1.4, paragraphs/headings/explicit whitespace; bounded ZIP/XML, без рендеринга/выполнения. Windows ODT NOT_RUN, qualification NOT_PERFORMED.

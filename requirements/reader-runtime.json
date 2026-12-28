@@ -1,7 +1,7 @@
 {
   "schema": "alina.reader.dependencies.v1",
   "components": [
-    {"id":"python","name":"Python","profiles":["TXT","PDF","DOCX","HTML","RTF","EPUB","XLSX","PPTX","OCR","QA"],"expected":">=3.11","kind":"python"},
+    {"id":"python","name":"Python","profiles":["TXT","PDF","DOCX","HTML","RTF","EPUB","XLSX","PPTX","ODT","OCR","QA"],"expected":">=3.11","kind":"python"},
     {"id":"git","name":"Git","profiles":["QA"],"kind":"command","command":"git"},
     {"id":"pypdf","name":"pypdf","profiles":["PDF","QA"],"kind":"package","module":"pypdf","expected":"6.21.4"},
     {"id":"pillow","name":"Pillow","profiles":["OCR","QA"],"kind":"package","distribution":"Pillow","module":"PIL.Image","expected":"13.0.0"},

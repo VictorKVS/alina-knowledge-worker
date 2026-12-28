@@ -30,6 +30,9 @@ def main():
         elif formats == ["pptx"]:
             from .pptx_text import extract_pptx
             payload = extract_pptx(Path(source), hint, int(max_chars))
+        elif formats == ["odt"]:
+            from .odt_text import extract_odt
+            payload = extract_odt(Path(source), hint, int(max_chars))
         elif formats in (["ocr-pdf"],["png"],["jpeg"]):
             from .ocr import extract_ocr
             payload=extract_ocr(Path(source),"pdf" if formats==["ocr-pdf"] else formats[0],hint,int(max_chars))

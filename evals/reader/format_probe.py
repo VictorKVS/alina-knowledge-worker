@@ -26,7 +26,7 @@ CASES = {
     "TXT_UTF8": (".txt", "auto"), "TXT_UTF8_BOM": (".txt", "auto"),
     "TXT_CP1251": (".txt", "cp1251"), "TXT_UTF16LE": (".txt", "auto"),
     "DOCX": (".docx", "auto"), "RTF": (".rtf", "auto"),
-    "HTML": (".html", "auto"), "EPUB": (".epub", "auto"), "XLSX": (".xlsx", "auto"), "PPTX": (".pptx", "auto"),
+    "HTML": (".html", "auto"), "EPUB": (".epub", "auto"), "XLSX": (".xlsx", "auto"), "PPTX": (".pptx", "auto"), "ODT": (".odt", "auto"),
     "PDF_TEXT": (".pdf", "auto"), "PDF_SCAN": (".pdf", "auto"),
     "PNG": (".png", "auto"), "JPEG": (".jpg", "auto"),
 }
@@ -36,7 +36,7 @@ READ_ERRORS = {"UNSUPPORTED_FORMAT", "ENCODING_UNKNOWN", "ENCODING_INVALID",
                "ENCODING_CONFLICT", "BINARY_OR_CONTROL_CONTENT", "EMPTY_INPUT",
                "LIMIT_EXCEEDED", "WORKER_TIMEOUT", "WORKER_FAILED",
                "STORE_OR_RUNTIME_ERROR", "PROVENANCE_OR_COVERAGE_INVALID", "PDF_OCR_REQUIRED",
-               "PDF_DEPENDENCY_MISSING", "PDF_INVALID", "PDF_COMPLEX_CONTENT", "PDF_ENCRYPTED", "PDF_TEXT_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID", "HTML_INVALID", "HTML_COMPLEX_CONTENT", "HTML_TEXT_INVALID", "RTF_INVALID", "RTF_COMPLEX_CONTENT", "RTF_TEXT_INVALID", "EPUB_INVALID", "EPUB_COMPLEX_CONTENT", "EPUB_TEXT_INVALID", "EPUB_UNSAFE_PATH", "XLSX_INVALID", "XLSX_COMPLEX_CONTENT", "XLSX_TEXT_INVALID", "XLSX_UNSAFE_PATH", "PPTX_INVALID", "PPTX_COMPLEX_CONTENT", "PPTX_TEXT_INVALID", "PPTX_UNSAFE_PATH", "OCR_DEPENDENCY_MISSING", "OCR_LANGUAGE_MISSING", "OCR_EMPTY", "OCR_INVALID_OUTPUT", "OCR_INVALID_IMAGE", "OCR_COMPLEX_IMAGE", "OCR_TIMEOUT", "OCR_ENGINE_ERROR"}
+               "PDF_DEPENDENCY_MISSING", "PDF_INVALID", "PDF_COMPLEX_CONTENT", "PDF_ENCRYPTED", "PDF_TEXT_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID", "HTML_INVALID", "HTML_COMPLEX_CONTENT", "HTML_TEXT_INVALID", "RTF_INVALID", "RTF_COMPLEX_CONTENT", "RTF_TEXT_INVALID", "EPUB_INVALID", "EPUB_COMPLEX_CONTENT", "EPUB_TEXT_INVALID", "EPUB_UNSAFE_PATH", "XLSX_INVALID", "XLSX_COMPLEX_CONTENT", "XLSX_TEXT_INVALID", "XLSX_UNSAFE_PATH", "PPTX_INVALID", "PPTX_COMPLEX_CONTENT", "PPTX_TEXT_INVALID", "PPTX_UNSAFE_PATH", "ODT_INVALID", "ODT_COMPLEX_CONTENT", "ODT_TEXT_INVALID", "ODT_UNSAFE_PATH", "OCR_DEPENDENCY_MISSING", "OCR_LANGUAGE_MISSING", "OCR_EMPTY", "OCR_INVALID_OUTPUT", "OCR_INVALID_IMAGE", "OCR_COMPLEX_IMAGE", "OCR_TIMEOUT", "OCR_ENGINE_ERROR"}
 
 
 def digest(raw):
@@ -102,6 +102,16 @@ def generate(case, text):
             "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
             "_rels/.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
             "word/document.xml": f'<w:document xmlns:w="{w}"><w:body>{body}</w:body></w:document>'})
+    if case == "ODT":
+        o="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+        t="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+        m="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"
+        mime="application/vnd.oasis.opendocument.text"
+        pars="".join(f'<text:p>{html.escape(line)}</text:p>' for line in lines)
+        return archive({
+            "mimetype":mime,
+            "META-INF/manifest.xml":f'<manifest:manifest xmlns:manifest="{m}" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="{mime}" manifest:version="1.3"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>',
+            "content.xml":f'<office:document-content xmlns:office="{o}" xmlns:text="{t}" office:version="1.3"><office:body><office:text>{pars}</office:text></office:body></office:document-content>'})
     if case == "PPTX":
         w="http://schemas.openxmlformats.org/presentationml/2006/main"
         a="http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -236,7 +246,7 @@ def run_case(case, gold, folder):
     actual="".join(block["raw_text"] for block in rep["extraction"]["blocks"])
     m=compare(gold["text"],actual,gold["critical_lines"])
     row.update(comparison=m,source_sha_match=meta.get("source_sha256")==digest(raw))
-    ok=(m["exact_text"] if case in TXT_CASES or case in {"HTML","RTF","EPUB","XLSX","PPTX"} else m["normalized_equal"]) and not m["missing_line_ids"] and row["source_sha_match"]
+    ok=(m["exact_text"] if case in TXT_CASES or case in {"HTML","RTF","EPUB","XLSX","PPTX","ODT"} else m["normalized_equal"]) and not m["missing_line_ids"] and row["source_sha_match"]
     if case in TXT_CASES:
         ok=ok and meta.get("coverage")==1 and rep["quality"].get("roundtrip_sha256_match") is True
     if case=="PDF_TEXT":
@@ -268,6 +278,10 @@ def run_case(case, gold, folder):
         q=rep["quality"];e=rep["extraction"]
         row["pptx_unit_gate"]=q.get("scope")=="PPTX_SLIDE_PARAGRAPH_COVERAGE_ONLY" and q.get("unit_coverage")==1 and q.get("repeat_extraction_match") is True and q.get("byte_coverage") is None and q.get("visual_layout")=="NOT_ASSESSED" and meta.get("units")==len(gold["critical_lines"]) and e.get("slide_count")==1 and [(u["slide_index"],u["shape_index"],u["paragraph"]) for u in e["units"]]==[(1,1,i) for i in range(1,len(gold["critical_lines"])+1)]
         ok=ok and row["pptx_unit_gate"]
+    if case=="ODT":
+        q=rep["quality"];e=rep["extraction"]
+        row["odt_unit_gate"]=q.get("scope")=="ODT_BODY_PARAGRAPH_COVERAGE_ONLY" and q.get("unit_coverage")==1 and q.get("repeat_extraction_match") is True and q.get("byte_coverage") is None and q.get("visual_layout")=="NOT_ASSESSED" and meta.get("units")==len(gold["critical_lines"]) and [u["body_index"] for u in e["units"]]==list(range(1,len(gold["critical_lines"])+1))
+        ok=ok and row["odt_unit_gate"]
     if case in OCR_CASES:
         q=rep["quality"];e=rep["extraction"]
         row["ocr_gate"]=q.get("scope")=="OCR_CANDIDATE_ONLY" and q.get("page_coverage")==1 and q.get("byte_coverage") is None and q.get("recognition_accuracy")=="NOT_ASSESSED" and q.get("repeat_extraction_match") is True
