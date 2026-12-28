@@ -1,0 +1,1152 @@
+{
+  "schema": "alina.reader.qa.v1",
+  "run_id": "20261228T111944Z-ea75f225",
+  "status": "FAIL",
+  "exit_code": 1,
+  "git_before": {
+    "sha": "a45a573822e72eb39e6b7544ff660e55fa3f600c",
+    "clean": true
+  },
+  "git_after": {
+    "sha": "a45a573822e72eb39e6b7544ff660e55fa3f600c",
+    "clean": true
+  },
+  "python": "3.12.10",
+  "system": "Windows",
+  "scope": "SYNTHETIC_OCR_MODEL_AB_ONLY",
+  "qualification": "NOT_PERFORMED",
+  "preflight": {
+    "schema": "alina.reader.dependencies.v1",
+    "registry_sha256": "418240955891830a1c578b11e8d94b5611eabecfe1fdbf2762943e5339bccd65",
+    "checked_at": "2026-12-28T11:19:45.950055+00:00",
+    "ocr_data_mode": "EXPLICIT_ENV",
+    "components": [
+      {
+        "id": "python",
+        "name": "Python",
+        "profiles": [
+          "TXT",
+          "PDF",
+          "DOCX",
+          "OCR",
+          "QA"
+        ],
+        "expected": ">=3.11",
+        "status": "AVAILABLE",
+        "version": "3.12.10",
+        "reason": null
+      },
+      {
+        "id": "git",
+        "name": "Git",
+        "profiles": [
+          "QA"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": "2.56.1.windows.2",
+        "reason": null
+      },
+      {
+        "id": "pypdf",
+        "name": "pypdf",
+        "profiles": [
+          "PDF",
+          "QA"
+        ],
+        "expected": "6.21.4",
+        "status": "AVAILABLE",
+        "version": "6.21.4",
+        "reason": null
+      },
+      {
+        "id": "pillow",
+        "name": "Pillow",
+        "profiles": [
+          "OCR",
+          "QA"
+        ],
+        "expected": "13.0.0",
+        "status": "AVAILABLE",
+        "version": "13.0.0",
+        "reason": null
+      },
+      {
+        "id": "pdfium",
+        "name": "pypdfium2",
+        "profiles": [
+          "OCR_PDF",
+          "QA_FULL"
+        ],
+        "expected": "5.13.0",
+        "status": "AVAILABLE",
+        "version": "5.13.0",
+        "reason": null
+      },
+      {
+        "id": "tesseract",
+        "name": "Tesseract OCR",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": "v5.4.0.20240606",
+        "reason": null
+      },
+      {
+        "id": "rus",
+        "name": "Tesseract rus",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": null
+      },
+      {
+        "id": "eng",
+        "name": "Tesseract eng",
+        "profiles": [
+          "OCR",
+          "QA_FULL"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": null
+      },
+      {
+        "id": "reportlab",
+        "name": "ReportLab",
+        "profiles": [
+          "QA"
+        ],
+        "expected": "4.4.10",
+        "status": "AVAILABLE",
+        "version": "4.4.10",
+        "reason": null
+      },
+      {
+        "id": "playwright",
+        "name": "Playwright",
+        "profiles": [
+          "QA_BROWSER"
+        ],
+        "expected": "1.62.0",
+        "status": "AVAILABLE",
+        "version": "1.62.0",
+        "reason": null
+      },
+      {
+        "id": "browser",
+        "name": "Chromium / Edge",
+        "profiles": [
+          "QA_BROWSER"
+        ],
+        "expected": null,
+        "status": "AVAILABLE",
+        "version": null,
+        "reason": "edge_found_not_launched"
+      },
+      {
+        "id": "docker",
+        "name": "Docker CLI",
+        "profiles": [
+          "FUTURE_GRAPHRAG"
+        ],
+        "expected": null,
+        "status": "PRESENT",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      },
+      {
+        "id": "ollama",
+        "name": "Ollama CLI",
+        "profiles": [
+          "FUTURE_LLM"
+        ],
+        "expected": null,
+        "status": "PRESENT",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      },
+      {
+        "id": "ocr_best",
+        "name": "Tesseract BEST rus+eng",
+        "profiles": [
+          "EXPERIMENT_OCR"
+        ],
+        "expected": null,
+        "status": "PRESENT",
+        "version": null,
+        "reason": "experimental_files_only"
+      },
+      {
+        "id": "ffmpeg",
+        "name": "FFmpeg",
+        "profiles": [
+          "FUTURE_MEDIA"
+        ],
+        "expected": null,
+        "status": "NOT_FOUND",
+        "version": null,
+        "reason": "path_only_no_service_test"
+      }
+    ],
+    "capabilities": {
+      "TXT": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "DOCX": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "PDF": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "OCR_IMAGE": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "OCR_PDF": {
+        "status": "AVAILABLE",
+        "blockers": []
+      },
+      "QA_FULL": {
+        "status": "AVAILABLE",
+        "blockers": []
+      }
+    },
+    "scope": "DEPENDENCY_CHECK_ONLY"
+  },
+  "stages": {
+    "ocr_model_ab": {
+      "status": "FAIL",
+      "passed": 5,
+      "expected": 24
+    }
+  },
+  "ocr_ab": {
+    "scope": "SYNTHETIC_MODEL_PREPROCESS_2X2",
+    "rows": [
+      {
+        "variant": "A",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "model": "FAST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "c02a448f0a9263c23fe3af8fef9e6cb05e5c43fef5028bcb2ad0d015e2f8753d",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.427716
+      },
+      {
+        "variant": "B",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "model": "FAST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "c02a448f0a9263c23fe3af8fef9e6cb05e5c43fef5028bcb2ad0d015e2f8753d",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.753505
+      },
+      {
+        "variant": "C",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "model": "BEST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "c02a448f0a9263c23fe3af8fef9e6cb05e5c43fef5028bcb2ad0d015e2f8753d",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "PASS",
+        "comparison": {
+          "exact_text": true,
+          "normalized_equal": true,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 1.0,
+          "critical_lines_found": 7,
+          "critical_lines_total": 7,
+          "missing_line_ids": [],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 0,
+            "replaced_actual": 0
+          },
+          "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+        },
+        "cer": 0.0,
+        "wer": 0.0,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: S = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.895892
+      },
+      {
+        "variant": "D",
+        "fixture": "GOLD-001",
+        "format": "PNG",
+        "model": "BEST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "c02a448f0a9263c23fe3af8fef9e6cb05e5c43fef5028bcb2ad0d015e2f8753d",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "PASS",
+        "comparison": {
+          "exact_text": true,
+          "normalized_equal": true,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 1.0,
+          "critical_lines_found": 7,
+          "critical_lines_total": 7,
+          "missing_line_ids": [],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 0,
+            "replaced_actual": 0
+          },
+          "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+        },
+        "cer": 0.0,
+        "wer": 0.0,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: S = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 1.177563
+      },
+      {
+        "variant": "A",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "model": "FAST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "473e8b064c2af4c78e5a265e4d343ced3f5b9a8fd1eeda84e47c0cd6f23b565f",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.478727
+      },
+      {
+        "variant": "B",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "model": "FAST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "473e8b064c2af4c78e5a265e4d343ced3f5b9a8fd1eeda84e47c0cd6f23b565f",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.688833
+      },
+      {
+        "variant": "C",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "model": "BEST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "473e8b064c2af4c78e5a265e4d343ced3f5b9a8fd1eeda84e47c0cd6f23b565f",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "PASS",
+        "comparison": {
+          "exact_text": true,
+          "normalized_equal": true,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 1.0,
+          "critical_lines_found": 7,
+          "critical_lines_total": 7,
+          "missing_line_ids": [],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 0,
+            "replaced_actual": 0
+          },
+          "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+        },
+        "cer": 0.0,
+        "wer": 0.0,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: S = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 1.113626
+      },
+      {
+        "variant": "D",
+        "fixture": "GOLD-001",
+        "format": "JPEG",
+        "model": "BEST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "473e8b064c2af4c78e5a265e4d343ced3f5b9a8fd1eeda84e47c0cd6f23b565f",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "PASS",
+        "comparison": {
+          "exact_text": true,
+          "normalized_equal": true,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 1.0,
+          "critical_lines_found": 7,
+          "critical_lines_total": 7,
+          "missing_line_ids": [],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 0,
+            "replaced_actual": 0
+          },
+          "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+        },
+        "cer": 0.0,
+        "wer": 0.0,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: S = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 1.328046
+      },
+      {
+        "variant": "A",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "model": "FAST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "7272bf98e7e582af654ce63ef66addd068eede2ff08c7820ea6b3aac73bef231",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 0.893351
+      },
+      {
+        "variant": "B",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "model": "FAST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "7272bf98e7e582af654ce63ef66addd068eede2ff08c7820ea6b3aac73bef231",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "66c93730b4f119b2e200cf11fc71ee579e1be1fc287ff068ffaeee0f2fcd8b73"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: $ = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 1.541574
+      },
+      {
+        "variant": "C",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "model": "BEST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "7272bf98e7e582af654ce63ef66addd068eede2ff08c7820ea6b3aac73bef231",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 0.994764,
+          "critical_lines_found": 6,
+          "critical_lines_total": 7,
+          "missing_line_ids": [
+            6
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "e2bb3eb140b4b7942e03a00d7b41baf8ae37f298deb863aab3b0cc2e8ea5ccc6"
+        },
+        "cer": 0.005235602094240838,
+        "wer": 0.03125,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: 5 = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 1.136658
+      },
+      {
+        "variant": "D",
+        "fixture": "GOLD-001",
+        "format": "PDF_SCAN",
+        "model": "BEST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0",
+        "input_sha256": "7272bf98e7e582af654ce63ef66addd068eede2ff08c7820ea6b3aac73bef231",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "PASS",
+        "comparison": {
+          "exact_text": true,
+          "normalized_equal": true,
+          "expected_characters": 192,
+          "actual_characters": 192,
+          "character_similarity": 1.0,
+          "critical_lines_found": 7,
+          "critical_lines_total": 7,
+          "missing_line_ids": [],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 0,
+            "replaced_actual": 0
+          },
+          "text_sha256": "781e04ef8e8f7bf6a5020902dc2f8ab0e0bed4035091738b99a6e06e3de07ba0"
+        },
+        "cer": 0.0,
+        "wer": 0.0,
+        "actual_text": "Учебный акт № 21\nДата: 27.12.2026\n1. Хранить 12 записей.\n2. Запрещено передавать оригиналы.\n3. Проверка обязательна в течение 4 дней.\nФормула: S = 12 * 4 = 48.\nEnglish: verification required.\n",
+        "elapsed_s": 2.136312
+      },
+      {
+        "variant": "A",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "model": "FAST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "a3629781e4216be61e665ae7658d73524e883ed1890ff4ae8e6b3eea697fadac",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.379621
+      },
+      {
+        "variant": "B",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "model": "FAST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "a3629781e4216be61e665ae7658d73524e883ed1890ff4ae8e6b3eea697fadac",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.505958
+      },
+      {
+        "variant": "C",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "model": "BEST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "a3629781e4216be61e665ae7658d73524e883ed1890ff4ae8e6b3eea697fadac",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.990385,
+          "critical_lines_found": 4,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "6771a2f4d9b7673ad19f647aa20b5ebfdf08bdb493cd86916f850b746d889c9a"
+        },
+        "cer": 0.009615384615384616,
+        "wer": 0.047619047619047616,
+        "actual_text": "Контрольная запись\nПараметр 5 = 4.\nСтоимость: $ 48.\nФормула: S = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.615028
+      },
+      {
+        "variant": "D",
+        "fixture": "SYMBOL-001",
+        "format": "PNG",
+        "model": "BEST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "a3629781e4216be61e665ae7658d73524e883ed1890ff4ae8e6b3eea697fadac",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.990385,
+          "critical_lines_found": 4,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            4
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "98a68090e6072a5660f0ebd61e7a906373629a6ce66b14b44d920dc64a416b5e"
+        },
+        "cer": 0.009615384615384616,
+        "wer": 0.047619047619047616,
+        "actual_text": "Контрольная запись\nПараметр S = 4.\nСтоимость: $ 48.\nФормула: 5 = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.793631
+      },
+      {
+        "variant": "A",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "model": "FAST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "999bdfd598ec21d5ef6a83782852717298a338cd0cf566f6df8d69de336a7834",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.385683
+      },
+      {
+        "variant": "B",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "model": "FAST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "999bdfd598ec21d5ef6a83782852717298a338cd0cf566f6df8d69de336a7834",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.971154,
+          "critical_lines_found": 2,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4,
+            5
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 3,
+            "replaced_actual": 3
+          },
+          "text_sha256": "88524c2d3bcd8ec9e7642fad588d1bc36e7bd129a1c08f226d7894884416e052"
+        },
+        "cer": 0.028846153846153848,
+        "wer": 0.14285714285714285,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: $ and $ are different.\n",
+        "elapsed_s": 0.522964
+      },
+      {
+        "variant": "C",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "model": "BEST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "999bdfd598ec21d5ef6a83782852717298a338cd0cf566f6df8d69de336a7834",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.990385,
+          "critical_lines_found": 4,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "6771a2f4d9b7673ad19f647aa20b5ebfdf08bdb493cd86916f850b746d889c9a"
+        },
+        "cer": 0.009615384615384616,
+        "wer": 0.047619047619047616,
+        "actual_text": "Контрольная запись\nПараметр 5 = 4.\nСтоимость: $ 48.\nФормула: S = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.604132
+      },
+      {
+        "variant": "D",
+        "fixture": "SYMBOL-001",
+        "format": "JPEG",
+        "model": "BEST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "999bdfd598ec21d5ef6a83782852717298a338cd0cf566f6df8d69de336a7834",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.990385,
+          "critical_lines_found": 4,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            4
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "98a68090e6072a5660f0ebd61e7a906373629a6ce66b14b44d920dc64a416b5e"
+        },
+        "cer": 0.009615384615384616,
+        "wer": 0.047619047619047616,
+        "actual_text": "Контрольная запись\nПараметр S = 4.\nСтоимость: $ 48.\nФормула: 5 = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.861962
+      },
+      {
+        "variant": "A",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "model": "FAST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "06c99a385e869a43034f9e71d41bd3cb5a1697b0b05daae3ea086ec8950220f0",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.980769,
+          "critical_lines_found": 3,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 2,
+            "replaced_actual": 2
+          },
+          "text_sha256": "61cbcec2fcc8500d71ce0ccb3d97c8d3cb1450e80f22e6c8d6045fcb7ed5d9fc"
+        },
+        "cer": 0.019230769230769232,
+        "wer": 0.09523809523809523,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.647221
+      },
+      {
+        "variant": "B",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "model": "FAST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "06c99a385e869a43034f9e71d41bd3cb5a1697b0b05daae3ea086ec8950220f0",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.980769,
+          "critical_lines_found": 3,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2,
+            4
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 2,
+            "replaced_actual": 2
+          },
+          "text_sha256": "61cbcec2fcc8500d71ce0ccb3d97c8d3cb1450e80f22e6c8d6045fcb7ed5d9fc"
+        },
+        "cer": 0.019230769230769232,
+        "wer": 0.09523809523809523,
+        "actual_text": "Контрольная запись\nПараметр $ = 4.\nСтоимость: $ 48.\nФормула: $ = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 1.425092
+      },
+      {
+        "variant": "C",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "model": "BEST",
+        "preprocess": "ORIGINAL",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "06c99a385e869a43034f9e71d41bd3cb5a1697b0b05daae3ea086ec8950220f0",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.990385,
+          "critical_lines_found": 4,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            4
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "98a68090e6072a5660f0ebd61e7a906373629a6ce66b14b44d920dc64a416b5e"
+        },
+        "cer": 0.009615384615384616,
+        "wer": 0.047619047619047616,
+        "actual_text": "Контрольная запись\nПараметр S = 4.\nСтоимость: $ 48.\nФормула: 5 = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 0.884465
+      },
+      {
+        "variant": "D",
+        "fixture": "SYMBOL-001",
+        "format": "PDF_SCAN",
+        "model": "BEST",
+        "preprocess": "UPSCALE2_CONTRAST",
+        "language": "rus+eng",
+        "psm": 6,
+        "reference_sha256": "27e5bc5ff8e471d082222ae73cc46286db14128fa73b8040994d1b2f7517efbc",
+        "input_sha256": "06c99a385e869a43034f9e71d41bd3cb5a1697b0b05daae3ea086ec8950220f0",
+        "ocr_version": "v5.4.0.20240606",
+        "status": "FAIL",
+        "comparison": {
+          "exact_text": false,
+          "normalized_equal": false,
+          "expected_characters": 105,
+          "actual_characters": 105,
+          "character_similarity": 0.990385,
+          "critical_lines_found": 4,
+          "critical_lines_total": 5,
+          "missing_line_ids": [
+            2
+          ],
+          "edits": {
+            "deleted": 0,
+            "inserted": 0,
+            "replaced_expected": 1,
+            "replaced_actual": 1
+          },
+          "text_sha256": "6771a2f4d9b7673ad19f647aa20b5ebfdf08bdb493cd86916f850b746d889c9a"
+        },
+        "cer": 0.009615384615384616,
+        "wer": 0.047619047619047616,
+        "actual_text": "Контрольная запись\nПараметр 5 = 4.\nСтоимость: $ 48.\nФормула: S = 12 * 4.\nEnglish: S and $ are different.\n",
+        "elapsed_s": 1.728489
+      }
+    ],
+    "variants": {
+      "A": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 3.212
+      },
+      "B": {
+        "passed": 0,
+        "expected": 6,
+        "elapsed_s": 5.438
+      },
+      "C": {
+        "passed": 2,
+        "expected": 6,
+        "elapsed_s": 5.25
+      },
+      "D": {
+        "passed": 3,
+        "expected": 6,
+        "elapsed_s": 8.026
+      }
+    },
+    "eligible_for_further_validation": [],
+    "production_promotion": "NOT_PERFORMED",
+    "models": {
+      "FAST": {
+        "status": "AVAILABLE",
+        "hashes": {
+          "rus.traineddata": "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225",
+          "eng.traineddata": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+          "configs/tsv": "59d079bb75d8b3d7c839a3564580cb559e362c93a9d70f234e421c0c3e767e04"
+        },
+        "version": "v5.4.0.20240606"
+      },
+      "BEST": {
+        "status": "AVAILABLE",
+        "hashes": {
+          "rus.traineddata": "b617eb6830ffabaaa795dd87ea7fd251adfe9cf0efe05eb9a2e8128b7728d6b6",
+          "eng.traineddata": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+          "configs/tsv": "59d079bb75d8b3d7c839a3564580cb559e362c93a9d70f234e421c0c3e767e04"
+        },
+        "version": "v5.4.0.20240606"
+      }
+    },
+    "font_sha256": "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404",
+    "symbol_preview_png_base64": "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jz76aOzYsYsWLbp79+7q1as///zzQjyfffv2BQYG5ubmWltbDx06tHXr1q6urrVq1ZJZ0LVr1/TmWu+9996ZM2fmzZv3448/FsuiKaNHj/bz80tLS4uLi5s3b96dO3e6d+9+5swZOVezcEEWMZ5nz5517dq1c+fOebWRrzg+fvxY7jvyMj5HAAAA4DVOCOWKo5988snSpUvlj+z27duXK1dOVjVs2PDWrVvx8fFPnjzR+xre4cOH5YGLi4tWVeXKlbV+VQsh5J6HRXTy5Em95ceOHVPCLnr8xTXm+dlnn8n1Tk6cOFG457NgwQI51BkTE9OyZUut2ps3b+Z16erVq3fo0GH79u1CCGdn5+Dg4Hr16pUtW9bwfQg1vfOcEKJLly7vvfeet7d3SkpKWFjYV199VZQgCycyMjImJsbS0lIOEualfv36+/bty8jIiI+P132NMDU19e23337rrbcGDRr0wnw1r88RAAAAeP0WldEye/bst956S/5wnzJlilLeoUMHIUR2dnZoaKjuWWlpaatWrZJTNF/lOo07d+7UHSRMTU2Vu6K/++67devWLUr8ch5pod8606JseV/o9VTOnTsnhLC3t9dNtIQQmzZtkgfZ2dlaVbt37+7Zs+etW7eqVKny+++/jx07tnPnzl5eXvXq1TPkurdu3QoICHBxcVF2I1S0bt1aJswJCQlFDLIQ0tPTx44dK4SYOHFirVq18mnZrl07ebBu3Trd2qioqAcPHpw+fVqZY/xSP0cAAACglCaEtra2ykjL0qVLjx8/Lo+HDRtmb28vhJgxY8b+/fs1T8nKyho2bNjff/8thBg6dOirfKsqNTV18ODBmZmZSklOTs6IESPk/M/g4GClvHDxp6amaiYARaQsxOLu7l64HuQtJCUlHT16VKsqLCxMDu3KJUA1q65fvz548OCcnBxTU9PNmzdXr169oNd1cHDYunXrxYsXZ82apbUI7fbt22VeVKlSpaIEWThbt25NTEysWbOm7pxbLZ06dapdu7YQYvHixb/88otm1b179+RXxdraesCAAa/gcwQAAABK45RRqXfv3j4+PlFRUWq1euTIkceOHTM1NbWzswsLC+vVq1d6erq3t7e/v3/nzp3t7OwuXrwYGhoqt/x2cXFZuHDhK452z5497u7uo0aNql279rVr10JCQuRGCO3atRs2bJjSrEDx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GzZs+PHHH8fGxpZ0aChmJ0+eHDlypIuLy8KFC4UQderU6du3b0xMTNF7jouLK1OmjEqlioiIyKtNcnLy119//d5779nZ2ZUpU6Z69er9+/f//fffi351AAAA4DWiys3NFaXAxYsXg4KC9u/fn1eDHj16rFixwsnJ6dXGhZdixowZs2bN0vvd69ev39q1ay0sLArXc0ZGRtOmTc+dOyeE2LJlS69evXTbnDt3rkuXLomJibpV48eP/+abbwp3aQAAAOC1UypGCH/88Ud3d3eZDdapU+fLL7/csmXL3r17t2zZ8vnnn8skMDIyskWLFrdv3y7pYFFUoaGhM2fOzM3NtbW1nThxYo8ePYQQ8+fPr1atmhBi06ZNo0ePLnTnEydOlNlgXp48eeLj4yOzwdatW4eFhe3YsWPatGnlypWTYSxYsKDQVwcAAABeLyU/QhgbG+vl5ZWZmWliYrJgwYIxY8aYmPyfNPXx48cDBgyIjo4WQnh6ev72229aDfAaycjIeOuttx4/fly5cuUjR468/fbbkyZNmjdvXnp6+pMnT957772///5bpVKdO3fuH//4R0E737t3r7e3t/KV1jtCOHPmzBkzZgghPv744//85z9KeUJCQosWLe7du1e2bNnr1687ODgU+V4BAACA0q6EM6vMzMxBgwZlZmaqVKpVq1YFBwfrJnsODg6RkZH169cXQvz+++///e9/SyhYFIOff/758ePHQohZs2a9/fbbmlWVKlWaPn26ECI3Nzc8PLygPT969GjIkCG5ublubm75NNu9e7cQwtLSUr67qKhdu/bEiROFEKmpqXv37i3o1QEAAIDXUQknhN9///3ly5eFEN27dw8ICMirmaWlpTKRb8mSJa8wQBSzhIQEeeDu7q5b26lTp/Lly7///vt2dnYF7XnkyJG3bt1q0KDB1KlT82l269YtOTPZyspKq0oJ6e+//y7o1QEAAIDXUQknhMuXL5cH06ZNy79lx44d3dzcOnbs2Lt37+zsbCHE4sWLVQY4fvy40sm9e/dmzpz5/vvvOzg4lClTxtnZuWfPnpGRkbqXy87OlqePGDFCt3b16tWytmXLlprlNjY2ynV37Nih90ZWrFihtBk1apRWreERKh49erRkyRJPT88qVapYWFi89dZbvr6+27dvVxoU6EElJSXlFZteu3fvlu07duxoSHszMzN5oHdNl8qVKz98+DA2Nvbzzz8XBbF27dqIiAgLC4v169fnvyBNpUqVZMqnO1laCalixYoFujoAAADwmirJhPDGjRtnzpwRQlSrVi3/aX7SqVOnoqKiJk+erCQVBbJ58+a6devOmDHj2LFjSUlJz549u3nz5rZt2/z8/Nq0afPgwQMD+3ny5MnkyZNf2CyvLG7jxo3FGOH+/ftdXFw+++yzw4cP37lzJysr6/bt2zt37uzxXCnc3O+dd96RB7Nnz05PTy+WPhMTE+U6NP/6178aNmyYf2Nvb2+57cTKlSs1y7Oysr799lshhLm5uZeXV7EEBgAAAJRyhcmsisvJkyflwQcffFCI03v16qWZRkZERCxbtkwIsXLlyjp16ijl9erVE0Js27atf//+arXaxMTE39+/S5cudnZ2Fy9eXL58eXx8/IEDB9q0aRMbG2ttbf3C606bNu3u3bv5NLCxsUlJSdm1a1d2drZW7nrz5s2DBw/qPasQER49etTb2zsnJ0elUvXt29fX19fe3j4+Pv677767evXq9u3bg4ODQ0JCCvSgXjYvL6+qVavevHnz1KlTHh4e06ZNK2LWqlarBw8enJyc3LJly3Hjxr2w/eeffx4REXH58uXRo0ffvXvX39+/YsWKp0+fnjx58qlTp4QQkydPrl69elFCAgAAAF4buSVHeRtw8uTJRe9t0aJFsrdTp05pVT158sTR0VG+i7hv3z7NqmfPnvXt21eeGBwcrJRnZWXJwuHDh2u2P3PmjMzx5H89PT01a8uWLSvfh5SzFvfv368Vyfz584UQrq6usvOgoKBCR5idnS37MTU13bFjh+YpSUlJDRo0kFVXr141/EHl5ubKFV80Yyt2e/bs0V06aNy4cfv373/27FlBe5szZ45Mwq9cuSJLdu3aJfvcsmWL3lNu3brVr18/3RicnJy+++67It8fAAAA8NooySmjT58+VX6Iv9QLrVq16uHDh3LLgbZt22pWmZubr169Wi53uXz58idPnuTf1aeffpqdnd29e/eqVavm1cbOzq5NmzZ6Z41u2LBBCOHv71/0CH///ffz58/LzK1bt25aAcyePbtixYotWrS4du2aKGV8fHyioqKcnZ01CxcsWNC2bVtnZ2eZkhnY1alTp+TCpIsXL65Zs6aBZ6WkpNjZ2em+ali+fHlbW9ucnBwD+wEAAABedyWZECpDNJmZmS/1QjExMXJMb+TIkbq1VlZWcuWY9PT0X3/9NZ9+wsPDf/nlFysrK2WQLS89e/YUQmzfvl0zt7lw4UJcXJyZmVmfPn2KHqEyDjZ8+HDdU7p27Xr37t3ffvutVatWovTp0KFDQkLCqlWrOnToUKZMGaX83r17o0eP7t27t1qtfmEn6enp/v7+WVlZXbt21fsQ9Pr111+bNm0aGhqam5s7cuTIiIiI6Ojob7/9tlGjRpcuXQoICBg4cKBctQgAAAB445VkQignSQoh5ODYy3P27Fk5UTOvzQyaN2+u2VKvlJSU8ePHywmuWhvo6fL19TU1Nb1x44bmGqdyeLBDhw66I6KFiPDSpUtCiDJlysgdGovdsmXLlAVIraysqlWr1qlTp+XLlxfXSjAWFhZDhw6NiYn57LPPhBBjx46tUqWKrNq6davWJoF6TZgwIT4+vkKFClrLw+Tj7t273bp1S05OtrOzO3To0PLly3v27Ont7f3pp5+eOHHin//8pxBi06ZNX375ZdFuDgAAAHg9lGRCqKxocuPGjZd6IZlw5rOXQOXKlTVb6vWvf/3r5s2btWvXnjBhwguvWKFCBbkjheasUbnZuu580cJFeO/ePTnL0dTUVLxkGRkZN27ciIqK+vjjj//xj3/8+eefxX6J2bNnJyYmKs92wYIF+Q8SxsTEyKVxVqxYIXeSMMT333+fnJwshJg/f37Tpk01q0xNTUNCQt59910hxNKlS5X5zAAAAMAbrCQTwqZNm8pkJv+JmorZs2c3a9Zs8uTJFy9eLNCF5LxNlUqVVwPltTHdhUakS5cuLV68WAixZMkSzSmO+fDz89NMCGNjYxMSEsqWLevr61ssESrL3rwk3bt3P/C/9uzZExoaKt9UvHbtmre396NHj4r9ihYWFvPmzfP09JTp7rlz5/JpHB4eLh9ajx49tDZU7Nq1q2zTu3dvWXLo0CFZcuTIEfkM+/fvr9unqanpwIEDhRBpaWl//PFHsd8gAAAAUNqUZEJoa2srf/3fuXMnLi7uhe0jIyOPHj06d+7cgk4xLV++vLxKXg2UKtlS1+jRo589e9a1a9fOnTsbeFE/Pz+VSnXhOWX7QV9fX7kSadEjdHBwEEI8fvzYkNftCqFq1ape/8vHx+ejjz7asWNHcHCwnHi5evXqwnU7ceLEFi1afPjhh3k1aNeunTwwfGdIwyUlJQkhypYta2Njo7dBtWrVXt7VAQAAgNKmJBNCIcTQoUPlwQuXaTl48OCJEyeEEDVr1lReqDOQ3Kw8Pj4+r0VEDx8+LA9cXFx0ayMjI2NiYiwtLeUgoYGcnZ09PDzk6Tk5OZs3b85rvmjhIpSvDmZkZMTHx+u2T01NrVChQqNGjRYsWCCKj3zfTwghP4tCOPK/8rrTtLQ0eZDX65TSpEmTDuRBbkQhhJgxY4YskZtwKOvZPn36NK+/KSiJt/KCKwAAAPAGK+GE0N/fX+4WsG7dOt1NGhRPnz4NDAyUx1988UU+Uyv16tChgxAiOzs7NDRUtzYtLW3VqlVyyqLumpzp6eljx46VQ1u1atUq0HWVWaP79u27e/euk5OTjKRYIlRG0tatW6d7SlRU1IMHD06fPq27uUJRWFtby4NCD0vKZD47O3vt2rW6tWq1ev/+/fJC+S+W4+Li4pUHJf2rX7++LFFyyxYtWsgDvVfPzc2V73mam5trvWEIAAAAvJFKOCE0NzcPCwuT78X1799/6dKlurvAXb9+vUOHDnLPvdatWw8bNqygVxk2bJi9vb0cMpL5hiIrK2vYsGF///23HK7UnTK6devWxMTEmjVrTpo0qaDXlZtP/PHHH998840Qok+fPnI7+2KJsFOnTrVr15Zb8P3yyy+ap9y7d0/O7bS2th4wYIAoPnIdFyGEu7t74XoIDAyUH/fUqVNPnTqlVfvVV1+dPHlS/qXAwHc1C2Tw4MFysujUqVOVFwul3NzcCRMmyFVhBw4cmP/4JAAAAPBm0J+fvEpt2rQJCQkJDAzMzMz89NNPlyxZ0r9/f3d3dxsbmzt37hw4cCA8PFxuddCgQYNNmzblte5LPuzs7MLCwnr16pWenu7t7e3v79+5c2c7O7uLFy+GhobKVNPFxUXvVgdyj8TFixdbWloW9Lp16tRp0KDBmTNnfv7553zmixYuQhMTk1WrVrVp0+bZs2ft27cfMmSIj4+PhYVFXFzc4sWL5ZTIOXPm6G5xYaCbN2/KPDM3Nzc1NfXKlSu7d+/eu3evEMLe3l5Jy3fv3i0XcfH29o6Ojn5htzVr1pwyZcqsWbOSk5NbtmwZHByckJAgh+wiIiL27dsnZ9t+9dVX4iWoVKnS4sWLR4wYkZaW1rp16379+nXq1MnR0fHq1atr1qyJjY2VEc6bN085JTo62sfHRwjRtm1bGR4AAADw5sgtHaKiomrUqJFPnP7+/o8fP86nB+UtxFOnTultEB4erndBF5nM3Lt3T7Ox5hqenTp10u1NRuvp6alZKPsPCAhQSqZPny47qVmzplL4+PFjWRgUFFToCKWdO3eWK1dOt72Jicn06dML8aCU2PJiY2Pz008/Ke137dqlRJhrGLVaLWfh6lWnTp0LFy7kFoES0pYtW/Q2WL58eV7Dj25ubleuXNFsHBUVJavatm1blKgAAACAUqiEp4wqOnbseOnSpfDw8P79+//jH/8oV66cqampnZ1do0aNRo8eHRcXt379ejmpstD69euXkJAwZcqUJk2a2NvbW1pa1qlTp2/fvtHR0VFRURUqVNB7VpkyZZYsWVLoi8pZo3JC7MuIsGvXrvIUd3d3Ozs7c3Pz6tWrDxo06NixYzNmzBDFRKVS2draurm5jR079syZM+3bty9ibwsXLjxx4sSoUaMaNWpkbm4ux0hbtGixaNGiM2fO1KtXT7xMI0eOvHTp0oQJE9zc3Gxtbc3NzStVqtSpU6e1a9f+8ccf8qVWAAAAwBio5GZuQEmZNGnSvHnz0tPTCzEpFwAAAEBRlJYRQgAAAADAK0ZCCAAAAABGiimjAAAAAGCkGCEEAAAAACNFQggAAAAARoqEEAAAAACMFAkhAAAAABgpEkIAAAAAMFIkhAAAAABgpEgIAQAAAMBIkRACAAAAgJEiIQQAAAAAI0VCCAAAAABGioQQAAAAAIwUCSEAAAAAGCkSQgAAAAAwUiSEAAAAAGCkSAgBAAAAwEiREAIAAACAkSIhBAAAAAAjRUIIAAAAAEaKhBAAAAAAjBQJIQAAAAAYKRJCAAAAADBSJIQAAAAAYKRICAEAAADASJEQAgAAAICRIiEEAAAAACNFQggAAAAARqqUJoROTk4qlcrLy6ukA4G2xMTEr7/+ulWrVtWqVbO0tHR0dHR1dQ0ICNi2bVt2dnZpe14ZGRn169dXqVRnz57Nq82DBw9mzZrVrFmz8uXLW1hYVKpUydvb+/vvv3/27FlBL/fTTz+pVKr33nuvyIGLuLi4MmXKqFSqiIiIovcGAAAA6GWmvxjQkZubO3Xq1AULFmRmZiqFmZmZjx49io+PX7duXcOGDcPCwjw8PErJw8vJyRkxYsT58+fzabNv375+/fo9fPhQKbl3795Pzy1dunTHjh3Vq1c3/Irly5dX/lsUGRkZAwcOLERGCgAAABQICSEMNWbMmO+++04IoVKpPDw83N3dHR0dMzMzExIS9u/fn5ycfPr06TZt2vz+++8NGzYs8ceanp4+ZMiQzZs359MmLi7O19c3LS1NpVL169fP19fXwcHhypUroaGhcc917Njx2LFjNjY2+V9r8uTJN27cGDNmTOXKlYUQ1apVS01NXbt27YoVK3bs2FGjRo2CBj9x4sRz584V9CwAAACgwHJLB7VavWfPnsDAwEaNGjk4OMjYVCpVpUqVmjdvPmnSpGPHjpV0jEbt6NGj8kOpUaPGiRMntGqfPn06dOhQ2eCdd97JycnJLVEnTpxwcXHR/J6fOXNGt9mHH34ov2abN2/WLM/KyurXr588ccaMGflfS61WOzs7y8bt27cXQjRp0qRChQqyZP78+QUNXs47VSLfsmVLQXsAAAAADKTKzc0VJe3gwYMff/zxC4dE2rdvv3z58lq1ar2quPD/GzFixPfffy+EOHLkSLNmzXQfTW5urre39969e4UQkZGR3bt3L5HHl5CQMGvWrA0bNuTk5AghTE1N5cGZM2feffddzZZ//fXXO++8I4QYOHDgf//7X61+nj59Wr169aSkpDp16vz111/5X/T8+fNRzx08eFDO86xQocL777/v6+vbs2dP5Q8chnj06FGDBg1u3brl5uYWFxcnE8JevXoV5BkAAAAAr8+iMt99952Xl5fMBhs2bDhz5sytW7fa2trKf27cuPHzzz+X73Ht3bu3SZMmv/32W0mHbIzi4+OFELa2tnqzQTnONnnyZHn8008/iRIycuTIdevWySSwW7duX3zxRV4t9+/fLw/69++vW1uuXLmWLVsKIS5fvvzCd/lcXV0///zzjRs31qxZUw7ujRs3bteuXSNGjChQNijjv3XrVoMGDaZOnVqgEwEAAIDXLyHcvHnzmDFj1Gq1jY3Nf//73z///HPatGl+fn7m5uZCCAcHh/79+y9YsODy5cuzZs0yMTFJSkry9fXVO2Jz7969mTNnvv/++w4ODmXKlHF2du7Zs2dkZKRuy+zsbNVza9asUavVS5cudXd3t3nOw8NjwYIFaWlpWqfY2NjIU1Qq1Y4dO/Tey4oVK5Q2o0aNkoVbtmyRJTNnztR71p07d8zMzFQq1fjx45XCdu3aqV5kypQpWl3FxsYGBQW5ubk5OTmZm5s7ODjUr18/MDDw9OnTutfdvXu37Kdjx47CABYWFkKI5OTku3fv5tXG09PTxsbG2dlZ5mMlqHLlyuvWrduxY4f8y4JeJiYm7777rr29vRwn1GVqaioPDLmd1NRUHx+fixcvLlmypFatWhMnTgwJCSlo2GvXro2IiLCwsFi/fr184AAAAMDLlVtynj59KhfhUKlUMTExmlWOjo5CiFatWmkWzp07V8bcqVMnra5++OGHvH76t27d+v79+5qNs7KyZNXKlSu7dOmie0r9+vWvX7+ueUrZsmWV2oCAAL2306pVK6VNUFCQLMzIyLC3txdC1KtXT+9ZixYt0n3JrW3bti/84L788kulfUZGxoABA/JqaWJiEhISonXdXbt2yVpvb+9cA0yaNEl5+MnJybnFYcuWLcIweT09XUOHDp03b15qaqr85/z583UfryGys7Pll7NKlSqGtB88eLAQonHjxjk5OVFRUTKfPHz4sOFXvHr1qvwOz5s3T/MD4h1CAAAAvDwlucpoZGTknTt3hBA9e/bs0KHDC9uPGzdu5cqVCQkJe/bsSUhIqF27tizftm1b//791Wq1iYmJv79/ly5d7OzsLl68uHz58vj4+AMHDrRp0yY2Ntba2lqrw9mzZycmJlasWDE4ONjNze327duhoaFHjx49d+5c69atz5w5Y2lpqdnexsYmJSVl165d2dnZZmb/59HdvHnz4MGDujGXKVOmb9++oaGhFy9ePHXqVOPGjbUabNy4UQjh7u6u9YabHCDdtm2bVuH9+/f79OmjVRgcHCz7cXFxGT58eO3atS0sLBITEzdu3Hj48GG1Wj1mzJjOnTtXq1ZNFNaoUaOWL1+elJS0Z8+e6tWr9+vXr1u3bh988MELV+B8xVatWlUs/fz3v/+VX86uXbsa0v6rr766devW/PnzTUxMOnbs+Mknn7z99tt5Ta/VpVarBw8enJyc3LJly3HjxhUtdgAAAMBQJZkQ7tu3Tx707t3bkPampqZ+fn5yzCcmJuaTTz6Rkxg/+ugjtVptaWm5e/duZWzN29v7448/HjRo0A8//HDmzJkpU6b8+9//1uowMTHRxcXlwIEDcixIjv4NGzZs7dq1ly9fnj9/vtZ7XO3atduzZ8+jR49+++23Nm3aaFaFh4er1WpXV1fdXe8GDx4cGhoq22glhJcvX/7jjz/kdXXv18LCwsvLS6vwxo0bWiU3b96U/Tdq1OjQoUOaGVpQUFBgYGBoaOizZ8927twZFBSkVHXp0qVA6wlVrVp1+/btPXr0ePz4cVJS0vLnzMzMGjdu7Onp2eY5zXFUQ7i6uk6fPt2Qlk5OTuIVun79upzBa25uPmHCBENOqVatmlxQR1q2bFmBrjhv3ryDBw/a2NisW7fOxKTk3+wFAACAscgtOa1bt5YxnDp1SqtK75TR3NzcFStWyFMmTJigNeVSTrTTkpaW9vbbbwshrKyskpKStKaMqlSquLg43VPkLgJVq1ZVq9WyUKY6AQEB8o27UaNGaZ3l5uYmhxy1poxKdevWlTmD0qE0Y8YMmXVoTWqVaW2lSpV07+j69etaU0YPHDjQrFkzJyenbdu26bY/ceKEbD9+/PjcIrt9+/aQIUO0Bk6lMmXK9OnT58KFC7mlSSGmjCYlJclPM68vVbE7efKkfGk2LCxMKWTKKAAAAF6BkhyLUBIz+WvYEEpL5dyYmJj/Geg0Mxs5cqRueysrqxEjRshtyn/99Vet2tatWzdq1Ej3lIEDB8qRt1OnTmnV9uzZUwixfft2zeG1CxcuxMXFmZmZ6U7mlAYNGiTHnX7//XfNcjnPs3PnzkUZAfPy8jpy5Mj9+/d79OihW1u1alV5kJGRIYqscuXKq1evvnv3bnh4eEBAgOaW65mZmZs3b27QoMGCBQvEayspKaljx45yv4fevXtrrvTzkqSnp/v7+2dlZXXt2nX48OEv+3IAAACAppJMCJWJmsqo1wspEyarVKkiD86ePSsnH9rZ2ek9pXnz5potNX3wwQd6T2natKk8uHDhglaVr6+vqanpjRs3jh8/rhRu2LBBCNGhQ4e88rrBgwfL3QjCw8OVwuPHj1+6dCmv+aJFkZycfOLEibVr137yySctWrSQhWq1urj6t7W17dev35o1axKfW7VqVd++feUgalZW1vjx45cvXy5eQ7dv3/by8oqNjZWvDq5fv15zg/iXZMKECfHx8RUqVFi5cuXLvhYAAABQihJCuc+bEEKuymgIOR4oZ5PKg4cPHwohKlas+MK0U7bUO3qmpUKFCvJALiuiVSXD1tzQQqZ5/v7+ecVQo0aNDz/8UK4YmZ2drZlGOjo6du7cWRTZo0ePvv766w8//LBixYp2dnZNmzYdMmRISEjIlStXxMtUo0aNoUOHbtq06dq1a//85z9l4ZQpU1JTU8Vr5dy5c82aNfvzzz+FEP369du6desr2PghJiZGvm24YsWKSpUqvezLAQAAAKUoIezVq5d8Gy0sLOzq1asvbB8TE3Po0CG5LYSHh4cslFM38xnJUTaR012rQ2ulUN1T9KYEfn5+mglhbGxsQkJC2bJlfX198wleDgPev39f7oeuVqt/+OEHIcSAAQMMnzGblxUrVlSrVu2LL744ePDg/fv35c3WrVt3wIABr2wCp6Oj44oVK+RDePjwofyk8hcREaEyjIuLy0sN/qeffmrRosXff/8thBgzZsyGDRuK/qEYIjw8XH6Be/TooXXLyuqmvXv3liWGPFIAAADgtUkIq1atKne3S0tL8/Hx0bvdvOLQoUNyqz2VSvXvf/9byQDLly+vdyhPoVTJlpp0xwyle/fuaU1M1eTn56dSqS48p7wH6Ovrm/8am7169ZL7XmzevFkI8dtvv92+fbtY5ovu27cvMDAwLS3N2to6KCgoIiLi/PnzaWlply5d2rBhQ69evYrYvxBixowZNWvWtLGxuXz5cv4tlctdu3ZNvCbWr1/fuXPn5ORkExOTRYsWLV68mHU+AQAAYCRKctsJIcTUqVMvXrwYHh5+8eJFNze3f/7zn7169apfv77S4N69eydPntywYUN4eLgcuJs7d67mpoUNGza8detWfHz8kydP9L5GePjwYXmgO8p08uRJvVEdO3ZM6Vy31tnZ2cPD49ixY5GRkRMmTJAJXj7zRaVy5cr16NFjw4YNu3fvVqvVO3fuFEK8++67TZo0yesUA9OSBQsWyFGmmJgYZRau4ubNm6LIzMzMEhMThRA7d+4cO3ZsPi2VmaLKTN1Svu3E+vXrAwIC1Gp1mTJl1q9fXyz5s+EmTZo0ZMgQvVVHjhz54osvZDYuJ0g3aNDgVcYGAAAAo5Bb0nJycmbPnm3IDD07O7v169drna7sLqh3h4DU1NTq1avLyZ8PHz6UhcoKpWXLln3w4IHWKSkpKTKZeffdd5VCZdsJ+c+5c+cKITw8PKKjo2W6kpWVlZub+/jxY73bTkjKC5CHDx+WG1HMnz9f7zOR2w86Ozsbsu2E3CTD3t5eb1effvqpbD9y5MjcwpJv1slXKBMSEvJqlpWVJdfjsbCwuHXrVm6p33bi0KFD8otnbW29b9++3NKEbScAAADwCpT8FtgmJiZffPHFlStXxo8fL9Mk3QYeHh6zZ89OTEzUHYgbNmyYvb29HEiRr+cpsrKyhg0bJl8MGzp0qO6U0dTU1MGDB2dmZiolOTk5I0aMkLNMg4OD84pZbj7xxx9/fPPNN0KIPn365PU6oqZ27drJZWzmz5//119/mZqa5jWuKMfZ5BTTF5K3n5SUdPToUa2qsLCwpUuXyuNnz56JwmrYsKF8c/L+/fuenp6rV69WlsZRXL16tVu3bnLx1YCAAL2zbUuVlJSUgQMHyr8OrF69Wu79CAAAABiVEp4yqnB2dv7muYcPH16/ft3Ly+vJkydubm4bN258++23rays8jrRzs4uLCysV69e6enp3t7e/v7+nTt3trOzu3jxYmho6Pnz5+Vk0YULF+o9fc+ePe7u7qNGjapdu/a1a9dCQkLk3oPt2rUbNmxYXhetU6dOgwYNzpw58/PPPxsyX1QyMTHx9/f/5ptv5II0HTp00Mqa4uPj79y5c+7cORmDIbMu5TuNckcNHx+fUaNGNWnSxNTUNCEhYfPmzYcPH1apVGZmZtnZ2cnJyZpn7d69Wy5b4u3tLcc587dmzZqbN28ePXr0zp07w4YN++yzz7y8vGrUqFGuXLnHjx/HxcUdO3ZMzult3LixMmxbmi1dulTOg61Wrdr58+dnzJiRV8uxY8fa2tqK0iQ6OtrHx0cI0bZt23379pV0OAAAAHht5ZZKjo6Ocm8JA9uHh4fntaaLt7f3vXv3NBsrU0b9/Pzc3d11T/Hz80tNTdU8RWvKaG5urvLyW82aNZXC/KeM5ubmnjt3TrnKDz/8oFWrlViGhIQYMmU0NTXV09NT771XrVo1Ojpavljo6uqqd0ait7e3gQ85KSkpKCgo/7FQf39/3Vm4pXPKaI0aNYRhrl+/XtqmjCo7tbRt2/bVxwYAAIA3RslPGS0W/fr1S0hImDJlSpMmTezt7S0tLevUqdO3b9/o6OioqChlX0EtDg4Ohw8fnjNnjqurq6WlpbOzc5cuXaKiorZu3frC6Zpy1qgQon///obH6erqKt+ys7e379atm248VlZWZmZmtWrVmj9/fmBgoCF9WltbHzhwYMmSJc2bN7e1tTUzM6tYsWL79u2XLVt2+fJlb29v+Ubi+fPnT58+LYrAzs5u6dKlFy5cWLhwoY+PT926dcuXL29ubl6pUqUmTZpMmDDh+PHj69evl8l8KffkyZPXaB1UAAAA4CVRyQUqjUp2drZcSmT48OFhYWGv+OpNmjQ5efJkYGBgSEjIK740AAAAAGh6Q0YIXxcnTpyQe13k84IiAAAAALwaJISvTmZm5qRJk4QQTZs29fDweIVXBgAAAIBSvMroG2zv3r2RkZHlypWLjo6Wb/FNmzatpIMCAAAAABLCly87O1vzdcEhQ4bI/R4AAAAAoGQxZfSlc3FxqVu3roWFRa1atebMmfP999+//GsCAAAAwIsZ4yqjAAAAAABGCAEAAADAeDFlFAAAAACMFAkhAAAAABgpEkIAAAAAMFIkhAAAAABgpEgIAQAAAMBIkRACAAAAgJEiIQQAAAAAI0VCCAAAAABGioQQAAAAAIwUCSEAAAAAGCkSQgAAAAAwUiSEAAAAAGCkSAgBAAAAwEiREAIAAACAkSIhBAAAAAAjRUIIAAAAAEaKhBAAAAAAjBQJIQAAAAAYKRJCAAAAADBSJIQAAAAAYKRICAEAAADASJEQwlhMmjRJpVJlZGSUdCAAAABAaVHCCeGQIUNUBqtcufKrjO3Bgwfyup999plmuSwcMmRI4brNzs6WPYwYMUK8fImJiV9//XWrVq2qVatmaWnp6Ojo6uoaEBCwbdu27Oxs8Vq5ceOGfHRTpkwx/KyTJ0+OHDnSxcVl4cKFQog6der07ds3JiZGGAG9TyyvL3BWVta//vUvV1dXGxsbe3t7V1fXQ4cO5VMOAACAN4BZSQeAlyU3N3fq1KkLFizIzMxUCjMzMx89ehQfH79u3bqGDRuGhYV5eHi8wZ/BjBkzZs2alZubq5TcvHlz83P9+vVbu3athYVFiQZYivTv33/r1q3KP588eVKpUqV8yl9Hly9fnjhx4ooVKxwdHUs6FgAAgFKhtCSEw4cPd3Z2zr+NjY3NqwrnTTBmzJjvvvtOjgh5eHi4u7s7OjpmZmYmJCTs378/OTn59OnTbdq0+f333xs2bCjeRKGhoTNnzhRC2Nrafvzxx5cuXYqMjJw/f/633357/fr1TZs22dnZLV++vKTDLBXOnj0rs76qVatOnz69evXqjx49ql27dl7l4jW0bt26ESNGZGVlhYaGlnQsAAAApUVpSQhHjBjRrFkz8TrQHG4qtY4dOyazwRo1amzbts3d3V2zNiUlZfTo0atXr05JSendu3d8fLyJyZv2NmlGRsbkyZOFEJUrVz5y5Mjbb789adIkIcSoUaMGDRr03nvv/f333ytWrBgzZsw//vEPYUz0foHPnTsnD2bMmKE5mTmv8tfR+fPns7KySjoKAACA0uVNSwMgrVixQh5s2rRJKxuUY63ff/99+/bthRCXLl3auXPnm/fcfv7558ePHwshZs2a9fbbb2tWVapUafr06TI1Cg8PL7kYS5HU1FR5UKdOHUPKAQAA8GYgIXwzxcfHy6mSeY27qlQqOYAmhPjpp5/EGychIUEe6ObDQohOnTqVL1/+/ffft7Oze+WhlUZqtVoemJmZGVIOAACAN8PrmhAqa3Vu2rRJCLFx48Z27dpVrFjR0tKyVq1aI0eOvHTpUl7nnjx5cvDgwdWrV7ewsKhUqZKfn9/BgweFEF5eXiqVqlevXvlfOq9FGi9dujRmzJj69euXLVvW2tq6Ro0affv23b59e/69bd68uUOHDk5OTlZWVrVr1w4MDJS5nKbdu3fLi3bs2FEYRq6VkpycfPfu3bzaeHp62tjYODs75+TkGNitECI2NjYoKMjNzc3Jycnc3NzBwaF+/fqBgYGnT58uxs/o7Nmzw4cPd3Fxsba2dnZ2HjZs2OXLlw0PUjOBSUxM1K2tXLnyw4cPY2NjP//885dx7ykpKfLeIyIi4uLiPvzwQ2tr62rVqg0ZMuTatWuazebPn9+yZUsnJ6cyZco4Ozv36dOncCugGv7EtL7AHTt2VKlU//znP+U/P/jgA9nAw8NDb/m+ffsKEX/xPpCCfrXmzp2rUqnmzZsn/1mhQgWVStWuXbtCPGcAAIA3TW6JCggIkGEcOXKkQCcq7wKtW7euW7duuvdlbm4eGRmpe2JISIju+3IqlWr27NmtWrUSQvTs2VO2vH//vqwdM2aMZg+yMCAgQLMwPDw8r/UqO3bsmJaWphu5v79/9+7dddtbWVlpRb5r1y5Z5e3tbeDzke/LyaGw5OTk3OKQkZExYMCAvL5IJiYmISEhxfIZ/fvf/1apVFqNbWxsVq9eLY+//PLLF0ar5C2NGzeWz3/ixIlCiPT09Fdw70+fPpVVX331Vbly5TRv+datW7LN4cOH89pJpW/fvhkZGYaHV6AnpvUF9vb21htD06ZN9Zbv3bu3EPEX7wMp6Ffr66+/1m3Ttm3bgnwFAAAA3kyvfUJYo0YNIUS9evUWLVoUHR29YcMG5Q//Dg4Ojx8/1jxr/fr1ssra2nrChAm7d++OiIgYMmSITBGtrKwKlxBevnzZ0tJSjjvNmTNn165de/bsWbRokfLq2tixY3UjlxetUaPG119/vXv37tWrV8uX+oQQ9vb2Dx48KEpCeOPGDXt7e6W3wMDAPXv2PH36NLcIPv74Y9mhi4vL/Pnzt23btnv37qVLl7Zo0UKWW1hY/P3330X8jFauXCmrypUr98UXX/z4449btmwZMGCASqVSUm5DEsLs7OyqVavK9vXr1//hhx/GjBlT6ISwoPeu5D/m5uZmZmYTJ0788ccfv/vuu2nTpskGJ0+elN8ZIUT37t3Xr18fExPzn//8p3HjxrKwR48eBsZW0Cem9QX+888/Dxw4MG7cOFn+7bffHnju4MGDessfPXpUiPiL94EU9Kt17dq1AwcO9O/fX1Zt3779wIEDcXFxhfgmAAAAvGFKS0JoiNu3bysnaq4W6Ovrqzl6oFarlV9+a9asUcqV/dPKly9/+vRpzTB27dqlzDAsREIoVyiRyxhqtnz48KH8wVq2bNmsrCzdyFu3bq01fKdM5AsLCyvis/3ll18cHBw0H6CZmZmHh8dnn322c+fOlJSUAvV248YNmcE2atRIN7EcOXKkvMTSpUuL8hk9evRIbhDn5OQUHx+veYkNGzYovRmSEObm5u7Zs0d3NHjcuHH79+9/9uzZS713Jf8RQixZskTrlJycHLm0qUqlWrVqlWZVdnb24MGD5Ynr169/YWyFeGK6X2DNrPLgwYMvLC9E/MX7QArx1VKGiIUQ9+/ff+GDBQAAMBKvfUJoZmamTDlTxMbGytrg4GClUNl8TOsXpzRhwoRCJ4TDhw+XA4y60/y+/vprZ2dnLy8vZfhIc4Tw2rVrWu2Vt9G0Llo4t2/fHjJkiDLwoqlMmTJ9+vS5cOGCgV0dOHCgWbNmTk5O27Zt0609ceKE7Hb8+PFF+YyU9ENvPjxo0CDd9CZ/MTExeve3rFix4rfffqtWq1/SvSv5j6Wlpe63QlnWdcSIEbodPn36tGLFikIINze3F8ZWiCdW9ISwEPEX7wMpxFeLhBAAAECv135j+saNG1epUkWr8J133pEHmuMScuJl2bJl9b4M9sknn3zzzTeFiv3/rcifnp7eq1evOXPmNGjQQKma9Jzes9zd3atXr65V6OLiIg8ePXokiqxy5cqrV69esmTJnj17oqOjf/nlF2UBj8zMzM2bN0dGRs6ZM0eZFpgPLy+vI0eO5FWrTM7MyMgoyme0Z88e+Su/X79+uv3885///O9//ysKokOHDgkJCRs2bNi0adOvv/6amZkpy+/duzd69Ohff/118+bNL9yDsSj33qRJkzJlymgV/vjjj/JAmYmqycbGpmfPniEhIXFxcbdu3Xrrrbfyia3Yn5ghihJ/8T4Qw79aAAAA0Ou135i+Vq1a+aSO2dnZSmFcXJwQomHDhrq/R+XLSJUrV75z504hYggICJg3b15SUtLu56pVq9ahQ4f2z5UvXz6vs7Q2x5PMzc1NTU1zcnKKcQdtW1vbfs8JIa5du/bzzz/HxMTs3r07NTU1Kytr/PjxNjY2gYGBBe02OTn5r7/+Onv27NGjR5V1IJVdCgr3GV24cEH+oC9btqzuKU2bNjUxMdF7iXxYWFgMfW7SpEnz5s0bO3ZseHj47du3hRBbt25duHDh+PHjX969yznDWk6dOiUPHj58+Msvv+iNWR6cOHEi/4TwZTyxFypK/MX7QAz/agEAAKBUJ4SFpvd3sLLiojJBTg4KyRXn8+qq0AlhlSpV9uzZ4+/vf/XqVSHE9evXv3/O1NS0VatWI0aM6Nevn+4ikLa2tvn0qRl5MapRo4bMjh4+fDh58mQ5IXDKlCmDBg3S+yS1PHr0KDQ0NCoq6sKFC8qU2mL8jOQmGfKlOF1WVla2trZJSUmiCGbPnv31119PnTpVDggvWLDg888/f+EgYaHvXe8+hw8ePJAHHTp0yP/0F17oFTyx4o2/eB+I4V8tAAAAvFH7ECp0Ey291Gq1HHPLZ7SkKD8fmzdvfuHChc2bN/ft21dZyiUnJ+fnn38eMGBAp06dlMmKBY38JXF0dFyxYoWvr68cljl06NALT1mxYkW1atW++OKLgwcPyt/lJiYmdevWHTBgwIIFC/I50fA7fWHLvPb2KBALC4t58+Z5enrKPxOcO3fu5d273lTT8JGr1NTU0vDEijH+4n0gJfs/EQAAwBvgtU8IDWRiYiJnb8pxQr2UYYrCsbCw6N2796ZNmx48eHDs2LG5c+d++OGH8gdrdHT0t99+K16VGTNm1KxZ08bG5oWbuffq1UseaG4Orte+ffsCAwPT0tKsra2DgoIiIiLOnz+flpZ26dKlDRs2KP0UkdyGTo566VKr1U+ePDGwq4kTJ7Zo0eLDDz/Mq4GyP8ELP/div3f5VaxatWrui3z66aev7ImVSPwvqUMAAAAYyFgSQrlEoRDi7NmzuoN1Qog7d+7cvHmzWC5kYmLi4eExceLEX3/9NTo6Whbu3r1bvCpmZmaJiYmpqanK4o0vHG/Ja0NwxYIFC+QIakxMzNKlS3v27PmPf/xDeRuzuB5d/fr1hRCXL1/Wu6bO+fPn9X52eh35X3llRGlpaflMYnyp9/7uu+8KIW7duiVfZSwlT6xE4n9JHQIAAMBARpQQdu3aVaYBmzdv1q1dtWpV4brNycnp3bu3q6urn5+fbm2HDh3k+116l6B8Sbp16yYP5s6de+XKlbyaZWdnh4WFybFNDw+P/PuU8yrt7e1btmypW7tp0yalz6JE3qNHDzmuJQPTsnbtWsO7at68uYxH71lqtXr//v1CCGtra5lTvcp79/b2llOUQ0JC9DYYMGDAW2+91axZs/Pnz7+yJ2a4Yoz/JXWolyFvigIAABgbI/qFFBAQIN/uGzdu3MWLFzWrfv/996+++qpw3Zqamt67dy8+Pn7Xrl379u3Tqo2Kinr48KFc71G8Kg0bNpTZ6f379z09PVevXq2bq1y9erVbt27Hjx+XT0Z37X4t9vb2QoikpKSjR49qVYWFhS1dulQeP3v2rCiR+/r6ysVXZ86cefjwYc2qn3/+ecmSJYZ3FRgYKBOAqVOnKotYKr766quTJ08KIfz9/fWuOvtS771Pnz5yk5W5c+fqjuKuWbNGroP68OHDevXqvbInZrhijP8ldaiX8kEnJycXuhMAAIA3TGlZZTQsLEyZXZmPLl26FDqzsre3X7Ro0ZAhQ+7du+fh4TFq1ChPT8/s7Oyffvpp5cqVSspUiGUqpk6d2qFDh+zs7M6dOw8YMKBNmzaVKlV68ODBwYMH16xZI9dCHDt2bOHCltNN5fCmt7e3IU9J/oa+efPm0aNH79y5M2zYsM8++8zLy6tGjRrlypV7/PhxXFzcsWPHcnJy5E5u//73v1/YoZ+f39mzZ4UQPj4+o0aNatKkiampaUJCwubNmw8fPqxSqczMzLKzs4v4U9vKymrFihUdO3ZMS0tr3br1Rx995O3trVaro6KiwsLCCjT8WLNmzSlTpsyaNSs5Oblly5bBwcEJCQly0CwiIkKm7s7Ozob8IaDY793CwmLdunXt27fPysrq3r17jx49unfvXrly5du3b0dGRu7YsUP+oWH58uWmpqav7IkZrhjjf0kd6lWpUiV5MHny5I8++sjR0VFOI4+Ojvbx8RFCtG3bVvdvOgAAAG+43BIVEBBQoGhDQkLkico2fcOHD9ftVqkNCAjQqvr66691Z46Zmpr+5z//kcf+/v6ypbLA/ZgxYzR70NvzkiVL8vqpWr58+Z9++kk3Nr2R5+bmyn769u2rlOzatUue4u3tbfizTUpKCgoKMjPLL+f39/d/8OCBIb2lpqbKZTl1Va1aNTo6Wk6ndHV1NfBO8/mMIiMjraysdC80bNgwufrIl19+aUjMarU6nzy8Tp06Fy5ceEn3rmyJHhQUlFe3e/bsURak1VKuXLmtW7fmGqxAT0zvY5cbkAghDh48aEh5QeMv3gdSuK9WQkKCpaWl5hdAlkdFRcmStm3bvuhJAwAAvGmMaMqoNGnSpNjY2IEDB1arVs3CwqJChQo9e/aMjY0dPny41q7WBTJ69Og///zz008/bdiwYbly5UxNTZ2cnJo1a/bVV1/99ddf7du3F6+cnZ3d0qVLL1y4sHDhQh8fn7p165YvX97c3LxSpUpNmjSZMGHC8ePH169fn9cWdlqsra0PHDiwZMmS5s2b29rampmZVaxYsX379suWLbt8+bK3t7eXl5dcxeT06dNFjLx79+4XL14cO3asq6urlZWVg4ND69atN23a9P333xdo/FalUi1cuPDEiROjRo1q1KiRubm5fCwtWrRYtGjRmTNnDJx/+JLu3cfH58qVK3PmzPH09HR0dDQzM7Ozs/Pw8Jg6deqlS5f0vpL6sp9YgRRj/C+pQy21atWKior64IMPypUrJ4S4cuVKenp6EfsEAAB43anYu1m6ffv2W2+9JfdsmD59egl/LHgJJk2aNG/evPT0dM1hIgAAAMCYGdEI4cKFC995550uXbroXdr+p59+kgcNGzZ85aEBAAAAQAkwooSwZs2af/31148//rhs2TKtqr///nvatGnyVSVlv3IAAAAAeLMZ0ZTRtLS0evXq3bhxQwjRuXPnnj17vvXWW0lJSSdPnvz+++/l5hBhYWHKy4QAAAAA8GYzooRQCHHixIkuXbrcuXNHt8rc3HzevHnBwcElERcAAAAAlADjSgjlntShoaE7d+48f/58cnKyg4ODs7Ozt7f30KFD33nnnZKODgAAAABeHaNLCAEAAAAARreoDAAAAABAEwkhAAAAABgpEkIAAAAAMFIkhAAAAABgpEgIAQAAAMBIkRACAAAAgJEiIQQAAAAAI0VCCAAAAABGioQQAAAAAIwUCSEAAAAAGCkSQgAAAAAwUiSEAAAAAGCkSAgBAAAAwEiREAIAAACAkSIhBAAAAAAjRUIIAAAAAEaKhBAAAAAAjBQJIQAAAAAYKRJCAAAAADBSJIQAAAAAYKRICAEAAADASJEQAgAAAICRIiEEAAAAACNFQggAAAAARoqEEAAAAACMFAkhAAAAABgpEkIAAAAAMFIkhAAAAABgpEgIAQAAAMBIkRACAAAAgJEiIQQAAAAAI0VCCAAAAABGioQQAAAAAIwUCSEAAAAAGCkSQgAAAAAwUiSEAAAAAGCkSAgBAAAAwEiREAIAAACAkSIhBAAAAAAjRUIIAAAAAEaKhBAAAAAAjBQJIQAAAAAYKRJCAAAAADBSJIQAAAAAYKRICAEAAADASJEQAgAAAICRIiEEAAAAACNFQggAAAAARoqEEAAAAACMFAkhAAAAABgpEkIAAAAAMFIkhAAAAABgpEgIAQAAAMBIkRACAAAAgJEiIQQAAAAAI0VCCAAAAABGioQQAAAAAIwUCSEAAAAAGCkSQgAAAAAwUiSEAAAAAGCkSAgBAAAAwEiREAIAAACAkSIhBAAAAAAjRUIIAAAAAEaKhBAAAAAAhHH6/wDW/jFvxTNMyAAAAABJRU5ErkJggg==",
+    "fixture_sha256": "a24c4993e67a450b04391080c06f56932eaf8eb0b355de1bf8b638e31ba3ac54",
+    "qualification": "NOT_PERFORMED"
+  }
+}

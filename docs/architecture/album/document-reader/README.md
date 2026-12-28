@@ -62,3 +62,6 @@
 
 ## DR-09.02 — сравнение FAST/BEST и предобработки
 [Windows AB evidence](../../../../evals/reader/evidence/windows-ocr-ab-20261228/REPORT.json): 0/24 языки/PSM; ни один режим не выбран. [Паспорт DR-09.02](DR_09_02_OCR_MODEL_EXPERIMENT.md). Явный SETUP_OCR_BEST.ps1 -Test скачивает две модели из Tesseract tessdata_best 4.1.0 в отдельный каталог, запускает 24 сравнения. Python, Tesseract, основную FAST конфигурацию не переустанавливает. BEST не обязательная зависимость.
+
+## DR-09.03 — построчное OCR и согласование
+[Windows model AB evidence](../../../../evals/reader/evidence/windows-ocr-model-20261228/REPORT.json): BEST upscale точен для GOLD 3/3, но ошибается на контрольном символе S→5; общий 5/24, defect OPEN. [Паспорт DR-09.03](DR_09_03_OCR_LINE_EXPERIMENT.md). RUN_DOCUMENT_READER.ps1 -OcrLineAB использует уже установленные BEST и три эталона (включая истинную цифру 5), 36 наблюдений; не меняет production.

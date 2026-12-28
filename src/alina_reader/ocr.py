@@ -87,7 +87,7 @@ def parse_tsv(raw,w,h):
 
 
 def recognize_image(image,engine,language=LANG,psm=6):
-    if psm not in (6,11): reject("OCR_INVALID_OUTPUT")
+    if psm not in (6,7,11): reject("OCR_INVALID_OUTPUT")
     w,h=image.size; check_pixels(w,h)
     f=io.BytesIO();image.convert("RGB").save(f,format="PNG")
     try:

@@ -29,3 +29,6 @@ git pull --ff-only origin feature/document-reader-txt-v0.1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\SETUP_OCR_BEST.ps1 -Test
 ```
 Один REPORT_BUNDLE.zip. Если кандидатов нет, исследуем реальную разборчивость входного изображения/шрифта, отдельное распознавание формул и альтернативы; oracle остаётся неизменным.
+
+## Windows DR-09.02
+[Windows model AB evidence](../../../../evals/reader/evidence/windows-ocr-model-20261228/REPORT.json): 5/24 PASS, A/B 0/6, C 2/6, D 3/6. BEST D GOLD 3/3, SYMBOL 0/3 (S→5). CER macro 0.4808% против FAST 1.5438%; знак $ сохранён. Никакого кандидата 6/6; исходный символ в синтетической PNG визуально корректен. [Паспорт DR-09.03](DR_09_03_OCR_LINE_EXPERIMENT.md) — ограниченное согласование разных прочтений, проверка истинной 5. Production не изменён.
