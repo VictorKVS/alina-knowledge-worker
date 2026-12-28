@@ -33,6 +33,9 @@ def main():
         elif formats == ["odt"]:
             from .odt_text import extract_odt
             payload = extract_odt(Path(source), hint, int(max_chars))
+        elif formats == ["ods"]:
+            from .ods_text import extract_ods
+            payload = extract_ods(Path(source), hint, int(max_chars))
         elif formats in (["ocr-pdf"],["png"],["jpeg"]):
             from .ocr import extract_ocr
             payload=extract_ocr(Path(source),"pdf" if formats==["ocr-pdf"] else formats[0],hint,int(max_chars))

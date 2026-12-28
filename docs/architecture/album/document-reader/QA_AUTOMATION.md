@@ -103,3 +103,6 @@ DR-15.05: manifest 174 reader (+13) +62 reporting (+1) +20 browser +6 load +14 f
 
 DR-15.06: manifest 188 reader (+14) +63 reporting (+1) +20 browser +6 load +15 formats = 292 запланированных проверок. ODT preflight dependency-only. Предыдущий Windows SHA d8e4f91: clean retest 174/174 reader, 62/62 reporting, 20/20 browser, 11/14 formats (OWNER_REPORTED). Новая матрица Linux 12/15 PASS, 3 OCR BLOCKED. Windows/browser/load новой ревизии NOT_RUN.
 Фактические Linux regression: 188/188 reader, 63/63 reporting PASS, node --check PASS; [Evidence](../../../../evals/reader/evidence/linux-odt-pilot-20261228/RESULT.md).
+
+DR-15.07: manifest 204 reader (+16) +64 reporting (+1) +20 browser +6 load +16 formats = 310 запланированных проверок. ODS preflight dependency-only. Предыдущий Windows SHA 0eacd1d: clean 188/188 reader, 63/63 reporting, 20/20 browser, 12/15 formats (OWNER_REPORTED). Новая матрица Linux 13/16 PASS, 3 OCR BLOCKED. Windows/browser/load новой ревизии NOT_RUN.
+Фактические Linux regression: 204/204 reader, 64/64 reporting PASS, node --check PASS; [Evidence](../../../../evals/reader/evidence/linux-ods-pilot-20261228/RESULT.md).

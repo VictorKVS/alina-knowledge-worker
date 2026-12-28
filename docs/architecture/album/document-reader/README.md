@@ -86,3 +86,6 @@ Windows bbae5be OWNER_REPORTED: 161/161 reader, 61/61 reporting, 20/20 browser, 
 
 ## DR-15.06 — ODT
 Windows d8e4f91 clean retest OWNER_REPORTED: 174/174 reader, 62/62 reporting, 20/20 browser, formats 11/14; PPTX PASS, OCR 3 FAIL. Новый [ограниченный ODT-пилот](IMPLEMENTATION_ODT_V01.md): ODF 1.2–1.4, paragraphs/headings/explicit whitespace; bounded ZIP/XML, без рендеринга/выполнения. Windows ODT NOT_RUN, qualification NOT_PERFORMED.
+
+## DR-15.07 — ODS
+Windows 0eacd1d OWNER_REPORTED clean: 188/188 reader, 63/63 reporting, 20/20 browser, formats 12/15; ODT PASS, OCR 3 FAIL. Новый [ограниченный ODS-пилот](IMPLEMENTATION_ODS_V01.md): ODF 1.2–1.4, sheet/cell coordinates, bounded repeated rows/cells, typed lexical values, formula/cache/display отдельно, no calculation. Windows ODS NOT_RUN, qualification NOT_PERFORMED.
