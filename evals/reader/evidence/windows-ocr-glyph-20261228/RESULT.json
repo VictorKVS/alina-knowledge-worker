@@ -1,0 +1,79 @@
+{
+  "schema": "alina.reader.glyph.qa.v1",
+  "run_id": "20261228T195152Z-e393d28f",
+  "scope": "OWNER_REPORT_VERIFIED_SYNTHETIC_ISOLATED_GLYPH_SUMMARY_ONLY",
+  "qualification": "NOT_PERFORMED",
+  "production_promotion": "NOT_PERFORMED",
+  "git_before": {
+    "sha": "7358f32adbfdc0686d32e262590c6bf50ac4f1d6",
+    "clean": true
+  },
+  "git_after": {
+    "sha": "7358f32adbfdc0686d32e262590c6bf50ac4f1d6",
+    "clean": true
+  },
+  "python": "3.12.10",
+  "system": "Windows",
+  "pillow": "13.0.0",
+  "probe_sha256": "f8542c0593c90b393978b366c6a10c2e8e868323919bac19395980beaa2b01c2",
+  "thresholds": {
+    "max_distance": 0.12,
+    "min_margin": 0.02
+  },
+  "exit_code": 1,
+  "status": "FAIL",
+  "summary": {
+    "total": 996,
+    "target_total": 18,
+    "correct": 5,
+    "wrong_accept": 0,
+    "review": 13,
+    "safe_rejection": 978,
+    "coverage": 0.2777777777777778,
+    "candidate_for_crop_validation": false
+  },
+  "font_hashes": {
+    "train": [
+      "57e93ff143572bcc092c1f56202d43ddc07bb119aa104c6d7af163470fb551f6",
+      "0bf1b21b27b370039b60eca23d532c3fe3fb308750d8f13816db70a6cb666804"
+    ],
+    "holdout": [
+      "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404",
+      "e4a66a0259718d0c8f4b6e14319b4803ced45afbddf3abba8b8c3e2006856206"
+    ]
+  },
+  "font_names": {
+    "train": [
+      "calibri.ttf",
+      "times.ttf"
+    ],
+    "holdout": [
+      "arial.ttf",
+      "cour.ttf"
+    ]
+  },
+  "elapsed_s": 7.998,
+  "source_report_sha256": "06dc3182991ea604abccc9efcbb05eed510f1fd27b1adf9bb29cde322805cc51",
+  "verification": {
+    "matrix_identity": "PASS",
+    "summary_recomputed": "PASS",
+    "probe_sha256_crlf": "MATCH",
+    "font_hashes_distinct": "PASS",
+    "accepted_thresholds": "PASS",
+    "raw_images_not_available": true,
+    "independent_reexecution": "NOT_PERFORMED"
+  },
+  "target_breakdown": {
+    "S": {
+      "REVIEW": 6
+    },
+    "5": {
+      "REVIEW": 4,
+      "CORRECT": 2
+    },
+    "$": {
+      "CORRECT": 3,
+      "REVIEW": 3
+    }
+  }
+}
