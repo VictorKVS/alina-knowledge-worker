@@ -54,7 +54,7 @@ class ReaderService:
     def _run_worker(self, source: Path, result: Path, hint: str, format_name="txt") -> dict:
         try:
             proc = subprocess.run([sys.executable, "-B", "-m", "src.alina_reader.worker",
-                                   str(source), str(result), hint, str(self.max_chars)] + ([format_name] if format_name in ("pdf","docx","html","rtf","epub","png","jpeg","ocr-pdf") else []),
+                                   str(source), str(result), hint, str(self.max_chars)] + ([format_name] if format_name in ("pdf","docx","html","rtf","epub","xlsx","png","jpeg","ocr-pdf") else []),
                                   cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL, timeout=self.timeout, check=False)
         except subprocess.TimeoutExpired:
@@ -72,7 +72,7 @@ class ReaderService:
             code = outcome.get("code")
             allowed_review = {"ENCODING_UNKNOWN", "ENCODING_INVALID", "ENCODING_CONFLICT",
                               "EMPTY_INPUT", "LIMIT_EXCEEDED", "PDF_DEPENDENCY_MISSING", "PDF_ENCRYPTED",
-                              "PDF_COMPLEX_CONTENT", "PDF_OCR_REQUIRED", "PDF_TEXT_INVALID", "PDF_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID", "HTML_INVALID", "HTML_COMPLEX_CONTENT", "HTML_TEXT_INVALID", "RTF_INVALID", "RTF_COMPLEX_CONTENT", "RTF_TEXT_INVALID", "EPUB_INVALID", "EPUB_COMPLEX_CONTENT", "EPUB_TEXT_INVALID", "EPUB_UNSAFE_PATH", "OCR_DEPENDENCY_MISSING", "OCR_LANGUAGE_MISSING", "OCR_INVALID_OUTPUT", "OCR_EMPTY", "OCR_TIMEOUT", "OCR_ENGINE_ERROR", "OCR_COMPLEX_IMAGE", "OCR_INVALID_IMAGE"}
+                              "PDF_COMPLEX_CONTENT", "PDF_OCR_REQUIRED", "PDF_TEXT_INVALID", "PDF_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID", "HTML_INVALID", "HTML_COMPLEX_CONTENT", "HTML_TEXT_INVALID", "RTF_INVALID", "RTF_COMPLEX_CONTENT", "RTF_TEXT_INVALID", "EPUB_INVALID", "EPUB_COMPLEX_CONTENT", "EPUB_TEXT_INVALID", "EPUB_UNSAFE_PATH", "XLSX_INVALID", "XLSX_COMPLEX_CONTENT", "XLSX_TEXT_INVALID", "XLSX_UNSAFE_PATH", "OCR_DEPENDENCY_MISSING", "OCR_LANGUAGE_MISSING", "OCR_INVALID_OUTPUT", "OCR_EMPTY", "OCR_TIMEOUT", "OCR_ENGINE_ERROR", "OCR_COMPLEX_IMAGE", "OCR_INVALID_IMAGE"}
             allowed_block = {"UNSUPPORTED_FORMAT", "BINARY_OR_CONTROL_CONTENT", "WORKER_FAILED"}
             if isinstance(code, str) and code in allowed_review | allowed_block:
                 raise ReaderError(code, review=code in allowed_review)
@@ -122,7 +122,7 @@ class ReaderService:
 
         def publish_meta(status, gate, error=None):
             meta = {"schema": "alina.reader.run.v0.1", "run_id": run_id, "status": status,
-                    "gate": gate, "trace": trace, "steps": steps, "scope": {"pdf":"SINGLE_USER_LOCAL_PDF_PILOT","docx":"SINGLE_USER_LOCAL_DOCX_PILOT","html":"SINGLE_USER_LOCAL_HTML_PILOT","rtf":"SINGLE_USER_LOCAL_RTF_PILOT","epub":"SINGLE_USER_LOCAL_EPUB_PILOT","png":"SINGLE_USER_LOCAL_OCR_PILOT","jpeg":"SINGLE_USER_LOCAL_OCR_PILOT"}.get(format_name,"SINGLE_USER_LOCAL_TXT_PILOT"),
+                    "gate": gate, "trace": trace, "steps": steps, "scope": {"pdf":"SINGLE_USER_LOCAL_PDF_PILOT","docx":"SINGLE_USER_LOCAL_DOCX_PILOT","html":"SINGLE_USER_LOCAL_HTML_PILOT","rtf":"SINGLE_USER_LOCAL_RTF_PILOT","epub":"SINGLE_USER_LOCAL_EPUB_PILOT","xlsx":"SINGLE_USER_LOCAL_XLSX_PILOT","png":"SINGLE_USER_LOCAL_OCR_PILOT","jpeg":"SINGLE_USER_LOCAL_OCR_PILOT"}.get(format_name,"SINGLE_USER_LOCAL_TXT_PILOT"),
                     "reader_version": VERSION, "created_at": utc(), "source_sha256": sha,
                     "elapsed_ms": round((time.monotonic()-started)*1000),
                     "error": error, "qualification": "NOT_PERFORMED"}
@@ -130,7 +130,7 @@ class ReaderService:
 
         try:
             begin(0)
-            if extension.lower() not in (".txt",".pdf",".docx",".html",".htm",".rtf",".epub",".png",".jpg",".jpeg"):
+            if extension.lower() not in (".txt",".pdf",".docx",".html",".htm",".rtf",".epub",".xlsx",".png",".jpg",".jpeg"):
                 raise ReaderError("UNSUPPORTED_FORMAT")
             if hint not in CODECS:
                 raise ReaderError("ENCODING_INVALID", review=True)
@@ -160,6 +160,12 @@ class ReaderService:
                 if hint!="auto":
                     raise ReaderError("ENCODING_INVALID",review=True)
                 detected,bom="EPUB_XHTML_UTF8",b""
+            elif format_name=="xlsx":
+                from .xlsx_text import check_header, ENCODING
+                check_header(source)
+                if hint!="auto":
+                    raise ReaderError("ENCODING_INVALID",review=True)
+                detected,bom=ENCODING,b""
             elif format_name in ("png","jpeg"):
                 from .ocr import check_image_header
                 check_image_header(source,format_name)
@@ -176,7 +182,7 @@ class ReaderService:
                         "encoding_candidate": detected, "bom_hex": bom.hex()}
             done(1)
             begin(2)
-            plan = {"plan_id": run_id + "-P", "version": VERSION, "adapter": {"pdf":"pypdf-text-v1","docx":"ooxml-stdlib-v1","html":"html-stdlib-static-v1","rtf":"rtf-stdlib-lexical-v1","epub":"epub-stdlib-spine-v1","png":"tesseract-tsv-v1","jpeg":"tesseract-tsv-v1"}.get(format_name,"strict-codec"),
+            plan = {"plan_id": run_id + "-P", "version": VERSION, "adapter": {"pdf":"pypdf-text-v1","docx":"ooxml-stdlib-v1","html":"html-stdlib-static-v1","rtf":"rtf-stdlib-lexical-v1","epub":"epub-stdlib-spine-v1","xlsx":"xlsx-stdlib-cells-v1","png":"tesseract-tsv-v1","jpeg":"tesseract-tsv-v1"}.get(format_name,"strict-codec"),
                     "encoding_hint": hint, "max_bytes": self.max_bytes,
                     "max_chars": self.max_chars, "worker_timeout_s": self.timeout,
                     "mode": "pilot", "model": None}
@@ -247,6 +253,12 @@ class ReaderService:
                 repeated=self._run_worker(source,second,hint,"epub")
                 coverage=verify_epub(source,payload,repeated,sha,self.max_chars)
                 second.unlink()
+            elif format_name=="xlsx":
+                from .xlsx_text import verify_xlsx
+                second=staging/"worker-repeat.json"
+                repeated=self._run_worker(source,second,hint,"xlsx")
+                coverage=verify_xlsx(source,payload,repeated,sha,self.max_chars)
+                second.unlink()
             else:
                 coverage = verify_result(source, payload, sha, self.max_chars)
             rep["quality"] = coverage
@@ -270,12 +282,12 @@ class ReaderService:
                                     "elapsed_ms": round((time.monotonic()-started)*1000)}]
             meta.update({"receipt": receipt, "encoding": payload["encoding"], "bytes": size,
                          "characters": coverage["characters"], "lines": coverage["lines"],
-                         "blocks": len(payload["blocks"]), "coverage": coverage["page_coverage"] if worker_format in ("pdf","ocr-pdf","png","jpeg") else coverage["unit_coverage"] if format_name in ("docx","html","rtf","epub") else coverage["byte_coverage"]})
+                         "blocks": len(payload["blocks"]), "coverage": coverage["page_coverage"] if worker_format in ("pdf","ocr-pdf","png","jpeg") else coverage["unit_coverage"] if format_name in ("docx","html","rtf","epub","xlsx") else coverage["byte_coverage"]})
             if worker_format in ("ocr-pdf","png","jpeg"):
                 meta.update(coverage_kind="ocr_candidates", pages=payload["page_count"],scope="SINGLE_USER_LOCAL_OCR_PILOT",recognition_accuracy="NOT_ASSESSED")
             elif format_name=="pdf":
                 meta.update(coverage_kind="pages", pages=payload["page_count"])
-            elif format_name in ("docx","html","rtf","epub"):
+            elif format_name in ("docx","html","rtf","epub","xlsx"):
                 meta.update(coverage_kind="units", units=payload["unit_count"])
             write_json(staging / "run.json", meta)
             # Publish whole completed directory before returning READY.

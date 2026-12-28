@@ -77,3 +77,6 @@
 
 ## DR-15.03.1 — исправление межплатформенного пути ZIP
 Windows DR-15.03 OWNER_REPORTED: 147/148 reader, reporting PASS; тест traversal_and_symlink получил другой код при безопасном отказе; browser/formats NOT_RUN. Исправлен исходный ZIP member name до нормализации, переносимый negative fixture; Linux 149/149 reader, 60/60 reporting, 9/12 format PASS. Windows retest NOT_RUN. DR-DEF-015-01 FIXED_LOCAL_PENDING_WINDOWS, DR-DEF-009-01 OPEN.
+
+## DR-15.04 — XLSX
+Windows 9d3a242 OWNER_REPORTED: 149/149 reader, 60/60 reporting, 20/20 browser, 9/12 formats; EPUB path regression исправлена в синтетическом Windows retest, OCR 3 FAIL. Новый [ограниченный XLSX-пилот](IMPLEMENTATION_XLSX_V01.md): Linux 161/161 reader, 61/61 reporting, 10/13 formats (3 OCR BLOCKED). Формулы читаются как текст, кэш не подтверждён. Windows XLSX NOT_RUN; независимая квалификация NOT_PERFORMED.

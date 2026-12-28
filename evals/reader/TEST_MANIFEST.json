@@ -148,7 +148,19 @@
     "test_rtf.RTFTests.test_source_crlf_and_blank_paragraph",
     "test_rtf.RTFTests.test_unicode_surrogate_and_scoped_fallback",
     "test_rtf.RTFTests.test_verify_locator_mismatch",
-    "test_rtf.RTFTests.test_verify_repeat_mismatch"
+    "test_rtf.RTFTests.test_verify_repeat_mismatch",
+    "test_xlsx.XLSXTests.test_cells_order_and_ref",
+    "test_xlsx.XLSXTests.test_character_limit",
+    "test_xlsx.XLSXTests.test_dtd_and_invalid_xml",
+    "test_xlsx.XLSXTests.test_external_relationship",
+    "test_xlsx.XLSXTests.test_gold_and_format_gate",
+    "test_xlsx.XLSXTests.test_http_preview_export",
+    "test_xlsx.XLSXTests.test_inert_office_metadata",
+    "test_xlsx.XLSXTests.test_invalid_shared_string",
+    "test_xlsx.XLSXTests.test_multiple_sheets_shared_strings_formulas",
+    "test_xlsx.XLSXTests.test_repeat_and_locator_tamper",
+    "test_xlsx.XLSXTests.test_traversal_and_symlink",
+    "test_xlsx.XLSXTests.test_unsupported_content"
   ],
   "reporting": [
     "test_format_probe.FormatTests.test_comparison_detects_missing_line",
@@ -163,6 +175,7 @@
     "test_format_probe.FormatTests.test_rtf_gate_required",
     "test_format_probe.FormatTests.test_suite_counts_and_gate",
     "test_format_probe.FormatTests.test_txt_encodings",
+    "test_format_probe.FormatTests.test_xlsx_gate_required",
     "test_load_probe.LoadTests.test_bad_metrics_fail",
     "test_load_probe.LoadTests.test_byte_gate",
     "test_load_probe.LoadTests.test_exact_generator",

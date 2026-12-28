@@ -95,3 +95,5 @@ DR-15.02: manifest 133 reader (+15) +59 reporting (+1) +20 browser +6 load +12 f
 DR-15.03: manifest 148 reader (+15) +60 reporting (+1) +20 browser +6 load +12 formats = 246 запланированных. Фактически Linux 148/148 reader, 60/60 reporting, 9/12 formats, UI JS syntax PASS; browser/load/Windows новой ревизии NOT_RUN. EPUB preflight dependency-only. [Паспорт EPUB](IMPLEMENTATION_EPUB_V01.md).
 
 DR-15.03.1: manifest 149 reader (+1) +60 reporting +20 browser +6 load +12 formats = 247 запланированных. Windows предыдущего SHA 147/148 reader, reporting PASS, browser/formats не запущены (OWNER_REPORTED). Linux после fix 149/149 reader, 60/60 reporting, 16/16 EPUB, 9/12 formats; Windows retest NOT_RUN.
+
+DR-15.04: manifest 161 reader (+12) +61 reporting (+1) +20 browser +6 load +13 formats = 261 запланированных проверок. Linux 161/161 reader / 61/61 reporting PASS, 10/13 formats PASS (3 OCR BLOCKED), JS syntax PASS. Windows/browser/load новой ревизии NOT_RUN. XLSX preflight dependency-only. Предыдущий Windows SHA 9d3a242: 149/149 reader, 60/60 reporting, 20/20 browser, 9/12 formats (OWNER_REPORTED).
