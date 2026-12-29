@@ -15,7 +15,8 @@ param(
     [switch]$Formats,
     [switch]$PdfReview,
     [switch]$PdfReviewDemo,
-    [switch]$PdfMixedReviewDemo
+    [switch]$PdfMixedReviewDemo,
+    [switch]$PdfRegionReviewDemo
 )
 $ErrorActionPreference = "Continue"
 Push-Location $PSScriptRoot
@@ -55,13 +56,14 @@ try {
     }
     & $python @prefix -c "import sys; print(sys.version); sys.exit(0 if sys.version_info >= (3,11) else 1)"
     if ($LASTEXITCODE -ne 0) { throw "Select Python 3.11+ with -PythonPath (Python 3.12 preferred)." }
-    if ($PdfReview -or $PdfReviewDemo -or $PdfMixedReviewDemo) {
-        if ($PdfReviewDemo -and $PdfMixedReviewDemo) { throw "Select one review demo." }
+    if ($PdfReview -or $PdfReviewDemo -or $PdfMixedReviewDemo -or $PdfRegionReviewDemo) {
+        if ((@($PdfReviewDemo, $PdfMixedReviewDemo, $PdfRegionReviewDemo) | Where-Object { $_ }).Count -gt 1) { throw "Select one review demo." }
         if ($Preflight -or $OcrLang -or $OcrDual -or $OcrGlyph -or $OcrLineAB -or $OcrModelAB -or $OcrAB -or $Test -or $Load -or $Formats) {
             throw "Select PDF review or QA, not both."
         }
         $reviewArgs = @("-B", "-m", "src.alina_reader.pdf_review_ui")
-        if ($PdfMixedReviewDemo) { $reviewArgs += "--mixed-demo" }
+        if ($PdfRegionReviewDemo) { $reviewArgs += "--region-demo" }
+        elseif ($PdfMixedReviewDemo) { $reviewArgs += "--mixed-demo" }
         elseif ($PdfReviewDemo) { $reviewArgs += "--demo" }
         & $python @prefix @reviewArgs
         $code = $LASTEXITCODE

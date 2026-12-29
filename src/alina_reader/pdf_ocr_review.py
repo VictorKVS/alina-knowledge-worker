@@ -23,9 +23,11 @@ from datetime import datetime, timezone
 from .core import BAD_CONTROL, MAX_BYTES, MAX_CHARS, MAX_RESULT_BYTES, ReaderError, canonical_bytes, sha256_file
 from .ocr import raster_pages, verify_ocr, check_pixels, MAX_TOTAL_PIXELS
 from .pdf_mixed import SCOPE as MIXED_SCOPE, classify, verify_mixed
+from .pdf_regions import SCOPE as REGION_SCOPE, region_raster, verify_regions
 
 SCHEMA = "alina.reader.pdf-ocr-review.v0.1"
 MIXED_SCHEMA = "alina.reader.pdf-ocr-review.v0.2"
+REGION_SCHEMA = "alina.reader.pdf-ocr-review.v0.3"
 LIMIT_PNG = 80 * 1024 * 1024
 
 
@@ -69,7 +71,7 @@ def load_job(job):
     payload = rep["extraction"]
     sha = sha256_file(source)
     scope = receipt["scope"]
-    expected_kind = {"OCR_CANDIDATE_ONLY": "ocr_candidates", MIXED_SCOPE: "mixed_pdf_candidates"}.get(scope)
+    expected_kind = {"OCR_CANDIDATE_ONLY": "ocr_candidates", MIXED_SCOPE: "mixed_pdf_candidates", REGION_SCOPE: "region_pdf_candidates"}.get(scope)
     require(expected_kind is not None and meta["gate"] == "READY" and meta["coverage_kind"] == expected_kind
             and meta["receipt"] == receipt and receipt["gate"] == "READY"
             and receipt["run_id"] == meta["run_id"]
@@ -79,10 +81,11 @@ def load_job(job):
             and rep["quality"]["scope"] == scope
             and payload["format"] == "pdf")
     # Structural validation only; this does NOT repeat OCR.
-    if scope == MIXED_SCOPE:
+    if scope in (MIXED_SCOPE, REGION_SCOPE):
         require(meta.get("knowledge_handoff") == "BLOCKED" and rep["quality"].get("knowledge_handoff") == "BLOCKED"
                 and rep["quality"].get("recognition_accuracy") == "NOT_ASSESSED")
-        verify_mixed(source, payload, payload, sha, MAX_CHARS)
+        verify = verify_mixed if scope == MIXED_SCOPE else verify_regions
+        verify(source, payload, payload, sha, MAX_CHARS)
     else:
         verify_ocr(source, payload, payload, sha, MAX_CHARS)
     return source, payload, receipt
@@ -137,6 +140,26 @@ def page_material(job):
     sha = receipt["source_sha256"]
     blocks = payload["blocks"]
     pages = []
+    if receipt["scope"] == REGION_SCOPE:
+        # Recompute geometry and digital text from the immutable source, never OCR again.
+        with region_raster(source) as (text, _, box, image):
+            n = payload["digital_blocks"]
+            require(text == "".join(b["raw_text"] for b in blocks[:n]))
+            require(box == payload["region_bbox_pixels"] and image.size == (payload["width"], payload["height"]))
+            out = io.BytesIO()
+            image.save(out, format="PNG")
+            png = out.getvalue()
+            require(len(png) <= LIMIT_PNG and image.width * image.height <= MAX_TOTAL_PIXELS)
+            digital = text.encode("utf-8")
+            draft = "".join(b["raw_text"] for b in blocks[n:]).encode("utf-8")
+            p = {"page": 1, "route": "TEXT_LAYER_PLUS_OCR_REGION", "image": "page-001.png",
+                 "draft": "page-001-region-draft.txt", "review": "page-001-region-review.txt",
+                 "digital": "page-001-digital.txt", "digital_sha256": digest(digital),
+                 "region_bbox_pixels": box, "image_sha256": digest(png),
+                 "draft_sha256": digest(draft), "width": image.width, "height": image.height}
+            yield p, png, draft, receipt, digital
+        require(sha256_file(source) == sha)
+        return
     mixed = receipt["scope"] == MIXED_SCOPE
     rasters = mixed_review_rasters(source, payload) if mixed else raster_pages(source, "pdf")
     for n, image in enumerate(rasters, 1):
@@ -157,20 +180,20 @@ def page_material(job):
                           "draft_sha256": digest(draft), "width": w, "height": h})
             if mixed:
                 pages[-1]["route"] = p["route"]
-            yield pages[-1], png, draft, receipt
+            yield pages[-1], png, draft, receipt, None
         finally:
             image.close()
     require(len(pages) == payload["page_count"] and sha256_file(source) == sha)
 
 
 def manifest(receipt, pages):
-    mixed = receipt["scope"] == MIXED_SCOPE
-    m = {"schema": MIXED_SCHEMA if mixed else SCHEMA, "status": "REVIEW_REQUIRED", "run_id": receipt["run_id"],
+    scope = receipt["scope"]
+    m = {"schema": {MIXED_SCOPE: MIXED_SCHEMA, REGION_SCOPE: REGION_SCHEMA}.get(scope, SCHEMA), "status": "REVIEW_REQUIRED", "run_id": receipt["run_id"],
             "source_sha256": receipt["source_sha256"],
             "representation_sha256": receipt["representation_sha256"],
             "pages": pages, "knowledge_handoff": "BLOCKED"}
-    if mixed:
-        m["source_scope"] = MIXED_SCOPE
+    if scope in (MIXED_SCOPE, REGION_SCOPE):
+        m["source_scope"] = scope
     return m
 
 
@@ -182,10 +205,12 @@ def prepare(job, out):
     staging = Path(tempfile.mkdtemp(prefix=".pdf-review-", dir=out.parent))
     try:
         pages = []
-        for p, png, draft, receipt in page_material(job):
+        for p, png, draft, receipt, digital in page_material(job):
             write_new(staging / p["image"], png)
             write_new(staging / p["draft"], draft)
             write_new(staging / p["review"], draft)
+            if digital is not None:
+                write_new(staging / p["digital"], digital)
             pages.append(p)
         require(bool(pages) and not out.exists())
         m = manifest(receipt, pages)
@@ -211,24 +236,30 @@ def approve(job, out, confirmed_pages, operator, *, expected_review_sha256=None)
     m = json_file(out / "manifest.json")
     pages, reviewed = [], []
     chars = 0
-    for p, png, draft, receipt in page_material(job):
+    for p, png, draft, receipt, digital in page_material(job):
         require(bounded(out / p["image"], LIMIT_PNG) == png)
         require(bounded(out / p["draft"], MAX_CHARS * 4) == draft)
+        if digital is not None:
+            require(bounded(out / p["digital"], MAX_CHARS * 4) == digital)
         raw = bounded(out / p["review"], MAX_CHARS * 4)
         if expected_review_sha256 is not None:
             require(expected_review_sha256.get(p["page"]) == digest(raw))
         txt = raw.decode("utf-8-sig", errors="strict")
         require(bool(txt.strip()) and not BAD_CONTROL.search(txt) and "\ufffd" not in txt
                 and "\x0c" not in txt)
-        chars += len(txt)
+        chars += len(txt) + (len(digital.decode("utf-8")) if digital is not None else 0)
         require(chars <= MAX_CHARS)
         pages.append(p)
         reviewed.append({"page": p["page"], "image_sha256": p["image_sha256"],
                          "draft_sha256": p["draft_sha256"], "review_file_sha256": digest(raw),
                          "reviewed_text_sha256": digest(txt.encode("utf-8")),
                          "changed": txt.encode("utf-8") != draft, "reviewed_text": txt})
-        if receipt["scope"] == MIXED_SCOPE:
+        if receipt["scope"] in (MIXED_SCOPE, REGION_SCOPE):
             reviewed[-1]["route"] = p["route"]
+        if digital is not None:
+            reviewed[-1].update(region_bbox_pixels=p["region_bbox_pixels"],
+                                digital_sha256=p["digital_sha256"], digital_text=digital.decode("utf-8"),
+                                reviewed_text_scope="OCR_REGION_ONLY", corrected_line_locators="NOT_ASSIGNED")
     require(bool(pages) and m == manifest(receipt, pages))
     if expected_review_sha256 is not None:
         require(set(expected_review_sha256) == {p["page"] for p in pages})
@@ -241,8 +272,10 @@ def approve(job, out, confirmed_pages, operator, *, expected_review_sha256=None)
               "attestation": "FULL_PAGE_VISUAL_COMPARISON_DECLARED_BY_OPERATOR",
               "recognition_accuracy": "NOT_ASSESSED", "qualification": "NOT_PERFORMED",
               "knowledge_handoff": "BLOCKED", "pages": reviewed}
-    if m["schema"] == MIXED_SCHEMA:
-        result["source_scope"] = MIXED_SCOPE
+    if m["schema"] in (MIXED_SCHEMA, REGION_SCHEMA):
+        result["source_scope"] = m["source_scope"]
+    if m["schema"] == REGION_SCHEMA:
+        result["attestation"] = "FULL_PAGE_AND_OCR_REGION_VISUAL_COMPARISON_DECLARED_BY_OPERATOR"
     # Exclusive publication; never overwrite a prior decision. File contains private text.
     fd, tmp_name = tempfile.mkstemp(prefix=".approval-", dir=out)
     tmp = Path(tmp_name)

@@ -26,12 +26,17 @@ class ReviewSession:
         self.manifest = prepare(self.job, self.out)
         self.pages = self.manifest["pages"]
         self.texts = {}
+        self.digital_texts = {}
         self.confirmed = {}
         self.finished = False
         for p in self.pages:
             raw = bounded(self.out / p["draft"], MAX_CHARS * 4)
             require(digest(raw) == p["draft_sha256"])
             self.texts[p["page"]] = raw.decode("utf-8")
+            if "digital" in p:
+                digital = bounded(self.out / p["digital"], MAX_CHARS * 4)
+                require(digest(digital) == p["digital_sha256"])
+                self.digital_texts[p["page"]] = digital.decode("utf-8")
 
     def _active(self):
         require(not self.finished and not (self.out / "approval.json").exists())
@@ -47,7 +52,7 @@ class ReviewSession:
         self._active()
         require(type(page) is int and page in self.texts and isinstance(text, str))
         require(len(text) <= MAX_CHARS)
-        require(sum(len(t) for n, t in self.texts.items() if n != page) + len(text) <= MAX_CHARS)
+        require(sum(len(t) for n, t in self.texts.items() if n != page) + len(text) + sum(map(len, self.digital_texts.values())) <= MAX_CHARS)
         if self.texts[page] != text:
             self.texts[page] = text
             self.confirmed.pop(page, None)
@@ -100,7 +105,7 @@ def create_from_pdf(path, workspace):
     service = ReaderService(workspace / "runs")
     with path.open("rb") as stream:
         m = service.read(stream, path.stat().st_size, ".pdf", "auto")
-    require(m["gate"] == "READY" and m.get("coverage_kind") in {"ocr_candidates", "mixed_pdf_candidates"})
+    require(m["gate"] == "READY" and m.get("coverage_kind") in {"ocr_candidates", "mixed_pdf_candidates", "region_pdf_candidates"})
     return service.root / m["run_id"]
 
 
@@ -157,6 +162,31 @@ def create_mixed_demo(workspace):
     return target
 
 
+def create_region_demo(workspace):
+    """Single synthetic page, digital text above a separate raster."""
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.utils import ImageReader
+    from PIL import Image, ImageDraw, ImageFont
+    workspace = Path(workspace)
+    workspace.mkdir(parents=True, exist_ok=True)
+    target = workspace / ("region-demo-" + uuid.uuid4().hex + ".pdf")
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=(300, 300), invariant=1)
+    c.drawString(20, 260, "ALINA digital text")
+    c.drawString(20, 235, "Parameter S = 4.")
+    with Image.new("RGB", (780, 300), "white") as image:
+        draw = ImageDraw.Draw(image)
+        font = ImageFont.load_default(size=34)
+        for i, line in enumerate(("ALINA raster region", "Formula: S = 12 * 4 = 48.", "Fee: $ 56; X = 5 * 8.")):
+            draw.text((20, 25 + i * 75), line, font=font, fill="black")
+        c.drawImage(ImageReader(image), 20, 40, width=260, height=100)
+    c.showPage()
+    c.save()
+    with target.open("xb") as stream:
+        stream.write(out.getvalue())
+    return target
+
+
 def run_window(root, session):
     import tkinter as tk
     from tkinter import ttk, messagebox
@@ -198,7 +228,14 @@ def run_window(root, session):
     ybar.grid(row=0, column=1, sticky="ns")
     xbar.grid(row=1, column=0, sticky="ew")
     canvas.configure(yscrollcommand=ybar.set, xscrollcommand=xbar.set)
-    ttk.Label(right, text="Редактируемый текст").pack(anchor="w", pady=(0, 6))
+    regional = bool(session.digital_texts)
+    if regional:
+        ttk.Label(right, text="Цифровой текст (только чтение)").pack(anchor="w")
+        digital_view = tk.Text(right, wrap="word", height=5, font=("Consolas", 12), padx=10, pady=6)
+        digital_view.insert("1.0", session.digital_texts[1])
+        digital_view.configure(state="disabled")
+        digital_view.pack(fill="x", pady=(0, 10))
+    ttk.Label(right, text="Редактируемый OCR области" if regional else "Редактируемый текст").pack(anchor="w", pady=(0, 6))
     editor_frame = ttk.Frame(right)
     editor_frame.pack(fill="both", expand=True)
     editor = tk.Text(editor_frame, wrap="word", undo=True, font=("Consolas", 12), padx=10, pady=10)
@@ -217,7 +254,7 @@ def run_window(root, session):
     def refresh():
         n = len(session.pages)
         route = session.pages[page - 1].get("route", "OCR_CANDIDATE")
-        route_label = "Текстовый слой" if route == "TEXT_LAYER" else "OCR-черновик"
+        route_label = {"TEXT_LAYER":"Текстовый слой", "TEXT_LAYER_PLUS_OCR_REGION":"Цифровой текст + OCR-область"}.get(route, "OCR-черновик")
         status.set(f"Страница {page} / {n} · {route_label} · Сверено {len(session.confirmed)} / {n}")
         prev.configure(state="normal" if page > 1 else "disabled")
         next_.configure(state="normal" if page < n else "disabled")
@@ -238,6 +275,12 @@ def run_window(root, session):
             photo = ImageTk.PhotoImage(image)
         canvas.delete("all")
         canvas.create_image(0, 0, image=photo, anchor="nw")
+        if regional:
+            p = session.pages[page - 1]
+            x,y,r,b = p["region_bbox_pixels"]
+            canvas.create_rectangle(x*photo.width()/p["width"], y*photo.height()/p["height"],
+                                    r*photo.width()/p["width"], b*photo.height()/p["height"],
+                                    outline="#b45309", width=2)
         canvas.configure(scrollregion=(0, 0, photo.width(), photo.height()))
         canvas.xview_moveto(0)
         canvas.yview_moveto(0)
@@ -293,7 +336,7 @@ def run_window(root, session):
     def confirm_current():
         try:
             capture()
-            if messagebox.askyesno("Сверка страницы", "Вы сравнили ВСЮ страницу с текстом, включая пропущенные строки, цифры и символы?", parent=root):
+            if messagebox.askyesno("Сверка страницы", "Вы сверили цифровой текст и ВСЮ выделенную OCR-область, включая пропущенные строки, цифры и символы?" if regional else "Вы сравнили ВСЮ страницу с текстом, включая пропущенные строки, цифры и символы?", parent=root):
                 session.confirm(page)
             refresh()
         except (ReaderError, OSError, ValueError, UnicodeError):
@@ -347,6 +390,7 @@ def main():
     input_group.add_argument("--job", type=Path)
     input_group.add_argument("--demo", action="store_true")
     input_group.add_argument("--mixed-demo", action="store_true")
+    input_group.add_argument("--region-demo", action="store_true")
     parser.add_argument("--workspace", type=Path, default=Path("data/pdf-review-ui"))
     args = parser.parse_args()
     try:
@@ -361,8 +405,8 @@ def main():
         return 2
     root.withdraw()
     try:
-        pdf = None if args.job or args.demo or args.mixed_demo else filedialog.askopenfilename(parent=root, title="Выберите локальный PDF со сканами", filetypes=[("PDF", "*.pdf")])
-        if not args.job and not args.demo and not args.mixed_demo and not pdf:
+        pdf = None if args.job or args.demo or args.mixed_demo or args.region_demo else filedialog.askopenfilename(parent=root, title="Выберите локальный PDF со сканами", filetypes=[("PDF", "*.pdf")])
+        if not args.job and not args.demo and not args.mixed_demo and not args.region_demo and not pdf:
             root.destroy()
             return 0
         args.workspace.mkdir(parents=True, exist_ok=True)
@@ -370,7 +414,7 @@ def main():
         results = queue.Queue(maxsize=1)
         def worker():
             try:
-                source = create_mixed_demo(args.workspace) if args.mixed_demo else create_demo(args.workspace) if args.demo else pdf
+                source = create_region_demo(args.workspace) if args.region_demo else create_mixed_demo(args.workspace) if args.mixed_demo else create_demo(args.workspace) if args.demo else pdf
                 job = args.job or create_from_pdf(source, args.workspace)
                 results.put(ReviewSession(job, out))
             except Exception:
@@ -384,8 +428,9 @@ def main():
         root.protocol("WM_DELETE_WINDOW", lambda: None)
         threading.Thread(target=worker, daemon=False).start()
         result_code = 0
+        opened_session = None
         def poll():
-            nonlocal result_code
+            nonlocal result_code, opened_session
             try:
                 session = results.get_nowait()
             except queue.Empty:
@@ -396,6 +441,7 @@ def main():
                 messagebox.showerror("PDF не подготовлен", "Нужен успешно распознанный PDF со сканами в поддерживаемом профиле Reader.", parent=root)
                 root.destroy()
                 return
+            opened_session = session
             label.destroy()
             root.resizable(True, True)
             try:
@@ -406,6 +452,8 @@ def main():
                 root.destroy()
         root.after(100, poll)
         root.mainloop()
+        if opened_session is not None and opened_session.digital_texts:
+            print("PDF_REGION_REVIEW:", "HUMAN_ATTESTED" if opened_session.finished else "NOT_ATTESTED", "KB: BLOCKED")
         return result_code
     except (ReaderError, OSError, ValueError, tk.TclError):
         print("PDF_REVIEW_GUI_FAILED", file=sys.stderr)

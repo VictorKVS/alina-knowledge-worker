@@ -1,6 +1,7 @@
 """DR-07.02: one page, digital text above one isolated image; draft only."""
 from __future__ import annotations
 import math
+from contextlib import contextmanager
 from . import ocr
 from .core import BAD_CONTROL, BLOCK_CHARS, MAX_BYTES, MAX_CHARS, ReaderError, line_count, sha256_file
 from .pdf_text import check_header, page_blocks, MAX_PAGE_CONTENT_BYTES
@@ -57,12 +58,11 @@ def inspect_source(path, max_chars):
         return text, __version__
 
 
-def extract_regions(path, hint="auto", max_chars=MAX_CHARS):
-    if hint != "auto":
-        reject("ENCODING_INVALID")
+@contextmanager
+def region_raster(path, max_chars=MAX_CHARS):
+    """Validate original geometry and render once; no OCR dependency call."""
     if not 0 < path.stat().st_size <= MAX_BYTES:
         reject("LIMIT_EXCEEDED")
-    sha = sha256_file(path)
     try:
         text, parser_version = inspect_source(path, max_chars)
         import pypdfium2 as pdfium
@@ -101,15 +101,12 @@ def extract_regions(path, hint="auto", max_chars=MAX_CHARS):
                 x, y, right, bottom = box
                 if not 0 <= x < right <= pw or not 0 <= y < bottom <= ph:
                     reject()
-                # Initialize only after geometry gate; OCR the cropped visual raster, not digital text.
-                engine, version = ocr.get_engine()
                 bitmap = page.render(scale=3)
                 try:
                     with bitmap.to_pil().convert("RGB") as image:
                         if image.size != (pw, ph):
                             reject("PDF_INVALID")
-                        with image.crop(tuple(box)) as crop:
-                            found = ocr.recognize_image(crop, engine)
+                        yield text, parser_version, box, image
                 finally:
                     bitmap.close()
             finally:
@@ -122,6 +119,19 @@ def extract_regions(path, hint="auto", max_chars=MAX_CHARS):
         reject("OCR_DEPENDENCY_MISSING")
     except Exception:
         reject("PDF_INVALID")
+
+def extract_regions(path, hint="auto", max_chars=MAX_CHARS):
+    if hint != "auto":
+        reject("ENCODING_INVALID")
+    if not 0 < path.stat().st_size <= MAX_BYTES:
+        reject("LIMIT_EXCEEDED")
+    sha = sha256_file(path)
+    with region_raster(path, max_chars) as (text, parser_version, box, image):
+        pw, ph = image.size
+        x, y, _, _ = box
+        engine, version = ocr.get_engine()
+        with image.crop(tuple(box)) as crop:
+            found = ocr.recognize_image(crop, engine)
     if not found:
         reject("OCR_EMPTY")
     blocks = page_blocks(text, 1, 0)
