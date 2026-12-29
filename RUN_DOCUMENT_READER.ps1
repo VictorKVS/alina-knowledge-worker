@@ -14,7 +14,8 @@ param(
     [switch]$OcrLang,
     [switch]$Formats,
     [switch]$PdfReview,
-    [switch]$PdfReviewDemo
+    [switch]$PdfReviewDemo,
+    [switch]$PdfMixedReviewDemo
 )
 $ErrorActionPreference = "Continue"
 Push-Location $PSScriptRoot
@@ -54,12 +55,14 @@ try {
     }
     & $python @prefix -c "import sys; print(sys.version); sys.exit(0 if sys.version_info >= (3,11) else 1)"
     if ($LASTEXITCODE -ne 0) { throw "Select Python 3.11+ with -PythonPath (Python 3.12 preferred)." }
-    if ($PdfReview -or $PdfReviewDemo) {
+    if ($PdfReview -or $PdfReviewDemo -or $PdfMixedReviewDemo) {
+        if ($PdfReviewDemo -and $PdfMixedReviewDemo) { throw "Select one review demo." }
         if ($Preflight -or $OcrLang -or $OcrDual -or $OcrGlyph -or $OcrLineAB -or $OcrModelAB -or $OcrAB -or $Test -or $Load -or $Formats) {
             throw "Select PDF review or QA, not both."
         }
         $reviewArgs = @("-B", "-m", "src.alina_reader.pdf_review_ui")
-        if ($PdfReviewDemo) { $reviewArgs += "--demo" }
+        if ($PdfMixedReviewDemo) { $reviewArgs += "--mixed-demo" }
+        elseif ($PdfReviewDemo) { $reviewArgs += "--demo" }
         & $python @prefix @reviewArgs
         $code = $LASTEXITCODE
         Write-Host "PDF REVIEW EXIT CODE: $code (not an OCR accuracy result)"

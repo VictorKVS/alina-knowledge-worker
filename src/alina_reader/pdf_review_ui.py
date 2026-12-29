@@ -100,7 +100,7 @@ def create_from_pdf(path, workspace):
     service = ReaderService(workspace / "runs")
     with path.open("rb") as stream:
         m = service.read(stream, path.stat().st_size, ".pdf", "auto")
-    require(m["gate"] == "READY" and m.get("coverage_kind") == "ocr_candidates")
+    require(m["gate"] == "READY" and m.get("coverage_kind") in {"ocr_candidates", "mixed_pdf_candidates"})
     return service.root / m["run_id"]
 
 
@@ -129,6 +129,32 @@ def create_demo(workspace):
     finally:
         for image in pages:
             image.close()
+
+
+def create_mixed_demo(workspace):
+    """Two separate physical pages: one digital, one scan. Synthetic only."""
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.utils import ImageReader
+    from PIL import Image, ImageDraw, ImageFont
+    workspace = Path(workspace)
+    workspace.mkdir(parents=True, exist_ok=True)
+    target = workspace / ("mixed-demo-" + uuid.uuid4().hex + ".pdf")
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=(300, 180), invariant=1)
+    c.drawString(20, 150, "ALINA digital page 1")
+    c.drawString(20, 125, "Parameter S = 4.")
+    c.showPage()
+    with Image.new("RGB", (900, 540), "white") as image:
+        draw = ImageDraw.Draw(image)
+        font = ImageFont.load_default(size=34)
+        for i, line in enumerate(("ALINA scan page 2", "Formula: S = 12 * 4 = 48.", "Fee: $ 56; X = 5 * 8.")):
+            draw.text((40, 45 + i * 75), line, font=font, fill="black")
+        c.drawImage(ImageReader(image), 0, 0, width=300, height=180)
+    c.showPage()
+    c.save()
+    with target.open("xb") as stream:
+        stream.write(out.getvalue())
+    return target
 
 
 def run_window(root, session):
@@ -190,7 +216,9 @@ def run_window(root, session):
 
     def refresh():
         n = len(session.pages)
-        status.set(f"Страница {page} / {n}   ·   Сверено {len(session.confirmed)} / {n}")
+        route = session.pages[page - 1].get("route", "OCR_CANDIDATE")
+        route_label = "Текстовый слой" if route == "TEXT_LAYER" else "OCR-черновик"
+        status.set(f"Страница {page} / {n} · {route_label} · Сверено {len(session.confirmed)} / {n}")
         prev.configure(state="normal" if page > 1 else "disabled")
         next_.configure(state="normal" if page < n else "disabled")
         confirm_btn.configure(text="Страница подтверждена" if page in session.confirmed else "Подтвердить страницу",
@@ -318,6 +346,7 @@ def main():
     input_group = parser.add_mutually_exclusive_group()
     input_group.add_argument("--job", type=Path)
     input_group.add_argument("--demo", action="store_true")
+    input_group.add_argument("--mixed-demo", action="store_true")
     parser.add_argument("--workspace", type=Path, default=Path("data/pdf-review-ui"))
     args = parser.parse_args()
     try:
@@ -332,8 +361,8 @@ def main():
         return 2
     root.withdraw()
     try:
-        pdf = None if args.job or args.demo else filedialog.askopenfilename(parent=root, title="Выберите локальный PDF-скан", filetypes=[("PDF", "*.pdf")])
-        if not args.job and not args.demo and not pdf:
+        pdf = None if args.job or args.demo or args.mixed_demo else filedialog.askopenfilename(parent=root, title="Выберите локальный PDF со сканами", filetypes=[("PDF", "*.pdf")])
+        if not args.job and not args.demo and not args.mixed_demo and not pdf:
             root.destroy()
             return 0
         args.workspace.mkdir(parents=True, exist_ok=True)
@@ -341,7 +370,8 @@ def main():
         results = queue.Queue(maxsize=1)
         def worker():
             try:
-                job = args.job or create_from_pdf(create_demo(args.workspace) if args.demo else pdf, args.workspace)
+                source = create_mixed_demo(args.workspace) if args.mixed_demo else create_demo(args.workspace) if args.demo else pdf
+                job = args.job or create_from_pdf(source, args.workspace)
                 results.put(ReviewSession(job, out))
             except Exception:
                 results.put(None)
@@ -363,7 +393,7 @@ def main():
                 return
             if session is None:
                 result_code = 1
-                messagebox.showerror("PDF не подготовлен", "Нужен успешно распознанный PDF-скан в поддерживаемом профиле Reader.", parent=root)
+                messagebox.showerror("PDF не подготовлен", "Нужен успешно распознанный PDF со сканами в поддерживаемом профиле Reader.", parent=root)
                 root.destroy()
                 return
             label.destroy()

@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -20,9 +21,11 @@ import tempfile
 from datetime import datetime, timezone
 
 from .core import BAD_CONTROL, MAX_BYTES, MAX_CHARS, MAX_RESULT_BYTES, ReaderError, canonical_bytes, sha256_file
-from .ocr import raster_pages, verify_ocr
+from .ocr import raster_pages, verify_ocr, check_pixels, MAX_TOTAL_PIXELS
+from .pdf_mixed import SCOPE as MIXED_SCOPE, classify, verify_mixed
 
 SCHEMA = "alina.reader.pdf-ocr-review.v0.1"
+MIXED_SCHEMA = "alina.reader.pdf-ocr-review.v0.2"
 LIMIT_PNG = 80 * 1024 * 1024
 
 
@@ -65,18 +68,68 @@ def load_job(job):
     rep = json.loads(raw)
     payload = rep["extraction"]
     sha = sha256_file(source)
-    require(meta["gate"] == "READY" and meta["coverage_kind"] == "ocr_candidates"
+    scope = receipt["scope"]
+    expected_kind = {"OCR_CANDIDATE_ONLY": "ocr_candidates", MIXED_SCOPE: "mixed_pdf_candidates"}.get(scope)
+    require(expected_kind is not None and meta["gate"] == "READY" and meta["coverage_kind"] == expected_kind
             and meta["receipt"] == receipt and receipt["gate"] == "READY"
-            and receipt["scope"] == "OCR_CANDIDATE_ONLY"
             and receipt["run_id"] == meta["run_id"]
             and receipt["representation_id"] == rep["representation_id"]
             and receipt["source_sha256"] == meta["source_sha256"] == sha
             and receipt["representation_sha256"] == digest(raw)
-            and rep["quality"]["scope"] == "OCR_CANDIDATE_ONLY"
+            and rep["quality"]["scope"] == scope
             and payload["format"] == "pdf")
     # Structural validation only; this does NOT repeat OCR.
-    verify_ocr(source, payload, payload, sha, MAX_CHARS)
+    if scope == MIXED_SCOPE:
+        require(meta.get("knowledge_handoff") == "BLOCKED" and rep["quality"].get("knowledge_handoff") == "BLOCKED"
+                and rep["quality"].get("recognition_accuracy") == "NOT_ASSESSED")
+        verify_mixed(source, payload, payload, sha, MAX_CHARS)
+    else:
+        verify_ocr(source, payload, payload, sha, MAX_CHARS)
     return source, payload, receipt
+
+
+def mixed_review_rasters(source, payload):
+    """Render every original physical page for human comparison, never OCR again."""
+    routes, _ = classify(source)
+    require(len(routes) == payload["page_count"])
+    for n, (route, text) in enumerate(routes, 1):
+        p = payload["pages"][n - 1]
+        require(p["route"] == route)
+        if route == "TEXT_LAYER":
+            require(digest(text.encode("utf-8")) == p["text_sha256"])
+    try:
+        import pypdfium2 as pdfium
+        pdf = pdfium.PdfDocument(str(source))
+        try:
+            require(len(pdf) == len(routes))
+            total = 0
+            for i, (route, _) in enumerate(routes):
+                page = pdf[i]
+                try:
+                    w, h = page.get_size()
+                    require(math.isfinite(w) and math.isfinite(h))
+                    pw, ph = math.ceil(w * 3), math.ceil(h * 3)
+                    check_pixels(pw, ph)
+                    total += pw * ph
+                    require(total <= MAX_TOTAL_PIXELS)
+                    bitmap = page.render(scale=3)
+                    try:
+                        image = bitmap.to_pil().convert("RGB")
+                        try:
+                            require(image.size == (pw, ph))
+                            yield image
+                        finally:
+                            image.close()
+                    finally:
+                        bitmap.close()
+                finally:
+                    page.close()
+        finally:
+            pdf.close()
+    except ReaderError:
+        raise
+    except Exception:
+        raise ReaderError("OCR_REVIEW_INVALID", review=True) from None
 
 
 def page_material(job):
@@ -84,11 +137,15 @@ def page_material(job):
     sha = receipt["source_sha256"]
     blocks = payload["blocks"]
     pages = []
-    for n, image in enumerate(raster_pages(source, "pdf"), 1):
+    mixed = receipt["scope"] == MIXED_SCOPE
+    rasters = mixed_review_rasters(source, payload) if mixed else raster_pages(source, "pdf")
+    for n, image in enumerate(rasters, 1):
         try:
             require(n <= payload["page_count"])
             p = payload["pages"][n - 1]
-            require(image.size == (p["width"], p["height"]))
+            if not mixed or p["route"] == "OCR_CANDIDATE":
+                require(image.size == (p["width"], p["height"]))
+            w, h = image.size
             out = io.BytesIO()
             image.save(out, format="PNG")
             png = out.getvalue()
@@ -97,7 +154,9 @@ def page_material(job):
             name = f"page-{n:03d}"
             pages.append({"page": n, "image": name + ".png", "draft": name + "-draft.txt",
                           "review": name + "-review.txt", "image_sha256": digest(png),
-                          "draft_sha256": digest(draft), "width": p["width"], "height": p["height"]})
+                          "draft_sha256": digest(draft), "width": w, "height": h})
+            if mixed:
+                pages[-1]["route"] = p["route"]
             yield pages[-1], png, draft, receipt
         finally:
             image.close()
@@ -105,10 +164,14 @@ def page_material(job):
 
 
 def manifest(receipt, pages):
-    return {"schema": SCHEMA, "status": "REVIEW_REQUIRED", "run_id": receipt["run_id"],
+    mixed = receipt["scope"] == MIXED_SCOPE
+    m = {"schema": MIXED_SCHEMA if mixed else SCHEMA, "status": "REVIEW_REQUIRED", "run_id": receipt["run_id"],
             "source_sha256": receipt["source_sha256"],
             "representation_sha256": receipt["representation_sha256"],
             "pages": pages, "knowledge_handoff": "BLOCKED"}
+    if mixed:
+        m["source_scope"] = MIXED_SCOPE
+    return m
 
 
 def prepare(job, out):
@@ -164,18 +227,22 @@ def approve(job, out, confirmed_pages, operator, *, expected_review_sha256=None)
                          "draft_sha256": p["draft_sha256"], "review_file_sha256": digest(raw),
                          "reviewed_text_sha256": digest(txt.encode("utf-8")),
                          "changed": txt.encode("utf-8") != draft, "reviewed_text": txt})
+        if receipt["scope"] == MIXED_SCOPE:
+            reviewed[-1]["route"] = p["route"]
     require(bool(pages) and m == manifest(receipt, pages))
     if expected_review_sha256 is not None:
         require(set(expected_review_sha256) == {p["page"] for p in pages})
     require(isinstance(confirmed_pages, list) and all(type(n) is int for n in confirmed_pages)
             and confirmed_pages == [p["page"] for p in pages])
-    result = {"schema": SCHEMA, "status": "HUMAN_ATTESTED", "run_id": m["run_id"],
+    result = {"schema": m["schema"], "status": "HUMAN_ATTESTED", "run_id": m["run_id"],
               "source_sha256": m["source_sha256"], "representation_sha256": m["representation_sha256"],
               "manifest_sha256": digest(canonical_bytes(m)), "operator_label": operator,
               "attested_at": datetime.now(timezone.utc).isoformat(),
               "attestation": "FULL_PAGE_VISUAL_COMPARISON_DECLARED_BY_OPERATOR",
               "recognition_accuracy": "NOT_ASSESSED", "qualification": "NOT_PERFORMED",
               "knowledge_handoff": "BLOCKED", "pages": reviewed}
+    if m["schema"] == MIXED_SCHEMA:
+        result["source_scope"] = MIXED_SCOPE
     # Exclusive publication; never overwrite a prior decision. File contains private text.
     fd, tmp_name = tempfile.mkstemp(prefix=".approval-", dir=out)
     tmp = Path(tmp_name)
