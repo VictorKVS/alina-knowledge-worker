@@ -54,7 +54,7 @@ class ReaderService:
     def _run_worker(self, source: Path, result: Path, hint: str, format_name="txt") -> dict:
         try:
             proc = subprocess.run([sys.executable, "-B", "-m", "src.alina_reader.worker",
-                                   str(source), str(result), hint, str(self.max_chars)] + ([format_name] if format_name in ("pdf","docx","html","rtf","epub","xlsx","pptx","odt","ods","odp","png","jpeg","ocr-pdf") else []),
+                                   str(source), str(result), hint, str(self.max_chars)] + ([format_name] if format_name in ("pdf","docx","html","rtf","epub","xlsx","pptx","odt","ods","odp","png","jpeg","ocr-pdf","mixed-pdf") else []),
                                   cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL, timeout=self.timeout, check=False)
         except subprocess.TimeoutExpired:
@@ -222,10 +222,20 @@ class ReaderService:
                 # fallback from encrypted, malformed, or otherwise rejected PDF.
                 worker_out.unlink(missing_ok=True)
                 worker_format="ocr-pdf"
-                payload=self._run_worker(source,worker_out,hint,worker_format)
-                detected="OCR_TEXT"
+                try:
+                    payload=self._run_worker(source,worker_out,hint,worker_format)
+                    detected="OCR_TEXT"
+                    plan["adapter"]="tesseract-tsv-v1"
+                except ReaderError as ocr_exc:
+                    if ocr_exc.code!="PDF_OCR_REQUIRED":
+                        raise
+                    worker_out.unlink(missing_ok=True)
+                    worker_format="mixed-pdf"
+                    from .pdf_mixed import ENCODING
+                    payload=self._run_worker(source,worker_out,hint,worker_format)
+                    detected=ENCODING
+                    plan["adapter"]="pdf-mixed-page-v1"
                 passport["encoding_candidate"]=detected
-                plan["adapter"]="tesseract-tsv-v1"
                 plan["fallback_reason"]="PDF_OCR_REQUIRED"
             done(3)
             begin(4)
@@ -246,6 +256,12 @@ class ReaderService:
                 second=staging/"worker-repeat.json"
                 repeated=self._run_worker(source,second,hint,worker_format)
                 coverage=verify_ocr(source,payload,repeated,sha,self.max_chars)
+                second.unlink()
+            elif worker_format=="mixed-pdf":
+                from .pdf_mixed import verify_mixed
+                second=staging/"worker-repeat.json"
+                repeated=self._run_worker(source,second,hint,worker_format)
+                coverage=verify_mixed(source,payload,repeated,sha,self.max_chars)
                 second.unlink()
             elif format_name=="pdf":
                 from .pdf_text import verify_pdf
@@ -330,9 +346,13 @@ class ReaderService:
                                     "elapsed_ms": round((time.monotonic()-started)*1000)}]
             meta.update({"receipt": receipt, "encoding": payload["encoding"], "bytes": size,
                          "characters": coverage["characters"], "lines": coverage["lines"],
-                         "blocks": len(payload["blocks"]), "coverage": coverage["page_coverage"] if worker_format in ("pdf","ocr-pdf","png","jpeg") else coverage["unit_coverage"] if format_name in ("docx","html","rtf","epub","xlsx","pptx","odt","ods","odp") else coverage["byte_coverage"]})
+                         "blocks": len(payload["blocks"]), "coverage": coverage["page_coverage"] if worker_format in ("pdf","ocr-pdf","mixed-pdf","png","jpeg") else coverage["unit_coverage"] if format_name in ("docx","html","rtf","epub","xlsx","pptx","odt","ods","odp") else coverage["byte_coverage"]})
             if worker_format in ("ocr-pdf","png","jpeg"):
                 meta.update(coverage_kind="ocr_candidates", pages=payload["page_count"],scope="SINGLE_USER_LOCAL_OCR_PILOT",recognition_accuracy="NOT_ASSESSED")
+            elif worker_format=="mixed-pdf":
+                meta.update(coverage_kind="mixed_pdf_candidates", pages=payload["page_count"],
+                            scope="SINGLE_USER_LOCAL_MIXED_PDF_PILOT", recognition_accuracy="NOT_ASSESSED",
+                            knowledge_handoff="BLOCKED")
             elif format_name=="pdf":
                 meta.update(coverage_kind="pages", pages=payload["page_count"])
             elif format_name in ("docx","html","rtf","epub","xlsx","pptx","odt","ods","odp"):
@@ -389,3 +409,4 @@ class ReaderService:
         blocks = rep["extraction"]["blocks"]
         return {"run_id": run_id, "start": start, "total": len(blocks),
                 "blocks": blocks[start:start+count]}
+

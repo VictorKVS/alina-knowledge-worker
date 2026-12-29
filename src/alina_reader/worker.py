@@ -39,6 +39,9 @@ def main():
         elif formats == ["odp"]:
             from .odp_text import extract_odp
             payload = extract_odp(Path(source), hint, int(max_chars))
+        elif formats == ["mixed-pdf"]:
+            from .pdf_mixed import extract_mixed
+            payload = extract_mixed(Path(source), hint, int(max_chars))
         elif formats in (["ocr-pdf"],["png"],["jpeg"]):
             from .ocr import extract_ocr
             payload=extract_ocr(Path(source),"pdf" if formats==["ocr-pdf"] else formats[0],hint,int(max_chars))
@@ -56,3 +59,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
