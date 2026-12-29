@@ -107,3 +107,6 @@ DR-09.12: сначала read-only preflight; фиксировать верси�
 
 ## 6. Статус инженерного решения
 Документационная фиксация. Не затрагивает production, не меняет QA gate/RTM утверждённых требований, не скачивает модели. Код/Windows/live OCR/полная регрессия NOT_RUN; независимая квалификация NOT_PERFORMED. DR-DEF-009-01 OPEN. Следующее действие: получить REPORT.json DR-09.10, выполнить DR-09.11 и подготовить DR-09.12.
+
+## DR-09.11 — диагностика завершена (29.12.2026)
+Получены REPORT.json, REPORT.html и SHA256SUMS отдельно; 2/2 SHA совпали, ZIP CRC NOT_CHECKED. Исходник FIXTURES получен по SHA cc70597165e606794eb0c83a98b148a701b86f53, 24/24 эталонная SHA/CER/WER/exact сверены, 24 raw exact flags, 32/32 группы согласованности input/PNG/pixel/font hashes, 16/16 digest VLM, 8/8 raw repeat. Qwen ошибки C→С, −→-, l→I, С→C (Unicode, не числовые ошибки); 4/8 same wrong. Точный механизм не доказан, визуальная неразличимость — гипотеза для отдельной проверки. См. [DR-09.11 — диагностика](DR_09_11_OCR_UNICODE_DIAGNOSTICS.md). Заменяет прежний статус WAIT_REPORT_JSON: DIAGNOSTIC_COMPLETE, DR-09.12 PROPOSED. Строгий exact не снижен, KB BLOCKED, DR-DEF-009-01 OPEN. Новые установки 0, code/Windows/регрессия/qualification NOT_RUN.
