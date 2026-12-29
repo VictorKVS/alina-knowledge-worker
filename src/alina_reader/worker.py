@@ -39,6 +39,9 @@ def main():
         elif formats == ["odp"]:
             from .odp_text import extract_odp
             payload = extract_odp(Path(source), hint, int(max_chars))
+        elif formats == ["region-pdf"]:
+            from .pdf_regions import extract_regions
+            payload = extract_regions(Path(source), hint, int(max_chars))
         elif formats == ["mixed-pdf"]:
             from .pdf_mixed import extract_mixed
             payload = extract_mixed(Path(source), hint, int(max_chars))

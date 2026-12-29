@@ -54,7 +54,7 @@ class ReaderService:
     def _run_worker(self, source: Path, result: Path, hint: str, format_name="txt") -> dict:
         try:
             proc = subprocess.run([sys.executable, "-B", "-m", "src.alina_reader.worker",
-                                   str(source), str(result), hint, str(self.max_chars)] + ([format_name] if format_name in ("pdf","docx","html","rtf","epub","xlsx","pptx","odt","ods","odp","png","jpeg","ocr-pdf","mixed-pdf") else []),
+                                   str(source), str(result), hint, str(self.max_chars)] + ([format_name] if format_name in ("pdf","docx","html","rtf","epub","xlsx","pptx","odt","ods","odp","png","jpeg","ocr-pdf","mixed-pdf","region-pdf") else []),
                                   cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL, timeout=self.timeout, check=False)
         except subprocess.TimeoutExpired:
@@ -72,7 +72,7 @@ class ReaderService:
             code = outcome.get("code")
             allowed_review = {"ENCODING_UNKNOWN", "ENCODING_INVALID", "ENCODING_CONFLICT",
                               "EMPTY_INPUT", "LIMIT_EXCEEDED", "PDF_DEPENDENCY_MISSING", "PDF_ENCRYPTED",
-                              "PDF_COMPLEX_CONTENT", "PDF_OCR_REQUIRED", "PDF_TEXT_INVALID", "PDF_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID", "HTML_INVALID", "HTML_COMPLEX_CONTENT", "HTML_TEXT_INVALID", "RTF_INVALID", "RTF_COMPLEX_CONTENT", "RTF_TEXT_INVALID", "EPUB_INVALID", "EPUB_COMPLEX_CONTENT", "EPUB_TEXT_INVALID", "EPUB_UNSAFE_PATH", "XLSX_INVALID", "XLSX_COMPLEX_CONTENT", "XLSX_TEXT_INVALID", "XLSX_UNSAFE_PATH", "PPTX_INVALID", "PPTX_COMPLEX_CONTENT", "PPTX_TEXT_INVALID", "PPTX_UNSAFE_PATH", "ODT_INVALID", "ODT_COMPLEX_CONTENT", "ODT_TEXT_INVALID", "ODT_UNSAFE_PATH", "ODS_INVALID", "ODS_COMPLEX_CONTENT", "ODS_TEXT_INVALID", "ODS_UNSAFE_PATH", "ODP_INVALID", "ODP_COMPLEX_CONTENT", "ODP_TEXT_INVALID", "ODP_UNSAFE_PATH", "OCR_DEPENDENCY_MISSING", "OCR_LANGUAGE_MISSING", "OCR_INVALID_OUTPUT", "OCR_EMPTY", "OCR_TIMEOUT", "OCR_ENGINE_ERROR", "OCR_COMPLEX_IMAGE", "OCR_INVALID_IMAGE"}
+                              "PDF_COMPLEX_CONTENT", "PDF_REGION_REQUIRED", "PDF_OCR_REQUIRED", "PDF_TEXT_INVALID", "PDF_INVALID", "DOCX_INVALID", "DOCX_COMPLEX_CONTENT", "DOCX_TEXT_INVALID", "HTML_INVALID", "HTML_COMPLEX_CONTENT", "HTML_TEXT_INVALID", "RTF_INVALID", "RTF_COMPLEX_CONTENT", "RTF_TEXT_INVALID", "EPUB_INVALID", "EPUB_COMPLEX_CONTENT", "EPUB_TEXT_INVALID", "EPUB_UNSAFE_PATH", "XLSX_INVALID", "XLSX_COMPLEX_CONTENT", "XLSX_TEXT_INVALID", "XLSX_UNSAFE_PATH", "PPTX_INVALID", "PPTX_COMPLEX_CONTENT", "PPTX_TEXT_INVALID", "PPTX_UNSAFE_PATH", "ODT_INVALID", "ODT_COMPLEX_CONTENT", "ODT_TEXT_INVALID", "ODT_UNSAFE_PATH", "ODS_INVALID", "ODS_COMPLEX_CONTENT", "ODS_TEXT_INVALID", "ODS_UNSAFE_PATH", "ODP_INVALID", "ODP_COMPLEX_CONTENT", "ODP_TEXT_INVALID", "ODP_UNSAFE_PATH", "OCR_DEPENDENCY_MISSING", "OCR_LANGUAGE_MISSING", "OCR_INVALID_OUTPUT", "OCR_EMPTY", "OCR_TIMEOUT", "OCR_ENGINE_ERROR", "OCR_COMPLEX_IMAGE", "OCR_INVALID_IMAGE"}
             allowed_block = {"UNSUPPORTED_FORMAT", "BINARY_OR_CONTROL_CONTENT", "WORKER_FAILED"}
             if isinstance(code, str) and code in allowed_review | allowed_block:
                 raise ReaderError(code, review=code in allowed_review)
@@ -232,9 +232,19 @@ class ReaderService:
                     worker_out.unlink(missing_ok=True)
                     worker_format="mixed-pdf"
                     from .pdf_mixed import ENCODING
-                    payload=self._run_worker(source,worker_out,hint,worker_format)
-                    detected=ENCODING
-                    plan["adapter"]="pdf-mixed-page-v1"
+                    try:
+                        payload=self._run_worker(source,worker_out,hint,worker_format)
+                        detected=ENCODING
+                        plan["adapter"]="pdf-mixed-page-v1"
+                    except ReaderError as mixed_exc:
+                        if mixed_exc.code!="PDF_REGION_REQUIRED":
+                            raise
+                        worker_out.unlink(missing_ok=True)
+                        worker_format="region-pdf"
+                        from .pdf_regions import ENCODING
+                        payload=self._run_worker(source,worker_out,hint,worker_format)
+                        detected=ENCODING
+                        plan["adapter"]="pdf-region-v1"
                 passport["encoding_candidate"]=detected
                 plan["fallback_reason"]="PDF_OCR_REQUIRED"
             done(3)
@@ -256,6 +266,12 @@ class ReaderService:
                 second=staging/"worker-repeat.json"
                 repeated=self._run_worker(source,second,hint,worker_format)
                 coverage=verify_ocr(source,payload,repeated,sha,self.max_chars)
+                second.unlink()
+            elif worker_format=="region-pdf":
+                from .pdf_regions import verify_regions
+                second=staging/"worker-repeat.json"
+                repeated=self._run_worker(source,second,hint,worker_format)
+                coverage=verify_regions(source,payload,repeated,sha,self.max_chars)
                 second.unlink()
             elif worker_format=="mixed-pdf":
                 from .pdf_mixed import verify_mixed
@@ -346,9 +362,13 @@ class ReaderService:
                                     "elapsed_ms": round((time.monotonic()-started)*1000)}]
             meta.update({"receipt": receipt, "encoding": payload["encoding"], "bytes": size,
                          "characters": coverage["characters"], "lines": coverage["lines"],
-                         "blocks": len(payload["blocks"]), "coverage": coverage["page_coverage"] if worker_format in ("pdf","ocr-pdf","mixed-pdf","png","jpeg") else coverage["unit_coverage"] if format_name in ("docx","html","rtf","epub","xlsx","pptx","odt","ods","odp") else coverage["byte_coverage"]})
+                         "blocks": len(payload["blocks"]), "coverage": coverage["page_coverage"] if worker_format in ("pdf","ocr-pdf","mixed-pdf","region-pdf","png","jpeg") else coverage["unit_coverage"] if format_name in ("docx","html","rtf","epub","xlsx","pptx","odt","ods","odp") else coverage["byte_coverage"]})
             if worker_format in ("ocr-pdf","png","jpeg"):
                 meta.update(coverage_kind="ocr_candidates", pages=payload["page_count"],scope="SINGLE_USER_LOCAL_OCR_PILOT",recognition_accuracy="NOT_ASSESSED")
+            elif worker_format=="region-pdf":
+                meta.update(coverage_kind="region_pdf_candidates", pages=1,
+                            scope="SINGLE_USER_LOCAL_PDF_REGION_PILOT", recognition_accuracy="NOT_ASSESSED",
+                            knowledge_handoff="BLOCKED")
             elif worker_format=="mixed-pdf":
                 meta.update(coverage_kind="mixed_pdf_candidates", pages=payload["page_count"],
                             scope="SINGLE_USER_LOCAL_MIXED_PDF_PILOT", recognition_accuracy="NOT_ASSESSED",

@@ -27,10 +27,10 @@ CASES = {
     "TXT_CP1251": (".txt", "cp1251"), "TXT_UTF16LE": (".txt", "auto"),
     "DOCX": (".docx", "auto"), "RTF": (".rtf", "auto"),
     "HTML": (".html", "auto"), "EPUB": (".epub", "auto"), "XLSX": (".xlsx", "auto"), "PPTX": (".pptx", "auto"), "ODT": (".odt", "auto"), "ODS": (".ods", "auto"), "ODP": (".odp", "auto"),
-    "PDF_TEXT": (".pdf", "auto"), "PDF_SCAN": (".pdf", "auto"), "PDF_MIXED": (".pdf", "auto"),
+    "PDF_TEXT": (".pdf", "auto"), "PDF_SCAN": (".pdf", "auto"), "PDF_MIXED": (".pdf", "auto"), "PDF_REGION": (".pdf", "auto"),
     "PNG": (".png", "auto"), "JPEG": (".jpg", "auto"),
 }
-OCR_CASES = {"PDF_SCAN","PNG","JPEG","PDF_MIXED"}
+OCR_CASES = {"PDF_SCAN","PNG","JPEG","PDF_MIXED","PDF_REGION"}
 TXT_CASES = {k for k in CASES if k.startswith("TXT_")}
 READ_ERRORS = {"UNSUPPORTED_FORMAT", "ENCODING_UNKNOWN", "ENCODING_INVALID",
                "ENCODING_CONFLICT", "BINARY_OR_CONTROL_CONTENT", "EMPTY_INPUT",
@@ -169,7 +169,7 @@ def generate(case, text):
     out = io.BytesIO()
     if case in {"PNG", "JPEG"}:
         make_image(text).save(out, format=case, **({"quality":95} if case=="JPEG" else {}))
-    elif case == "PDF_MIXED":
+    elif case in {"PDF_MIXED","PDF_REGION"}:
         from reportlab.pdfgen import canvas
         from reportlab.lib.utils import ImageReader
         from reportlab.pdfbase import pdfmetrics
@@ -180,10 +180,11 @@ def generate(case, text):
         c.setFont("GoldFont", 12)
         for i,line in enumerate(lines[:4]):
             c.drawString(35, 800-i*24, line)
-        c.showPage()
+        if case=="PDF_MIXED":
+            c.showPage()
         image = make_image("\n".join(lines[4:])+"\n")
         try:
-            c.drawImage(ImageReader(image), 20, 842-20-555*image.height/image.width,
+            c.drawImage(ImageReader(image), 20, (822 if case=="PDF_MIXED" else 650)-555*image.height/image.width,
                         width=555, height=555*image.height/image.width)
         finally:
             image.close()
@@ -203,7 +204,7 @@ def generate(case, text):
         else:
             image = make_image(text)
             c = canvas.Canvas(out, pagesize=(595,842), invariant=1)
-            c.drawImage(ImageReader(image), 20, 842-20-555*image.height/image.width,
+            c.drawImage(ImageReader(image), 20, (822 if case=="PDF_MIXED" else 650)-555*image.height/image.width,
                         width=555, height=555*image.height/image.width)
         c.showPage()
         c.save()
@@ -334,7 +335,7 @@ def run_case(case, gold, folder):
         ok=ok and row["odp_unit_gate"]
     if case in OCR_CASES:
         q=rep["quality"];e=rep["extraction"]
-        row["ocr_gate"]=q.get("scope")==("MIXED_PDF_OCR_CANDIDATE_ONLY" if case=="PDF_MIXED" else "OCR_CANDIDATE_ONLY") and q.get("page_coverage")==1 and q.get("byte_coverage") is None and q.get("recognition_accuracy")=="NOT_ASSESSED" and q.get("repeat_extraction_match") is True
+        row["ocr_gate"]=q.get("scope")==({"PDF_MIXED":"MIXED_PDF_OCR_CANDIDATE_ONLY","PDF_REGION":"PDF_REGION_OCR_CANDIDATE_ONLY"}.get(case,"OCR_CANDIDATE_ONLY")) and q.get("page_coverage")==1 and q.get("byte_coverage") is None and q.get("recognition_accuracy")=="NOT_ASSESSED" and q.get("repeat_extraction_match") is True
         if case=="PDF_MIXED":
             row["mixed_page_gate"]=(meta.get("pages")==2 and meta.get("coverage_kind")=="mixed_pdf_candidates"
                 and q.get("knowledge_handoff")=="BLOCKED" and meta.get("knowledge_handoff")=="BLOCKED"
@@ -342,6 +343,12 @@ def run_case(case, gold, folder):
                 and [p["route"] for p in e.get("pages",[])]==["TEXT_LAYER","OCR_CANDIDATE"])
             row["page_routes"]=[p["route"] for p in e.get("pages",[])]
             ok=ok and row["mixed_page_gate"]
+        if case=="PDF_REGION":
+            row["region_gate"]=(meta.get("pages")==1 and meta.get("coverage_kind")=="region_pdf_candidates"
+                and q.get("knowledge_handoff")=="BLOCKED" and meta.get("knowledge_handoff")=="BLOCKED"
+                and q.get("locators_valid") is True and e.get("digital_blocks",0)>0
+                and len(e.get("region_bbox_pixels",[]))==4)
+            ok=ok and row["region_gate"]
         row["ocr_version"]=e["ocr_version"]
         row["ocr_languages"]=e["ocr_languages"]
         row.update(ocr_metrics(gold["text"],actual))

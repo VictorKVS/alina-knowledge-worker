@@ -69,6 +69,8 @@ def classify(path, max_chars=MAX_CHARS):
                         reject("LIMIT_EXCEEDED")
                     routes.append(("TEXT_LAYER", text))
                 else:
+                    if text.strip() and len(doc.pages)==1 and len(draws)==1:
+                        reject("PDF_REGION_REQUIRED")
                     # Reject combined visible/hidden text and images, forms, and other drawing ops.
                     if text.strip() or len(draws) != 1 or any(
                             op not in (b"q", b"Q", b"cm", b"Do", b"BT", b"ET", b"Tf", b"TL") for _, op in ops):
