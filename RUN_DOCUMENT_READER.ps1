@@ -14,6 +14,7 @@ param(
     [switch]$OcrLang,
     [switch]$OcrDict,
     [switch]$OcrVision,
+    [switch]$OcrVisionRepeat,
     [switch]$Formats,
     [switch]$PdfReview,
     [switch]$PdfReviewDemo,
@@ -60,7 +61,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Select Python 3.11+ with -PythonPath (Python 3.12 preferred)." }
     if ($PdfReview -or $PdfReviewDemo -or $PdfMixedReviewDemo -or $PdfRegionReviewDemo) {
         if ((@($PdfReviewDemo, $PdfMixedReviewDemo, $PdfRegionReviewDemo) | Where-Object { $_ }).Count -gt 1) { throw "Select one review demo." }
-        if ($Preflight -or $OcrVision -or $OcrDict -or $OcrLang -or $OcrDual -or $OcrGlyph -or $OcrLineAB -or $OcrModelAB -or $OcrAB -or $Test -or $Load -or $Formats) {
+        if ($Preflight -or $OcrVisionRepeat -or $OcrVision -or $OcrDict -or $OcrLang -or $OcrDual -or $OcrGlyph -or $OcrLineAB -or $OcrModelAB -or $OcrAB -or $Test -or $Load -or $Formats) {
             throw "Select PDF review or QA, not both."
         }
         $reviewArgs = @("-B", "-m", "src.alina_reader.pdf_review_ui")
@@ -80,10 +81,12 @@ try {
         & $python @prefix -B -m src.alina_reader.preflight
         exit $LASTEXITCODE
     }
-    if ($OcrVision -or $OcrDict -or $OcrLang -or $OcrDual -or $OcrGlyph -or $OcrLineAB -or $OcrModelAB -or $OcrAB -or $Test -or $Load -or $Formats) {
+    if ($OcrVisionRepeat -or $OcrVision -or $OcrDict -or $OcrLang -or $OcrDual -or $OcrGlyph -or $OcrLineAB -or $OcrModelAB -or $OcrAB -or $Test -or $Load -or $Formats) {
         $runId = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ") + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
         $out = Join-Path $PSScriptRoot ("data\reader-test-evidence\" + $runId)
-        if ($OcrVision) {
+        if ($OcrVisionRepeat) {
+            $qaArgs = @("-B", "-m", "evals.reader.ocr_vision_repeat_probe", "--run-id", $runId)
+        } elseif ($OcrVision) {
             $qaArgs = @("-B", "-m", "evals.reader.ocr_vision_probe", "--run-id", $runId)
         } elseif ($OcrDict) {
             $qaArgs = @("-B", "-m", "evals.reader.ocr_dict_probe", "--run-id", $runId)

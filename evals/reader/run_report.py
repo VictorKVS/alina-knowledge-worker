@@ -330,6 +330,13 @@ def render_report(report):
         a=report["ocr_ab"]
         entries="".join("<tr>"+"".join("<td>"+html.escape(str(v))+"</td>" for v in (r["variant"],r["fixture"],r["format"],r["language"],r["psm"],r.get("model","—"),r.get("preprocess","—"),r["status"],r.get("cer","—"),r.get("wer","—"),r.get("elapsed_s","—")))+"</tr>" for r in a["rows"])
         ab_table="<h2>Сравнение OCR</h2><p>Кандидаты для дальнейшего испытания: "+html.escape(str(a["eligible_for_further_validation"]))+"</p><table><thead><tr><th>Вариант</th><th>Эталон</th><th>Формат</th><th>Языки</th><th>PSM</th><th>Модель</th><th>Подготовка</th><th>Результат</th><th>CER</th><th>WER</th><th>Секунды</th></tr></thead><tbody>"+entries+"</tbody></table><p>Эксперимент не меняет рабочую конфигурацию.</p>"
+        if report.get("scope")=="SYNTHETIC_LOCAL_VISION_NEW_HOLDOUT_REPEAT":
+            repeat=a.get("repeat",{})
+            labels=(("paired","Измеренные пары"),("normalized_same","Совпадение после нормализации LF"),
+                    ("raw_same","Совпадение исходных строк"),("both_exact","Оба чтения точны"),
+                    ("same_wrong","Совпавшие ошибочные чтения"))
+            detail="".join("<tr><td>"+label+"</td><td>"+html.escape(str(repeat.get(key,"—")))+"</td></tr>" for key,label in labels)
+            ab_table+="<h2>Повторяемость Qwen3-VL</h2><table><thead><tr><th>Метрика</th><th>Страниц</th></tr></thead><tbody>"+detail+"</tbody></table>"
         preview=a.get("symbol_preview_png_base64")
         if isinstance(preview,str) and len(preview)<=340000 and re.fullmatch(r"[A-Za-z0-9+/=]+",preview):
             ab_table+='<h3>Синтетический контроль SYMBOL-001 — исходное изображение</h3><img style="max-width:100%" alt="SYMBOL-001" src="data:image/png;base64,'+preview+'">'
