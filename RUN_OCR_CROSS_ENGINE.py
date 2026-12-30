@@ -66,6 +66,7 @@ def resolve_tesseract(args, report):
         else:
             prefix = os.environ.get("TESSDATA_PREFIX")
             dirs = unique([prefix, Path(prefix) / "tessdata" if prefix else None,
+                           Path(__file__).resolve().parent / "data" / "ocr-tessdata",
                            exe.parent / "tessdata"])
             try:
                 result = run([exe, "--list-langs"], timeout=10)
