@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -34,6 +35,56 @@ def run(argv, timeout=30):
     return subprocess.run([str(x) for x in argv], capture_output=True, check=True, timeout=timeout)
 
 
+def resolve_tesseract(args, report):
+    """Probe only bounded known locations; explicit paths remain authoritative."""
+    def unique(paths):
+        result = []
+        for raw in paths:
+            if raw:
+                path = Path(raw).resolve()
+                if path not in result:
+                    result.append(path)
+        return result
+
+    bases = [os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"),
+             os.environ.get("LOCALAPPDATA")]
+    candidates = unique([args.tesseract] if args.tesseract else [
+        os.environ.get("TESSERACT_CMD"), os.environ.get("TESSERACT_EXE"),
+        shutil.which("tesseract"),
+        *[Path(x) / "Tesseract-OCR" / "tesseract.exe" for x in bases if x],
+        Path(os.environ.get("LOCALAPPDATA", r"C:\Users\Default\AppData\Local")) / "Programs" / "Tesseract-OCR" / "tesseract.exe",
+        Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+    ])
+    report["discovery"] = []
+    for exe in candidates:
+        probe = {"exe": str(exe), "exe_exists": exe.is_file(), "directories": []}
+        report["discovery"].append(probe)
+        if not exe.is_file():
+            continue
+        if args.tessdata_dir:
+            dirs = unique([args.tessdata_dir])
+        else:
+            prefix = os.environ.get("TESSDATA_PREFIX")
+            dirs = unique([prefix, Path(prefix) / "tessdata" if prefix else None,
+                           exe.parent / "tessdata"])
+            try:
+                result = run([exe, "--list-langs"], timeout=10)
+                output = (result.stdout + result.stderr).decode("utf-8", errors="replace")
+                # Current Tesseract lists directory in quotes; also support single quotes.
+                match = re.search(r'List of available languages in ["\x27]([^"\x27]+)["\x27]', output)
+                if match:
+                    dirs = unique(dirs + [match.group(1)])
+            except (OSError, subprocess.SubprocessError):
+                probe["list_langs_probe"] = "FAILED"
+        for data in dirs:
+            flags = {"path": str(data), "rus": (data / "rus.traineddata").is_file(),
+                     "eng": (data / "eng.traineddata").is_file()}
+            probe["directories"].append(flags)
+            if flags["rus"] and flags["eng"]:
+                return exe, data
+    raise ValueError("Existing Tesseract/rus/eng not found; see discovery and use --tesseract / --tessdata-dir")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--line-run", required=True)
@@ -54,11 +105,7 @@ def main():
               "production_kb": "BLOCKED", "qualification": "NOT_PERFORMED",
               "script_sha256": sha256(Path(__file__))}
     try:
-        fallback = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tesseract-OCR" / "tesseract.exe"
-        exe = Path(args.tesseract or shutil.which("tesseract") or fallback).resolve()
-        data = Path(args.tessdata_dir or exe.parent / "tessdata").resolve()
-        if not exe.is_file() or not all((data / (lang + ".traineddata")).is_file() for lang in ("rus", "eng")):
-            raise ValueError("Existing Tesseract/rus/eng not found; supply --tesseract and --tessdata-dir")
+        exe, data = resolve_tesseract(args, report)
         pins = {str(f): sha256(f) for f in (exe, data / "rus.traineddata", data / "eng.traineddata")}
         report["binary_and_language_hashes"] = pins
         report["tesseract_version"] = run([exe, "--version"]).stdout.decode("utf-8", errors="replace")
