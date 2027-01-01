@@ -1,0 +1,6 @@
+# ALINA LAB-04 — Дневник разработчика и архитектора
+## 01.01.2027 — L04-R01 / инвентаризация
+Задача: извлечение и верификация знаний с LLM. Первый потребитель FATHER AI Product Manager. Правило — LAB-04 в пояснениях, именах новых скриптов, командах, отчётах и коммитах.
+Прочитаны ТЗ LAB-04, ALINA-LAB-SPLIT-001, AGENTS.md; выбранные документы ALINA, CMP05/13 и GraphRAG, M1, EXP-20, паспорт PM и 31 проектная карточка. [Инвентаризация и план](LAB_04_INVENTORY_RESEARCH_v0.1.md), commit b274f20d5b085cf763161d52a33655f7bbb20ca0. Все прочие репозитории read-only.
+Решение: не переписывать CMP05, EKE, IP и process engine; уточнить контракт extraction и допуск, адаптировать к синтетическому PM корпусу, затем сравнить один фактор. Исторический M1 14/14 PASS не является квалификацией LAB-04; EXP-20 judge human review pending, не gate. Новый эксперимент NOT_RUN. R01 PARTIAL, KB BLOCKED, qualification NOT_PERFORMED. Новых расходов/загрузок нет, энергия N/A.
+Следующий шаг L04-EXP-001: read-only preflight локальных моделей и среды, проект паспорта корпуса и метрик на согласование, автоматизированный стенд extract + deterministic evidence validation, независимый holdout и human oracle. Не изменять общие контракты и другие ветви.
