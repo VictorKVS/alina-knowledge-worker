@@ -155,6 +155,35 @@ def compare(rows):
     return out
 
 
+
+def validate_shape(declared, required, label):
+    """Check ONNX metadata against the known/actual shape; never reshape data."""
+    if not isinstance(declared, (list, tuple)) or len(declared) != len(required):
+        raise ValueError(f"{label}: expected rank {len(required)}, got {declared!r}")
+    symbols = {}
+    for axis, (dim, want) in enumerate(zip(declared, required)):
+        if type(dim) is int:
+            if dim <= 0 or (want is not None and dim != want):
+                raise ValueError(f"{label}: axis {axis} static {dim} incompatible with {want}")
+        elif dim is None or (isinstance(dim, str) and dim):
+            if isinstance(dim, str) and want is not None:
+                if dim in symbols and symbols[dim] != want:
+                    raise ValueError(f"{label}: repeated symbol {dim!r} incompatible")
+                symbols[dim] = want
+        else:
+            raise ValueError(f"{label}: invalid dimension at axis {axis}: {dim!r}")
+
+
+def validate_io(ins, outs):
+    if len(ins) != 1 or len(outs) != 1:
+        raise ValueError(f"Expected 1 input / 1 output, got {len(ins)} / {len(outs)}")
+    for node in (ins[0], outs[0]):
+        if not isinstance(node.name, str) or not node.name or node.type != "tensor(float)":
+            raise ValueError(f"Expected float32 tensor, got {node.name!r}: {node.type!r}")
+    validate_shape(ins[0].shape, (1, 3, 48, None), "NCHW metadata")
+    validate_shape(outs[0].shape, (1, None, None), "CTC NTC metadata")
+
+
 def run_trial(model, archive, report, out):
     import numpy as np
     import onnxruntime as ort
@@ -176,9 +205,12 @@ def run_trial(model, archive, report, out):
     if session.get_providers() != ["CPUExecutionProvider"]:
         raise ValueError("Unexpected provider")
     ins, outs = session.get_inputs(), session.get_outputs()
-    report["model_io"] = {"input": [x.shape for x in ins], "output": [x.shape for x in outs]}
-    if len(ins) != 1 or len(outs) != 1 or ins[0].shape[1:3] != [3, 48]:
-        raise ValueError("Unexpected recognition I/O contract")
+    report["model_io"] = {
+        "input": [{"name": x.name, "shape": x.shape, "type": x.type} for x in ins],
+        "output": [{"name": x.name, "shape": x.shape, "type": x.type} for x in outs],
+    }
+    validate_io(ins, outs)
+    report["io_contract"] = "DYNAMIC_METADATA_COMPATIBLE_ACTUAL_TENSORS_MUST_MATCH"
     raw = session.get_modelmeta().custom_metadata_map.get("character")
     if not raw:
         raise ValueError("Missing embedded CTC dictionary; no fallback guessing")
@@ -191,17 +223,26 @@ def run_trial(model, archive, report, out):
                 "cer": distance(expected, actual)/len(expected),
                 "wer": distance(expected.split(), actual.split())/len(expected.split())}
     for f, png, small, medium in inputs:
+        report["failed_case"] = f["id"]
         with Image.open(io.BytesIO(png)) as image:
             t = time.perf_counter()
             data = tensor(image.convert("RGB"))
             prep = time.perf_counter() - t
         if digest(data.tobytes()) != f["tensor_sha256"] or list(data.shape) != f["tensor_shape"]:
             raise ValueError("Historical tensor changed: " + f["id"])
+        if (data.ndim != 4 or tuple(data.shape[:3]) != (1, 3, 48)
+                or not 1 <= data.shape[3] <= 4096 or data.dtype != np.float32
+                or not np.isfinite(data).all()):
+            raise ValueError("Unexpected/nonfinite historical input tensor")
+        validate_shape(ins[0].shape, tuple(data.shape), "Actual input")
         t = time.perf_counter()
         values = session.run(None, {ins[0].name: data})[0]
         seconds = time.perf_counter() - t
-        if values.ndim != 3 or values.shape[0] != 1 or not np.isfinite(values).all():
+        if (values.ndim != 3 or values.shape[0] != 1 or values.shape[1] < 1
+                or values.shape[2] < 3 or values.dtype != np.float32
+                or not np.isfinite(values).all()):
             raise ValueError("Unexpected/nonfinite CTC output")
+        validate_shape(outs[0].shape, tuple(values.shape), "Actual CTC output")
         chars = dictionary(raw, values.shape[-1])
         report["output_classes"] = len(chars)
         if "missing_reference_characters" not in report:
@@ -214,6 +255,7 @@ def run_trial(model, archive, report, out):
                "v5_changes": changes(expected, actual), "prep_seconds": prep, "inference_seconds": seconds}
         report["rows"].append(row)
         print(f["id"], "EXACT" if row["v5"]["exact"] else "DIFF", flush=True)
+    report.pop("failed_case", None)
     report["summary"] = compare(report["rows"])
     report["total_inference_seconds"] = sum(x["inference_seconds"] for x in report["rows"])
 
@@ -262,7 +304,33 @@ def self_test():
     result = compare(rows)
     assert result["v5"]["exact"] == 16 and result["v5_vs_small"]["oracle_union"] == 16
     assert len(result["v5_vs_small"]["fixed"]) == 16 and not result["v5_vs_medium"]["regressed"]
-    print("SELF_TEST PASS: 9 checks (synthetic only; actual OCR NOT_RUN)")
+    from types import SimpleNamespace
+    def node(shape, kind="tensor(float)"):
+        return SimpleNamespace(name="fixture", shape=shape, type=kind)
+    validate_io([node([1, 3, 48, "W"])], [node([1, "T", 852])])
+    validate_io([node(["N", "C", "H", "W"])], [node(["N", "T", "K"])])
+    validate_io([node([None, 3, None, None])], [node([None, None, 852])])
+    validate_shape([None, "C", "H", "W"], (1, 3, 48, 640), "dynamic fixture")
+    invalid = (
+        lambda: validate_io([node([1, 48, 48, "W"])], [node([1, "T", 852])]),
+        lambda: validate_io([node([1, 3, 32, "W"])], [node([1, "T", 852])]),
+        lambda: validate_io([node([1, 3, 48, 640], "tensor(int64)")], [node([1, "T", 852])]),
+        lambda: validate_io([node([1, 3, 48])], [node([1, "T", 852])]),
+        lambda: validate_io([node([1, 3, 48, 640])], [node([1, 852])]),
+        lambda: validate_io([node([1, 3, 48, 640]), node([1])], [node([1, "T", 852])]),
+        lambda: validate_shape([1, 3, 48, 640], (1, 3, 48, 800), "width"),
+        lambda: validate_shape(["X", "X", 48, 640], (1, 3, 48, 640), "symbol"),
+        lambda: validate_shape([1, 0, 48, 640], (1, 3, 48, 640), "zero"),
+        lambda: validate_shape([1, "T", 852], (1, 50, 900), "classes"),
+    )
+    for test in invalid:
+        try:
+            test()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid metadata accepted")
+    print("SELF_TEST PASS: 23 checks (synthetic only; actual OCR NOT_RUN)")
 
 
 def main():
@@ -313,6 +381,8 @@ def main():
         report["status"] = "COMPLETE_REVIEW_REQUIRED"
     except Exception as exc:
         report["error"] = f"{type(exc).__name__}: {exc}"
+        if "model_io" in report:
+            print("MODEL_IO:", json.dumps(report["model_io"], ensure_ascii=False))
     report["wall_seconds_excluding_report_write"] = time.perf_counter()-t
     save_report(report, out)
     print(report["status"], report.get("summary", report.get("error")))
