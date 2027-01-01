@@ -85,6 +85,33 @@ def metadata(venv):
     return result
 
 
+
+def reader_environment(reader):
+    """Match the managed environment priority in RUN_DOCUMENT_READER.ps1.
+    Report alternatives instead of pretending an ambiguous discovery is resolved.
+    No interpreter is executed.
+    """
+    managed = reader / ".venv-alina-reader"
+    candidates = []
+    if reader.is_dir():
+        candidates = sorted(p for p in reader.iterdir()
+                            if p.is_dir() and p.name.lower().startswith((".venv", "venv"))
+                            and (p / "Scripts" / "python.exe").is_file())
+    if (managed / "Scripts" / "python.exe").is_file():
+        result = metadata(managed)
+        selection = "MANAGED_READER_ENV"
+    elif len(candidates) == 1:
+        result = metadata(candidates[0])
+        selection = "SINGLE_LOCAL_ENV"
+    else:
+        result = {"root": str(reader), "packages": [],
+                  "status": "MULTIPLE_LOCAL_ENVS" if candidates else "LOCAL_ENV_NOT_FOUND"}
+        selection = "REVIEW_REQUIRED"
+    result["selection"] = selection
+    result["candidate_roots"] = [str(p) for p in candidates]
+    return result
+
+
 def models(run, pins=PINS):
     record = {"parent_report": asset(run / "MODEL_PREFLIGHT.json", limit=4*1024**2), "models": {}}
     parent = {}
@@ -122,7 +149,7 @@ def build(args):
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "host_os": platform.system(), "runner_python": sys.version,
         "script_sha256": digest(Path(__file__)),
-        "reader": metadata(reader / ".venv"), "ocr_lab": metadata(ocr / ".venv"),
+        "reader": reader_environment(reader), "ocr_lab": metadata(ocr / ".venv"),
         "docling_lab": metadata(args.docling.resolve() / ".venv"),
         "tesseract": {"executable": asset(args.tesseract.resolve()),
                        "fast": {lang: asset(reader / "data" / "ocr-tessdata" / (lang+".traineddata"))
@@ -173,6 +200,21 @@ def self_test():
         meta.parent.mkdir(parents=True)
         meta.write_text("Name: demo\nVersion: 1\n\n", encoding="ascii")
         assert metadata(root)["packages"][0]["version"] == "1"
+        reader = root / "reader"
+        reader.mkdir()
+        assert reader_environment(reader)["status"] == "LOCAL_ENV_NOT_FOUND"
+        alt = reader / "venv-test" / "Scripts"
+        alt.mkdir(parents=True)
+        (alt / "python.exe").write_bytes(b"fixture")
+        assert reader_environment(reader)["selection"] == "SINGLE_LOCAL_ENV"
+        other = reader / ".venv" / "Scripts"
+        other.mkdir(parents=True)
+        (other / "python.exe").write_bytes(b"fixture")
+        assert reader_environment(reader)["status"] == "MULTIPLE_LOCAL_ENVS"
+        managed = reader / ".venv-alina-reader" / "Scripts"
+        managed.mkdir(parents=True)
+        (managed / "python.exe").write_bytes(b"fixture")
+        assert reader_environment(reader)["selection"] == "MANAGED_READER_ENV"
         (root / "small").mkdir()
         (root / "small/inference.onnx").write_bytes(b"fixture")
         assert models(root, {"small": pin})["models"]["small"]["weight_pin"] == "PIN_MATCH"
@@ -180,7 +222,7 @@ def self_test():
         with zipfile.ZipFile(b) as z:
             assert z.testzip() is None
             assert hashlib.sha256(z.read("REPORT.json")).hexdigest() == z.read("SHA256SUMS.txt").decode().split()[0]
-    print("SELF_TEST PASS: 10 assertions; synthetic fixtures, no OCR or LLM")
+    print("SELF_TEST PASS: 14 assertions; synthetic fixtures, no OCR or LLM")
 
 
 def main():
