@@ -1,0 +1,235 @@
+{
+  "scope": "developer smoke, synthetic examples, not holdout or qualification; timing warm calls only, no confidence intervals",
+  "environment": {
+    "python": "3.12.16 (main, Dec  8 2026, 22:30:23) [Clang 23.1.3 ]",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "sqlite": "3.55.0"
+  },
+  "energy_Wh": null,
+  "energy_status": "N/A: /sys/class/powercap unavailable; nvidia-smi absent; no external meter",
+  "model_calls": 0,
+  "purchased_rub": 0,
+  "lexical": {
+    "historical_tests_run": 5,
+    "historical_tests_passed": 5,
+    "cases": [
+      {
+        "query": "RAG информация",
+        "expected": true,
+        "actual": true,
+        "hits": [
+          "rag"
+        ]
+      },
+      {
+        "query": "GPU видеопамять",
+        "expected": true,
+        "actual": true,
+        "hits": [
+          "gpu"
+        ]
+      },
+      {
+        "query": "акваланг морская звезда",
+        "expected": false,
+        "actual": false,
+        "hits": []
+      },
+      {
+        "query": "?!",
+        "expected": false,
+        "actual": false,
+        "hits": []
+      },
+      {
+        "query": "RAG",
+        "expected": true,
+        "actual": true,
+        "hits": [
+          "rag"
+        ]
+      },
+      {
+        "query": "граф знаний",
+        "expected": false,
+        "actual": false,
+        "hits": []
+      }
+    ],
+    "document_hit_presence": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "timing": {
+      "n": 1000,
+      "median_us": 9.433,
+      "p95_us": 10.736,
+      "min_us": 9.143,
+      "max_us": 110.173
+    }
+  },
+  "ak01_contradictions": {
+    "cases": [
+      {
+        "a": "Policy requires approval.",
+        "b": "Policy does not require approval.",
+        "expected": true,
+        "actual": true
+      },
+      {
+        "a": "Policy requires approval.",
+        "b": "Policy requires approval.",
+        "expected": false,
+        "actual": false
+      },
+      {
+        "a": "Политика требует согласования.",
+        "b": "Политика не требует согласования.",
+        "expected": true,
+        "actual": false
+      },
+      {
+        "a": "Access is allowed.",
+        "b": "Access is not allowed.",
+        "expected": true,
+        "actual": true
+      },
+      {
+        "a": "The service is available.",
+        "b": "The service is available in test.",
+        "expected": false,
+        "actual": false
+      }
+    ],
+    "metrics": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 1,
+      "tn": 2,
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "f1": 0.8
+    },
+    "timing": {
+      "n": 1000,
+      "median_us": 4.978,
+      "p95_us": 5.408,
+      "min_us": 4.787,
+      "max_us": 359.461
+    }
+  },
+  "bookcraft": {
+    "existing_self_test": "PASS",
+    "assertion_scenarios": 4,
+    "timing_whole_selftest": {
+      "n": 1000,
+      "median_us": 33.895,
+      "p95_us": 58.457,
+      "min_us": 32.849,
+      "max_us": 277.469
+    }
+  },
+  "fts5": {
+    "cases": [
+      {
+        "query": "ALINA",
+        "min_score": 0.1,
+        "expected": [
+          "one"
+        ],
+        "actual": []
+      },
+      {
+        "query": "ALINA",
+        "min_score": -100,
+        "expected": [
+          "one"
+        ],
+        "actual": [
+          "one"
+        ]
+      }
+    ],
+    "timing_default": {
+      "n": 1000,
+      "median_us": 9.364,
+      "p95_us": 10.625,
+      "min_us": 9.113,
+      "max_us": 190.852
+    },
+    "timing_low_threshold": {
+      "n": 1000,
+      "median_us": 10.926,
+      "p95_us": 14.872,
+      "min_us": 10.516,
+      "max_us": 138.023
+    }
+  },
+  "grounding": {
+    "cases": [
+      {
+        "case": "match",
+        "expected": "SUPPORTED",
+        "actual": "SUPPORTED"
+      },
+      {
+        "case": "mismatch",
+        "expected": "UNSUPPORTED",
+        "actual": "UNSUPPORTED"
+      },
+      {
+        "case": "ambiguous",
+        "expected": "UNCERTAIN",
+        "actual": "UNCERTAIN"
+      },
+      {
+        "case": "integrity",
+        "expected": "REJECTED",
+        "actual": "REJECTED"
+      }
+    ],
+    "timing": {
+      "n": 1000,
+      "median_us": 2.394,
+      "p95_us": 2.504,
+      "min_us": 2.293,
+      "max_us": 53.469
+    }
+  },
+  "parser": {
+    "input": "  Альфа.\n\n  Бета.  ",
+    "chunks": [
+      {
+        "ordinal": 0,
+        "text": "Альфа.",
+        "locator": "body#chunk-0"
+      },
+      {
+        "ordinal": 1,
+        "text": "Бета.",
+        "locator": "body#chunk-1"
+      }
+    ],
+    "timing": {
+      "n": 1000,
+      "median_us": 2.144,
+      "p95_us": 2.314,
+      "min_us": 2.073,
+      "max_us": 49.623
+    },
+    "limitation": "no character offsets, trims whitespace"
+  },
+  "advanced_ner_syntax": {
+    "status": "FAIL",
+    "type": "IndentationError",
+    "line": 244,
+    "message": "unindent does not match any outer indentation level"
+  },
+  "term_definition_span_f1": null,
+  "qualification": "NOT_PERFORMED"
+}
