@@ -1,0 +1,16 @@
+ALINA LAB-03 | L03-R01-PREFLIGHT | synthetic local Git tests | Linux Python 3.12.16 Git 2.56.1
+Command: python -I -S -B test_lab03_preflight.py -v
+test_exact_pin (__main__.PreflightTests.test_exact_pin) ... ok
+test_missing_commit (__main__.PreflightTests.test_missing_commit) ... ok
+test_missing_repo (__main__.PreflightTests.test_missing_repo) ... ok
+test_report_and_zip (__main__.PreflightTests.test_report_and_zip) ... ok
+test_working_tree_change_does_not_change_historical_pin (__main__.PreflightTests.test_working_tree_change_does_not_change_historical_pin) ... ok
+test_wrong_blob (__main__.PreflightTests.test_wrong_blob) ... ok
+test_wrong_sha256 (__main__.PreflightTests.test_wrong_sha256) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.262s
+
+ALINA LAB-03 — PINNED_SOURCES_AVAILABLE_REVIEW_REQUIRED: 1/1; /tmp/tmpmppf9_qj/20270101T150123Z-e979c4c0/REPORT_BUNDLE.zip
+ALINA LAB-03 — INVENTORY_REVIEW_REQUIRED: 0/1; /tmp/tmpmppf9_qj/20270101T150123Z-dce5561a/REPORT_BUNDLE.zip
+OK
