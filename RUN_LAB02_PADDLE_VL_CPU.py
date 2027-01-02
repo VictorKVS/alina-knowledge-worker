@@ -1,4 +1,4 @@
-"""ALINA LAB-02 / DR-09.18D1: native PaddleOCR-VL CPU element recognition.
+"""ALINA LAB-02 / DR-09.18D1R: native PaddleOCR-VL CPU element recognition.
 Pinned model and identical known synthetic crops. No download, no page parser, no KB admission.
 """
 import argparse
@@ -21,7 +21,7 @@ from RUN_ALINA_MODEL_BENCHMARK import aggregate
 
 ACQUISITION="5538f4ba837597a039675b1d596b5fc646f4ef7dc6f298ed6287f22a6200679a"
 MODEL="PaddleOCR-VL-1.5 / Transformers CPU float32"
-STAGE="DR-09.18D1"
+STAGE="DR-09.18D1R"
 PROMPT="OCR:"
 THREADS=6
 
@@ -65,6 +65,13 @@ def eos_ids(model,processor):
         raise ValueError("Unknown EOS configuration")
     return list(value)
 
+def prepare_inputs(processor,image):
+    # Native Transformers processor owns image resizing. Do not mix in
+    # min_pixels from a different custom processor implementation.
+    messages=[{"role":"user","content":[{"type":"image","image":image},{"type":"text","text":PROMPT}]}]
+    return processor.apply_chat_template(messages,add_generation_prompt=True,tokenize=True,
+                                         return_dict=True,return_tensors="pt").to("cpu")
+
 def score_case(case,text,ids,eos,elapsed,prompt_count,limit):
     terminated=bool(ids) and ids[-1] in eos
     row={"id":case["id"],"kind":case["kind"],"bbox":case["bbox"],
@@ -78,7 +85,7 @@ def score_case(case,text,ids,eos,elapsed,prompt_count,limit):
 
 def publish(root,report):
     report["summary"]=aggregate(MODEL,{"status":report["status"],"rows":report["rows"],
-                                      "digest":acq.REV,"reason":report.get("error")})
+                                      "digest":acq.REV,"reason":report.get("error") or next((r.get("error") for r in report["rows"] if r["status"]=="FAILED"),None)})
     report["summary"]["source"]="LIVE_TRANSFORMERS_CPU"
     report["summary"]["device"]="CPU"
     report["summary"]["model_load_s"]=report.get("model_load_s")
@@ -88,11 +95,12 @@ def publish(root,report):
     summary=report["summary"]
     with (root/"COMPARISON.csv").open("w",encoding="utf-8-sig",newline="") as f:
         writer=csv.DictWriter(f,fieldnames=list(summary),delimiter=";");writer.writeheader();writer.writerow(summary)
-    title="ALINA LAB-02 — DR-09.18D1 PaddleOCR-VL"
+    title="ALINA LAB-02 — DR-09.18D1R PaddleOCR-VL"
     md=[f"# {title}","",report["status"],"", "Known synthetic crops; CPU float32. Not qualification.",
         "","| Metric | Value |","|---|---|"]+[f"| {k} | {v} |" for k,v in summary.items()]
     for row in report["rows"]:
         md.extend(["",f"## {row['id']} — {row['status']}","","Reference:",row["reference"],"","Output:",row.get("actual","")])
+        if row.get("error"):md.extend(["","Phase: "+str(row.get("phase","generation")),"Error: "+row["error"]])
     (root/"REPORT.md").write_text("\n".join(md)+"\n",encoding="utf-8")
     (root/"REPORT.html").write_text("<!doctype html><meta charset=utf-8><title>"+html.escape(title)+"</title><h1>"+html.escape(title)+"</h1><pre>"+html.escape("\n".join(md[2:]))+"</pre>",encoding="utf-8")
     files=sorted(p for p in root.iterdir() if p.is_file() and p.name not in {"SHA256SUMS.txt","REPORT_BUNDLE.zip"})
@@ -113,7 +121,7 @@ def main():
             "script_sha256":acq.sha(Path(__file__)),"helper_sha256":{n:acq.sha(Path(__file__).with_name(n)) for n in
                 ("ACQUIRE_LAB02_PADDLE_VL.py","RUN_OCR_MODEL_ROUTER_PILOT.py","RUN_OCR_CRITICAL_REGION_PILOT.py","RUN_ALINA_MODEL_BENCHMARK.py")},
             "production_kb":"BLOCKED","qualification":"NOT_PERFORMED","device":"cpu","dtype":"float32",
-            "threads":THREADS,"rows":[],"timing_note":"Model load separate; wall_s sum excludes load; CPU vs Ollama GPU not like-for-like",
+            "threads":THREADS,"preprocessing":"native processor defaults (no manual min_pixels override)","rows":[],"timing_note":"Model load separate; wall_s sum excludes load; CPU vs Ollama GPU not like-for-like",
             "source":"https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.5"}
     print("ALINA LAB-02 Evidence:",root,flush=True)
     started=time.perf_counter()
@@ -140,31 +148,38 @@ def main():
         report["model_load_s"]=round(time.perf_counter()-t,6)
         report["runtime"]={"torch":torch.__version__,"transformers":acq.md.version("transformers"),
                            "torch_cuda_build":torch.version.cuda,"model_class":type(model).__name__,
-                           "processor_class":type(processor).__name__,"rss_after_load_bytes":process.memory_info().rss}
+                           "processor_class":type(processor).__name__,"image_processor_class":type(processor.image_processor).__name__,
+                           "image_processor_size":str(getattr(processor.image_processor,"size",None)),
+                           "rss_after_load_bytes":process.memory_info().rss}
         eos=eos_ids(model,processor);report["eos_token_ids"]=eos
         for i,c in enumerate(cases,1):
             t=time.perf_counter()
+            phase="PREPROCESS"
+            input_info=None
             try:
                 # Official element-level OCR prompt; evaluator reference never passed to model.
                 image=Image.open(io.BytesIO(c["png"])).convert("RGB")
-                messages=[{"role":"user","content":[{"type":"image","image":image},{"type":"text","text":PROMPT}]}]
-                inputs=processor.apply_chat_template(messages,add_generation_prompt=True,tokenize=True,return_dict=True,
-                    return_tensors="pt",images_kwargs={"size":{"shortest_edge":processor.image_processor.min_pixels,"longest_edge":1280*28*28}}).to("cpu")
+                inputs=prepare_inputs(processor,image)
+                input_info={k:{"shape":list(v.shape),"dtype":str(v.dtype)} for k,v in inputs.items() if hasattr(v,"shape")}
+                phase="GENERATE"
                 prompt_count=int(inputs["input_ids"].shape[-1])
                 cap=192 if c["kind"]=="line" else 1024
                 limit_s=180 if c["kind"]=="line" else 600
                 with torch.inference_mode():
                     outputs=model.generate(**inputs,max_new_tokens=cap,max_time=limit_s,do_sample=False)
                 ids=outputs[0][prompt_count:].tolist()
+                phase="DECODE"
                 actual=processor.decode(ids,skip_special_tokens=True,clean_up_tokenization_spaces=False)
                 elapsed=time.perf_counter()-t
                 write(root/f"response-{i:02}.json",{"id":c["id"],"generated_token_ids":ids,"response":actual,
                      "prompt_tokens":prompt_count,"eos_token_ids":eos,"max_time_s":limit_s,"wall_s":elapsed})
                 row=score_case(c,actual,ids,eos,elapsed,prompt_count,cap)
                 row["sampled_rss_bytes"]=process.memory_info().rss
+                row["input_info"]=input_info
+                row["phase"]="COMPLETE" if row["status"]=="MEASURED" else "GENERATION_STOP"
             except Exception as exc:
                 row={"id":c["id"],"kind":c["kind"],"status":"FAILED","reference":c["reference"],
-                     "error":f"{type(exc).__name__}: {exc}","wall_s":round(time.perf_counter()-t,6)}
+                     "error":f"{type(exc).__name__}: {exc}","phase":phase,"input_info":input_info,"wall_s":round(time.perf_counter()-t,6)}
             report["rows"].append(row);write(root/"REPORT.json",report)
             print(c["id"],row["status"],row.get("raw_exact"),row.get("wall_s"),flush=True)
             if row["status"]!="MEASURED":break
